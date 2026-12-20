@@ -19,6 +19,7 @@ members = [
     "vendor/cpui/cpui",
     "vendor/cpui/cpui-render",
     "vendor/cpui/cpui-icons",
+    "vendor/cpui/cpui-test",
 ]
 default-members = ["crates/antheia-app"]
 
@@ -42,11 +43,11 @@ ropey = { version = "1.6", default-features = false, features = ["simd", "cr_lin
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ring = "0.17"
-toml = "0.9"
+toml = "1.2"
 encoding_rs = "0.8"
 chardetng = "0.1"
-notify = "8"
-unicode-segmentation = "1"
+notify = "9.0.1"
+unicode-segmentation = "1.14"
 # 图片解码只开实际会遇到的格式（浏览器复制 png/jpeg/webp/gif、
 # 截图 png/bmp、图标 ico）。default 的 default-formats 还包括 avif/
 # exr/hdr/tiff/dds 等 —— avif 尤其亏：拖进来的是 rav1e（AV1 编码器），

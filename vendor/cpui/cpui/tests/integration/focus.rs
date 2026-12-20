@@ -3,7 +3,7 @@
 use crate::common::{rect_center, sized, window};
 use cpui::accesskit::Role;
 use cpui::{App, Key, Response, Shortcut, Style, Ui, Widget};
-use cpui_test::Harness;
+use cpui_test::{Harness, Setup};
 
 #[derive(Default)]
 struct Form {
@@ -257,36 +257,47 @@ fn tab_passes_over_a_widget_that_is_no_tab_stop() {
 #[test]
 fn a_focus_ring_the_window_edge_would_cut_goes_inside() {
     // A window button drawn on a canvas, filled by its own painting.
-    struct Corner(cpui::Rect);
+    #[derive(Default)]
+    struct Corner {
+        target: Option<Response>,
+        ask: bool,
+    }
     impl App for Corner {
         fn ui(&mut self, ui: &mut Ui<'_>) {
+            if std::mem::take(&mut self.ask)
+                && let Some(target) = self.target
+            {
+                ui.focus(&target);
+            }
             ui.container(Style::row().w_fill().justify_end()).children(|ui| {
                 let button = ui.canvas(46, 32).focusable().paint(|p| {
                     let (w, h) = p.size();
                     p.rect(cpui::Rect::new(0.0, 0.0, w, h), p.theme().muted);
                 });
-                self.0 = button.rect();
+                self.target = Some(button);
             });
         }
     }
 
-    let mut harness = sized(Corner(cpui::Rect::default()), 200.0, 100.0);
-    // The button's last column, at its middle.
-    let (x, y) = (
-        (harness.app.0.right() - 1.0) as u32,
-        (harness.app.0.y + harness.app.0.h / 2.0) as u32,
-    );
-    let at = |harness: &Harness<Corner>| {
-        let image = harness.snapshot();
-        image.pixels[(y * image.width + x) as usize]
-    };
-    let before = at(&harness);
-    harness.key(Key::Tab);
-    assert_ne!(
-        at(&harness),
-        before,
-        "the ring shows inside the button, over its fill"
-    );
+    for programmatic in [false, true] {
+        let mut harness = sized(Corner::default(), 200.0, 100.0);
+        // The button's last column, at its middle.
+        let rect = harness.app.target.unwrap().rect();
+        let (x, y) = ((rect.right() - 1.0) as u32, (rect.y + rect.h / 2.0) as u32);
+        let at = |harness: &Harness<Corner>| {
+            let image = harness.snapshot();
+            image.pixels[(y * image.width + x) as usize]
+        };
+        let before = at(&harness);
+        if programmatic {
+            harness.app.ask = true;
+            harness.ctx.input.push_key(Key::Right);
+            harness.frame();
+        } else {
+            harness.key(Key::Tab);
+        }
+        assert_ne!(at(&harness), before, "programmatic: {programmatic}");
+    }
 }
 
 #[test]
@@ -481,6 +492,155 @@ fn focus_asked_of_a_widget_reaches_its_part_or_item_and_scrolls_to_it() {
 }
 
 #[test]
+fn tab_reveals_widgets_in_vertical_scroll_areas_without_reaching_hidden_stops() {
+    struct Page {
+        nested: bool,
+        clicked: bool,
+        offset: Option<f32>,
+    }
+
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.column().fill().children(|ui| {
+                let (_, area) = ui.scroll().w_fill().h(150).children_with_response(|ui| {
+                    ui.button("A");
+                    ui.column().h(220).children(|_| {});
+                    let mut end = |ui: &mut Ui<'_>| {
+                        ui.button("Disabled").disabled(true);
+                        ui.button("Not a Tab stop").tab_stop(false);
+                        ui.column().w_fill().h(24).overflow_hidden().children(|ui| {
+                            ui.column().h(48).children(|_| {});
+                            ui.button("Permanently clipped");
+                        });
+                        self.clicked |= ui.button("B").clicked();
+                        ui.column().h(180).children(|_| {});
+                    };
+                    if self.nested {
+                        ui.scroll().w_fill().h(80).children(end);
+                    } else {
+                        end(ui);
+                    }
+                });
+                if let Some(offset) = self.offset {
+                    ui.set_scroll_offset(&area, offset);
+                }
+                ui.button("Outside");
+            });
+        }
+    }
+
+    for (nested, scale, requested_y) in [
+        (true, 1.25, None),
+        (false, 1.0, Some(290.0)), // The app's offset alone leaves B below the viewport.
+        (false, 1.0, Some(42.0)),  // The app's offset already reveals B.
+    ] {
+        let mut harness = Harness::with(
+            Setup::new().size(400.0, 350.0).scale(scale),
+            Page {
+                nested,
+                clicked: false,
+                offset: None,
+            },
+        );
+        harness.key(Key::Tab);
+        let before = harness.get(Role::Button, "B").rect();
+        assert!(before.y >= 150.0);
+        assert_eq!(harness.focused().unwrap().name(), Some("A"));
+        harness.app.offset = requested_y.map(|y| before.y - y);
+        harness.key(Key::Tab);
+        let b = harness.focused().unwrap();
+        assert_eq!(b.name(), Some("B"), "nested: {nested}");
+        assert!(b.rect().y >= 0.0 && b.rect().bottom() <= 150.0, "{b:?}");
+        if requested_y == Some(42.0) {
+            assert_eq!(b.rect().y, 42.0);
+        }
+        if nested {
+            // The center must be reachable through both clips, not just inside the outer bounds.
+            harness.click(Role::Button, "B");
+            assert!(harness.app.clicked);
+            assert!(harness.get(Role::Button, "A").rect().bottom() <= 0.0);
+
+            harness.hold_shift(true);
+            harness.key(Key::Tab);
+            let a = harness.focused().unwrap();
+            assert_eq!(a.name(), Some("A"));
+            assert!(a.rect().y >= 0.0 && a.rect().bottom() <= 150.0, "{a:?}");
+        }
+    }
+}
+
+#[test]
+fn tab_reveals_the_part_of_a_widget_that_survives_an_inner_clip() {
+    struct Page {
+        clicked: bool,
+    }
+
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.scroll().w_fill().h(150).children(|ui| {
+                ui.button("A");
+                ui.column().h(300).children(|_| {});
+                ui.column().w_fill().h(24).overflow_hidden().children(|ui| {
+                    ui.column().offset(0, -300).children(|ui| {
+                        self.clicked |= ui
+                            .canvas(80, 320)
+                            .focusable()
+                            .aria_label("Chart")
+                            .paint(|_| {})
+                            .clicked();
+                    });
+                });
+            });
+            ui.button("Outside");
+        }
+    }
+    let mut harness = window(Page { clicked: false });
+    harness.key(Key::Tab);
+    assert_eq!(harness.focused().unwrap().name(), Some("A"));
+    harness.key(Key::Tab);
+    let chart = harness.focused().unwrap();
+    assert_eq!(chart.name(), Some("Chart"));
+    // Only the bottom 20 pixels of the chart are inside the inner clip.
+    let bottom = chart.rect().bottom();
+    assert!((20.0..=150.0).contains(&bottom), "{chart:?}");
+    harness.click_at((10.0, bottom - 10.0));
+    assert!(harness.app.clicked);
+}
+
+#[test]
+fn tab_reveals_the_switch_track_rather_than_its_padding() {
+    struct Page(bool);
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.scroll().w(125).h(40).children(|ui| {
+                ui.column().h(110).children(|_| {});
+                ui.switch(&mut self.0, "").min_w(72).min_h(100).aria_label("Sync");
+                ui.column().h(160).children(|_| {});
+            });
+            ui.button("Next");
+        }
+    }
+    let mut h = sized(Page(false), 180.0, 160.0);
+    let switch = h.get(Role::Switch, "Sync");
+    assert!(switch.rect().y >= 40.0);
+    h.key(Key::Tab);
+    let focused = h.focused().unwrap();
+    assert_eq!(focused.id, switch.id);
+    let (x, y) = focused.center();
+    assert!(
+        (10.0..=30.0).contains(&y),
+        "track center at {y} in a 40 px viewport"
+    );
+    let image = h.snapshot();
+    assert_ne!(
+        image.pixels[(y as u32 * image.width + x as u32) as usize],
+        image.pixels[0]
+    );
+    h.key(Key::Tab);
+    assert_eq!(h.focused().unwrap().name(), Some("Next"));
+}
+
+#[test]
 fn a_secondary_press_on_a_part_is_one_on_the_widget() {
     #[derive(Default)]
     struct Month {
@@ -498,4 +658,170 @@ fn a_secondary_press_on_a_part_is_one_on_the_widget() {
     let mut harness = window(Month::default());
     harness.secondary_click_at(rect_center(harness.app.rect));
     assert!(harness.app.pressed);
+}
+
+#[test]
+fn a_disabled_focus_request_neither_steals_focus_nor_waits_for_enable() {
+    #[derive(Clone, Copy)]
+    enum Request {
+        Previous,
+        Current,
+        Both,
+    }
+
+    #[derive(Default)]
+    struct Page {
+        disabled: bool,
+        ask: Option<Request>,
+        targets: Option<(Response, Response)>,
+    }
+
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let ask = self.ask.take();
+            if let Some((first, target)) = self.targets {
+                match ask {
+                    Some(Request::Previous) => ui.focus(&target),
+                    Some(Request::Both) => {
+                        ui.focus(&first);
+                        ui.focus(&target);
+                    }
+                    _ => {}
+                }
+            }
+            let first = ui.button("A").response();
+            let target = ui.button("D").disabled(self.disabled).response();
+            if matches!(ask, Some(Request::Current)) {
+                ui.focus(&target);
+            }
+            self.targets = Some((first, target));
+        }
+    }
+
+    let mut harness = window(Page::default());
+    harness.key(Key::Tab);
+    assert_eq!(harness.focused().unwrap().name(), Some("A"));
+    for ask in [Request::Previous, Request::Current] {
+        harness.app.disabled = true;
+        harness.app.ask = Some(ask);
+        harness.frame();
+        assert_eq!(harness.focused().unwrap().name(), Some("A"));
+        harness.app.disabled = false;
+        harness.frame();
+        assert_eq!(harness.focused().unwrap().name(), Some("A"));
+    }
+
+    harness.app.ask = Some(Request::Current);
+    harness.frame();
+    assert_eq!(harness.focused().unwrap().name(), Some("D"));
+    // Both requests precede declaration: dropping D must not also discard the queued A.
+    harness.app.disabled = true;
+    harness.app.ask = Some(Request::Both);
+    harness.frame();
+    assert_eq!(harness.focused().unwrap().name(), Some("A"));
+}
+
+#[test]
+fn an_unavailable_button_can_keep_focus_but_cannot_be_activated() {
+    use cpui::accesskit::{Action, ActionRequest, TreeId};
+
+    #[derive(Default)]
+    struct Page {
+        disabled: bool,
+        below_fold: bool,
+        skip_disabled: bool,
+        stop: Option<Response>,
+        clicks: u32,
+    }
+
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.button("Before");
+            ui.button("Ordinary").disabled(true);
+            ui.button("Skip").disabled(true).focusable_when_disabled(true).tab_stop(false);
+            let (stop, area) = ui.scroll().w_fill().h(96).children_with_response(|ui| {
+                if self.below_fold {
+                    ui.column().h(180).children(|_| {});
+                }
+                ui.button("Stop")
+                    .disabled(self.disabled)
+                    .focusable_when_disabled(!self.skip_disabled)
+                    .tab_stop(!self.below_fold)
+                    .tooltip("Nothing is playing")
+                    .response()
+            });
+            if self.below_fold {
+                ui.set_scroll_offset(&area, 0);
+            }
+            self.stop = Some(stop);
+            self.clicks += u32::from(stop.clicked());
+            ui.button("After");
+        }
+    }
+
+    let mut h = window(Page::default());
+    h.key(Key::Tab);
+    assert_eq!(h.focused().unwrap().name(), Some("Before"));
+    h.key(Key::Tab);
+    assert!(h.app.stop.unwrap().focused());
+    let id = h.get(Role::Button, "Stop").id;
+    let request = |action| ActionRequest {
+        action,
+        target_tree: TreeId::ROOT,
+        target_node: id,
+        data: None,
+    };
+    // A click accepted by the previous accessibility tree must not activate the now-disabled button.
+    assert!(h.ctx.accessibility_action(request(Action::Click)));
+    h.app.disabled = true;
+    h.frame();
+    let stop = h.get(Role::Button, "Stop");
+    assert!(h.app.stop.unwrap().focused() && !h.app.stop.unwrap().lost_focus());
+    assert!(stop.node.is_disabled());
+    assert_eq!(stop.node.description(), Some("Nothing is playing"));
+    assert!(stop.node.supports_action(Action::Focus));
+    assert!(!stop.node.supports_action(Action::Click));
+    assert_eq!(h.all(Role::Tooltip).len(), 1);
+    assert!(!h.ctx.accessibility_action(request(Action::Click)));
+    for key in [Key::Enter, Key::Space] {
+        h.key(key);
+    }
+    assert_eq!(h.focused().unwrap().id, id);
+    h.key(Key::Tab);
+    assert_eq!(h.focused().unwrap().name(), Some("After"));
+    h.hold_shift(true);
+    h.key(Key::Tab);
+    h.hold_shift(false);
+    assert_eq!(h.focused().unwrap().id, id);
+    // The pointer cannot focus or activate the disabled button.
+    h.key(Key::Tab);
+    h.click(Role::Button, "Stop");
+    assert_ne!(h.focused().map(|f| f.id), Some(id));
+    assert_eq!(h.app.clicks, 0);
+
+    // A request accepted from the old tree must not focus a target that just opted out.
+    assert!(h.ctx.accessibility_action(request(Action::Focus)));
+    h.app.skip_disabled = true;
+    h.frame();
+    assert_ne!(h.focused().map(|f| f.id), Some(id));
+
+    // Assistive focus reveals a target beyond the viewport, even if Tab skips it.
+    h.app.skip_disabled = false;
+    h.app.below_fold = true;
+    h.frame();
+    let bottom = h.get(Role::Button, "After").rect().y;
+    assert!(h.get(Role::Button, "Stop").rect().y >= bottom);
+    assert!(h.ctx.accessibility_action(request(Action::Focus)));
+    h.frame();
+    let focused = h.focused().unwrap();
+    assert_eq!(focused.id, id);
+    let rect = focused.rect();
+    assert!(
+        rect.y >= bottom - 96.0 && rect.bottom() <= bottom,
+        "{rect:?}"
+    );
+    h.app.disabled = false;
+    h.frame();
+    h.key(Key::Enter);
+    assert_eq!(h.app.clicks, 1);
 }

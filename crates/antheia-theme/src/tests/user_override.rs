@@ -45,3 +45,18 @@ fn bad_toml_is_an_error_not_a_panic() {
 bg = \"#202020\"").unwrap();
     assert_eq!(o.bg.unwrap().to_rgb(), Rgb::new(0x20, 0x20, 0x20));
 }
+
+#[test]
+fn deeply_nested_invalid_values_return_errors() {
+    let nested_array = format!("bg = {}0{}", "[".repeat(512), "]".repeat(512));
+    assert!(ThemeOverride::parse(&nested_array).is_err());
+
+    let dotted_key = format!("bg.{} = \"#101010\"", vec!["component"; 512].join("."));
+    assert!(ThemeOverride::parse(&dotted_key).is_err());
+}
+
+#[test]
+fn duplicate_color_keys_return_errors() {
+    assert!(ThemeOverride::parse("bg = \"#101010\"\nbg = \"#202020\"").is_err());
+    assert!(ThemeOverride::parse("accent.r = 10\naccent.r = 20\n").is_err());
+}

@@ -53,6 +53,8 @@ pub struct DocEditor {
     pub(crate) caret: crate::caret::CaretAnim,
     /// 编辑器是否有键盘焦点。
     pub(crate) focused: bool,
+    /// 编辑器所在窗口是否在前台；控件焦点在窗口失焦时仍保留。
+    pub(crate) window_focused: bool,
     /// 下一帧要拿焦点。
     pub(crate) want_focus: bool,
     /// 外壳开着模态框（确认框、插入链接）：按键与文字都不归正文，留给外壳。
@@ -128,6 +130,7 @@ impl DocEditor {
             follow: false,
             caret: crate::caret::CaretAnim::default(),
             focused: false,
+            window_focused: true,
             want_focus: false,
             modal: false,
             covered: false,

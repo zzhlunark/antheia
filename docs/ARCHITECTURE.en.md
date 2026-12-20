@@ -42,6 +42,8 @@ Everything on screen is computed from the source. The layout can be thrown away 
 
 Windows, macOS and Linux share the window and editing behavior. System clipboard, file opening, local time and trash integration live behind the platform modules in `antheia-app/src/platform` and `antheia-io`. Linux windows can run natively on Wayland or X11. Clipboard access currently uses the X11 CLIPBOARD selection, through XWayland in Wayland sessions.
 
+CPUI shapes text, rasterizes glyphs and composites pixels on the CPU. An opaque Windows window can present the finished frame through a DXGI flip-model swap chain. Transparent windows use the layered-window path, and failed DXGI initialization or presentation falls back to softbuffer.
+
 A few more crates each do one job: **antheia-theme** holds the design tokens (colors, sizes, motion), **antheia-io** handles encodings, line endings, atomic writes and file watching, **antheia-media** reads and decodes images, and **antheia-export** uses the same parsing and layout to produce HTML and PDF.
 
 `scripts/check-boundaries.sh` checks crate dependency direction through Cargo metadata and scans source for cpui usage, file access in memory-only layers and the 500-line constraint. The allowed-dependency table and source checks live in `scripts/check-boundaries.py`.

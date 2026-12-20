@@ -21,6 +21,18 @@ sections = [
         "Great Vibes wordmark · SIL Open Font License 1.1",
         root / "crates/antheia-app/assets/wordmark-GreatVibes-OFL.txt",
     ),
+    (
+        "Noto Sans Arabic test subset · SIL Open Font License 1.1",
+        root / "vendor/assets/fonts/NotoSansArabic-LICENSE.txt",
+    ),
+    (
+        "Noto Sans Hebrew test subset · SIL Open Font License 1.1",
+        root / "vendor/assets/fonts/NotoSansHebrew-LICENSE.txt",
+    ),
+    (
+        "Noto Sans SC test subset · SIL Open Font License 1.1",
+        root / "vendor/assets/fonts/NotoSansSC-LICENSE.txt",
+    ),
     ("gemoji names · MIT License", root / "scripts/about/licenses/GEMOJI-MIT.txt"),
 ]
 

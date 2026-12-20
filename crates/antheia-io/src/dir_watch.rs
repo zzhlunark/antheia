@@ -22,16 +22,19 @@ impl DirWatcher {
         let changed = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&changed);
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(event) = res
-                && lists_change(&event)
-                && !flag.swap(true, Ordering::Relaxed)
-            {
+            if lists_change(&res) && !flag.swap(true, Ordering::Relaxed) {
                 on_change();
             }
         })
         .map_err(|e| std::io::Error::other(e.to_string()))?;
-        watcher.watch(dir, RecursiveMode::NonRecursive).map_err(|e| std::io::Error::other(e.to_string()))?;
-        Ok(Self { _watcher: watcher, changed, dir: dir.to_path_buf() })
+        watcher
+            .watch(dir, RecursiveMode::NonRecursive)
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        Ok(Self {
+            _watcher: watcher,
+            changed,
+            dir: dir.to_path_buf(),
+        })
     }
 
     /// 被侦测的目录。
@@ -45,11 +48,17 @@ impl DirWatcher {
     }
 }
 
-/// 这个事件会不会改变目录里的 Markdown 文件列表：新增、删除、改名，且涉及 Markdown 文件。
-fn lists_change(event: &notify::Event) -> bool {
+/// 新增、删除或改名会影响 Markdown 列表，通知丢失和监听错误也需要重新读取目录。
+fn lists_change(result: &notify::Result<notify::Event>) -> bool {
     use notify::event::ModifyKind;
-    let kind = matches!(event.kind, EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)));
-    kind && event.paths.iter().any(|p| is_markdown_path(p))
+    let Ok(event) = result else {
+        return true;
+    };
+    let kind = matches!(
+        event.kind,
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+    );
+    event.need_rescan() || kind && event.paths.iter().any(|p| is_markdown_path(p))
 }
 
 #[cfg(test)]
@@ -57,16 +66,49 @@ mod tests {
     use super::*;
     use notify::event::{CreateKind, DataChange, ModifyKind, RenameMode};
 
-    fn ev(kind: EventKind, path: &str) -> notify::Event {
-        notify::Event { kind, paths: vec![PathBuf::from(path)], attrs: Default::default() }
+    fn ev(kind: EventKind, path: &str) -> notify::Result<notify::Event> {
+        Ok(notify::Event {
+            kind,
+            paths: vec![PathBuf::from(path)],
+            attrs: Default::default(),
+        })
     }
 
     #[test]
     fn only_markdown_add_remove_rename_count() {
-        assert!(lists_change(&ev(EventKind::Create(CreateKind::File), "a.md")));
-        assert!(lists_change(&ev(EventKind::Modify(ModifyKind::Name(RenameMode::Both)), "b.markdown")));
-        assert!(!lists_change(&ev(EventKind::Create(CreateKind::File), "a.png")));
-        assert!(!lists_change(&ev(EventKind::Modify(ModifyKind::Data(DataChange::Content)), "a.md")));
-        assert!(!lists_change(&ev(EventKind::Access(notify::event::AccessKind::Read), "a.md")));
+        assert!(lists_change(&ev(
+            EventKind::Create(CreateKind::File),
+            "a.md"
+        )));
+        assert!(lists_change(&ev(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            "b.markdown"
+        )));
+        assert!(!lists_change(&ev(
+            EventKind::Create(CreateKind::File),
+            "a.png"
+        )));
+        assert!(!lists_change(&ev(
+            EventKind::Modify(ModifyKind::Data(DataChange::Content)),
+            "a.md"
+        )));
+        assert!(!lists_change(&ev(
+            EventKind::Access(notify::event::AccessKind::Read),
+            "a.md"
+        )));
+    }
+
+    #[test]
+    fn rescan_event_without_paths_marks_directory_changed() {
+        use notify::event::Flag;
+
+        let event = notify::Event::new(EventKind::Any).set_flag(Flag::Rescan);
+        assert!(lists_change(&Ok(event)));
+    }
+
+    #[test]
+    fn watcher_error_marks_directory_changed() {
+        let error = notify::Error::generic("synthetic watcher error");
+        assert!(lists_change(&Err(error)));
     }
 }

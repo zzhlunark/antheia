@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use cpui::accesskit::Role;
-use cpui::{App, Edges, Key, Place, Rect, Style, TableColumn, Theme, Ui};
+use cpui::{App, Edges, Key, MotionEffect, Place, Rect, Style, TableColumn, Theme, Ui};
 use cpui_test::{Harness, Setup};
 
 use crate::common::{sized, window};
@@ -624,6 +624,33 @@ fn wheel_notches_glide_and_a_press_stops_them_where_they_are() {
 }
 
 #[test]
+fn turning_scroll_motion_off_settles_a_glide_and_keeps_scrolling_directly() {
+    let mut f = flick();
+    let notches = |f: &mut Harness<Rows>, count: f32| {
+        (f.ctx.input.scroll, f.ctx.input.scroll_notches) = (count * 40.0, true);
+        f.step()
+    };
+    assert!(notches(&mut f, 5.0), "the notches glide");
+    f.step();
+    assert!(f.first_row() < 10, "part of the way");
+    f.ctx.set_theme(Theme::light().with_motion_effect(MotionEffect::Scroll, false));
+    f.step();
+    assert_eq!(f.first_row(), 10, "the glide lands where it was going");
+    // The scrollbar's own fade may run on, but the list itself stops asking for frames.
+    f.settle();
+    assert!(!f.step(), "no frames follow once it settles");
+    // A notch applies at once.
+    assert!(!notches(&mut f, 1.0));
+    assert_eq!(f.first_row(), 12);
+    // A touch drag still follows the pointer.
+    f.ctx.input.pointer = Some((100.0, 100.0));
+    f.ctx.input.down = true;
+    (f.ctx.input.scroll, f.ctx.input.touch_scroll) = (20.0, true);
+    assert!(!f.step());
+    assert_eq!(f.first_row(), 13);
+}
+
+#[test]
 fn fling_stops_at_the_edge() {
     let mut f = flick();
     f.flick(-16.0, 10);
@@ -735,6 +762,120 @@ fn an_area_scrolling_both_ways_moves_and_flings_diagonally() {
         lifted.0 >= 72.0 && x > lifted.0 && y > lifted.1,
         "{lifted:?} {x} {y}"
     );
+}
+
+/// Two sibling scroll areas, each with room below, as their offsets (left, right).
+#[derive(Default)]
+struct Panes {
+    offsets: (f32, f32),
+    left_open: bool,
+    cover: bool,
+}
+
+impl App for Panes {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        ui.row().gap(0.0).w_fill().h_fill().children(|ui| {
+            if self.left_open {
+                ui.key("left", |ui| {
+                    let (_, area) = ui.scroll().w(200.0).h(200.0).children_with_response(|ui| {
+                        ui.column().h(600.0).children(|_| {});
+                    });
+                    self.offsets.0 = ui.scroll_offset(&area);
+                });
+            }
+            ui.key("right", |ui| {
+                let (_, area) = ui.scroll().w(200.0).h(200.0).children_with_response(|ui| {
+                    ui.column().h(600.0).children(|_| {});
+                });
+                self.offsets.1 = ui.scroll_offset(&area);
+            });
+        });
+        if self.cover {
+            ui.overlay(Place::Fill).style(Style::default()).children(|_| {});
+        }
+    }
+}
+
+trait PanesExt {
+    fn scroll(&mut self, at: (f32, f32), amount: f32, notches: bool, began: bool) -> (f32, f32);
+}
+
+impl PanesExt for Harness<Panes> {
+    fn scroll(&mut self, at: (f32, f32), amount: f32, notches: bool, began: bool) -> (f32, f32) {
+        let input = &mut self.ctx.input;
+        input.pointer = Some(at);
+        input.scroll = amount;
+        input.scroll_notches = notches;
+        input.scroll_began = began;
+        self.frame();
+        self.app.offsets
+    }
+}
+
+#[test]
+fn a_trackpad_gesture_keeps_its_pane_across_a_sibling() {
+    let mut h = Harness::with(
+        Setup::new().size(400, 200),
+        Panes {
+            left_open: true,
+            ..Panes::default()
+        },
+    );
+    h.frame();
+    h.frame();
+    let left = (50.0, 50.0);
+    let right = (250.0, 50.0);
+    assert_eq!(h.scroll(left, 40.0, false, true), (40.0, 0.0));
+    // Coasting over the sibling keeps scrolling where the gesture began.
+    h.advance(Duration::from_millis(16));
+    assert_eq!(h.scroll(right, 20.0, false, false), (60.0, 0.0));
+    // Momentum that begins after the fingers lift goes on with the same gesture.
+    h.ctx.input.scroll_ended = true;
+    h.frame();
+    h.advance(Duration::from_millis(16));
+    assert_eq!(h.scroll(right, 10.0, false, false), (70.0, 0.0));
+    // A wheel notch after it ends routes to the pane under the pointer again.
+    h.ctx.input.scroll_ended = true;
+    h.frame();
+    assert_eq!(h.scroll(right, 20.0, true, false), (70.0, 20.0));
+    // A new direct gesture starts at the pane under the pointer.
+    assert_eq!(h.scroll(right, 20.0, false, true), (70.0, 40.0));
+}
+
+#[test]
+fn the_rest_of_a_gesture_is_dropped_when_its_pane_closes_or_is_covered() {
+    for close in [true, false] {
+        let mut h = Harness::with(
+            Setup::new().size(400, 200),
+            Panes {
+                left_open: true,
+                ..Panes::default()
+            },
+        );
+        h.frame();
+        h.frame();
+        assert_eq!(h.scroll((50.0, 50.0), 40.0, false, true), (40.0, 0.0));
+        if close {
+            h.app.left_open = false;
+        } else {
+            h.app.cover = true;
+        }
+        h.frame();
+        h.advance(Duration::from_millis(16));
+        let at = if close { (50.0, 50.0) } else { (250.0, 50.0) };
+        assert_eq!(
+            h.scroll(at, 20.0, false, false),
+            (40.0, 0.0),
+            "close={close}"
+        );
+        if close {
+            assert_eq!(
+                h.scroll(at, 20.0, false, true),
+                (40.0, 20.0),
+                "a new gesture starts fresh"
+            );
+        }
+    }
 }
 
 /// A page that scrolls, with a canvas taking pinches at its top left.
@@ -929,19 +1070,23 @@ fn a_scroll_area_that_disappears_forgets_its_offset() {
 }
 
 #[test]
-fn scrolling_a_page_with_a_nested_scroll_area_builds_once_per_frame() {
+fn scrolling_with_an_unrelated_anchor_builds_once_per_frame() {
     #[derive(Default)]
     struct Page {
         passes: u32,
-        inner_y: f32,
     }
     impl App for Page {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             self.passes += 1;
+            let fixed =
+                ui.button("Outside the scroll area").w(100).absolute().top(0).left(0).response();
+            ui.overlay_for(&fixed, Place::Below(fixed.rect())).children(|ui| {
+                ui.text("Fixed hint");
+            });
             ui.scroll().fill().children(|ui| {
                 ui.column().w_fill().gap(12).children(|ui| {
                     ui.scroll().w_fill().h(120).children(|ui| {
-                        self.inner_y = ui.button("Inner").response().rect().y;
+                        ui.button("Inner").w(100);
                         for i in 0..20 {
                             ui.text(format_args!("Inner {i}"));
                         }
@@ -955,14 +1100,140 @@ fn scrolling_a_page_with_a_nested_scroll_area_builds_once_per_frame() {
     }
 
     let mut harness = large(Page::default());
-    harness.frame();
-    harness.frame();
-    let top = harness.app.inner_y;
-    // Moving the inner area is no layout change.
-    for step in 0..3 {
-        let passes = harness.app.passes;
-        harness.scroll_at((20.0, 300.0), 0.0, 25.0);
-        assert_eq!(harness.app.passes, passes + 1, "step {step}");
+    // The fixed anchor and the moving button begin with the same rectangle.
+    assert_eq!(
+        harness.get(Role::Button, "Outside the scroll area").rect(),
+        harness.get(Role::Button, "Inner").rect(),
+    );
+    let before = harness.get(Role::Label, "Row 0").rect();
+    let passes = harness.app.passes;
+    harness.scroll_at((20.0, 300.0), 0.0, 25.0);
+    assert_eq!(harness.app.passes, passes + 1);
+    assert_eq!(harness.get(Role::Label, "Row 0").rect().y, before.y - 25.0);
+}
+
+#[derive(Default)]
+struct Anchors {
+    offset: Option<f32>,
+    builds: u32,
+    derived: bool,
+    edge_hints: bool,
+}
+
+impl App for Anchors {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        self.builds += 1;
+        let (_, area) = ui
+            .scroll()
+            .w_fill()
+            .h(240)
+            .scrollbar(cpui::Scrollbar::Never)
+            .children_with_response(|ui| {
+                if self.edge_hints {
+                    anchored_hint(ui, "Top", false);
+                    ui.row().h(560);
+                    anchored_hint(ui, "Bottom", false);
+                } else {
+                    ui.row().h(144);
+                    anchored_hint(ui, "Middle", self.derived);
+                    ui.row().h(420);
+                }
+            });
+        if let Some(offset) = self.offset {
+            ui.set_scroll_offset(&area, offset);
+        }
     }
-    assert!(harness.app.inner_y < top, "the page scrolled");
+}
+
+fn anchored_hint(ui: &mut Ui<'_>, name: &str, derived: bool) {
+    let anchor = ui.button(name).response();
+    let rect = anchor.rect();
+    let place = Place::Anchored {
+        anchor: if derived { rect.inset(2.0, 3.0) } else { rect },
+        side: cpui::Side::Right,
+        align: cpui::Align::Start,
+    };
+    let overlay = if derived {
+        ui.overlay_for(&anchor, place)
+    } else {
+        ui.overlay(place)
+    };
+    overlay.p(8).bg_surface().children(|ui| {
+        ui.text(format_args!("{name} hint"));
+    });
+}
+
+fn anchor_rects(harness: &Harness<Anchors>, widget: &str, hint: &str) -> (Rect, Rect) {
+    (
+        harness.get(Role::Button, widget).rect(),
+        harness.get(Role::Label, hint).rect(),
+    )
+}
+
+#[test]
+fn an_anchored_overlay_follows_scroll_requests_and_wheel_glides_in_the_same_frame() {
+    for derived in [false, true] {
+        let mut harness = gliding(Anchors {
+            derived,
+            ..Anchors::default()
+        });
+        let rects = |h: &Harness<Anchors>| anchor_rects(h, "Middle", "Middle hint");
+        let (button, hint) = rects(&harness);
+        let gap = hint.y - button.y;
+        assert_eq!(gap, if derived { 11.0 } else { 8.0 });
+        harness.app.offset = Some(32.0);
+        harness.frame();
+        harness.app.offset = None;
+        let (scrolled, hint) = rects(&harness);
+        assert_eq!(scrolled.y, button.y - 32.0);
+        assert_eq!(
+            hint.y - scrolled.y,
+            gap,
+            "programmatic scroll, derived={derived}"
+        );
+
+        harness.ctx.input.pointer = Some((20.0, 50.0));
+        harness.ctx.input.scroll = 80.0;
+        harness.ctx.input.scroll_notches = true;
+        for _ in 0..16 {
+            let frame = harness.advance(Duration::from_millis(16));
+            let (button, hint) = rects(&harness);
+            assert_eq!(hint.y - button.y, gap, "wheel glide, derived={derived}");
+            if !frame.repaint {
+                break;
+            }
+        }
+        assert!(rects(&harness).0.y < scrolled.y, "the wheel scrolled");
+    }
+}
+
+#[test]
+fn an_anchored_overlay_stays_put_when_the_wheel_goes_past_an_edge() {
+    let mut harness = gliding(Anchors {
+        edge_hints: true,
+        ..Anchors::default()
+    });
+    for (name, hint, step) in [("Top", "Top hint", -40.0), ("Bottom", "Bottom hint", 40.0)] {
+        if name == "Top" {
+            // Return to the top from within the area before testing a gesture at the edge.
+            harness.app.offset = Some(24.0);
+            harness.frame();
+            harness.app.offset = Some(0.0);
+        } else {
+            harness.app.offset = Some(1000.0);
+        }
+        harness.frame();
+        harness.app.offset = None;
+        harness.ctx.input.pointer = Some(harness.get(Role::Button, name).center());
+        harness.frame();
+        let edge = anchor_rects(&harness, name, hint);
+        harness.ctx.input.scroll = step;
+        harness.ctx.input.scroll_notches = true;
+        for _ in 0..8 {
+            let builds = harness.app.builds;
+            harness.advance(Duration::from_millis(16));
+            assert_eq!(anchor_rects(&harness, name, hint), edge, "past {name}");
+            assert_eq!(harness.app.builds, builds + 1, "overshoot at {name}");
+        }
+    }
 }

@@ -1,7 +1,7 @@
 # cpui-render
 
 The rendering layer of [CPUI](https://github.com/DEEIX-AI/cpui): text shaping, glyph
-rasterization and CPU composition into a window or an offscreen image. No GPU context is created.
+rasterization and CPU composition into a window or an offscreen image. On Windows, opaque windows can use DXGI to present the CPU-rendered frame; other windows use their native surface or softbuffer.
 
 Applications use the [`cpui`](https://crates.io/crates/cpui) crate, which re-exports the types
 needed for custom drawing. Depend on this crate directly only to draw without the widget layer.

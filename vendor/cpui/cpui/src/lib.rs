@@ -125,6 +125,7 @@ pub mod i18n;
 mod id;
 mod inertia;
 mod input;
+mod inspect;
 mod layout;
 mod locale;
 mod motion;
@@ -149,18 +150,19 @@ pub use clipboard::ClipboardImage;
 pub use context::{Context, FrameOutput};
 pub use cpui_render::{
     Color, ColorStop, Corners, Covered, Direction as TextDirection, FillRule, Font, FontError,
-    FontKind, FontSet, FontSpec, FontStack, FontSystem, FontWeight, FontWeights, Frame,
-    GenericFamily, GradientShape, LineCap, LineJoin, Metrics, Path, Rect, Snapshot, Stroke,
-    StrokeStyle, SubpixelOrder, TextAntialias, TextCluster,
+    FontFeature, FontFeatures, FontKind, FontSet, FontSpec, FontStack, FontSystem, FontWeight,
+    FontWeights, Frame, GenericFamily, GradientShape, LineCap, LineJoin, Metrics, Path, Rect,
+    Snapshot, Stroke, StrokeStyle, SubpixelOrder, TextAntialias, TextCluster,
 };
 pub use date::{Date, Time};
 pub use drag_out::{DragEnd, DragOut};
 pub use file_dialog::{FileDialog, FileDialogKind, FileDialogOutcome, FileFilter};
 pub use id::Id;
 pub use input::{CursorIcon, Input, Key, KeyCode, Mods, Pinch, Shortcut};
+pub use inspect::{FocusChange, FocusVia, FrameTiming};
 pub use layout::{Place, Side};
 pub use locale::{Locale, preferred_languages};
-pub use motion::{Easing, Motion};
+pub use motion::{Easing, Motion, MotionEffect, MotionEffects, Spring};
 
 /// Looks up a message of the installed [translations](i18n::Translations) in the current
 /// language, with arguments as `name = value`. The result displays as the translated text, so
@@ -193,7 +195,7 @@ macro_rules! t {
 }
 pub use offscreen::Offscreen;
 pub use style::{
-    Align, BorderStyle, Direction, Edges, Gradient, Inset, Length, Shadow, Sizing, Style,
+    Align, BorderStyle, BoxShadow, Direction, Edges, Gradient, Inset, Length, Shadow, Sizing, Style,
 };
 pub use theme::{BaseColor, Theme};
 pub use ui::ImageError;
@@ -201,15 +203,16 @@ pub use ui::{
     Accordion, AccordionItem, AccordionUi, Alert, AlertDialog, Avatar, AvatarGroup, Badge, Bitmap,
     Breadcrumb, BreadcrumbItem, BreadcrumbUi, Button, ButtonVariant, Calendar, CalendarRange,
     Canvas, Checkbox, Collapsible, ColorPicker, Combobox, Container, ContextMenu, CustomArea,
-    DatePicker, DateRangePicker, Dialog, Drawer, DropTarget, DropdownMenu, Element, Empty, Field,
-    FloatingPanel, Form, HoverCard, Icon, IconCategory, IconName, IconSource, Image, Ime, Kbd,
-    KeyedList, List, Menu, MenuBar, MenuItem, Num, NumberInput, Pagination, Painter, Popover,
-    Progress, Radio, RadioGroup, RadioGroupUi, RadioItem, RangeSlider, Reorderable, Resizable,
-    ResizableSecond, Response, RichText, RichTextUi, ScrollMetrics, Scrollbar, Segmented,
-    SegmentedItem, SegmentedUi, Select, Sheet, SidebarItem, Slider, Sort, SortDirection, Spinner,
-    StepItem, Steps, StepsUi, Submenu, Switch, Table, TableColumn, TableResponse, TableRow, Tabs,
-    Text, TextInput, TextRun, TextSelection, TimeInput, Toast, ToastPosition, Toggle, ToggleGroup,
-    ToggleGroupUi, ToggleItem, Tone, Tooltip, Tree, TreeItem, TreeUi, Ui, Widget,
+    DatePicker, DateRangePicker, DescriptionItem, DescriptionList, DescriptionListUi, Dialog,
+    Drawer, DropTarget, DropdownMenu, Element, Empty, Field, FloatingPanel, Form, HoverCard, Icon,
+    IconCategory, IconName, IconSource, Image, Ime, Kbd, KeyedList, List, Menu, MenuBar, MenuItem,
+    Num, NumberInput, Pagination, Painter, Popover, Progress, Radio, RadioGroup, RadioGroupUi,
+    RadioItem, RangeSlider, Reorderable, Resizable, ResizableSecond, Response, Reveal, RichText,
+    RichTextUi, ScrollMetrics, Scrollbar, Segmented, SegmentedItem, SegmentedUi, Select, Sheet,
+    SidebarItem, Slider, Sort, SortDirection, Spinner, StepItem, Steps, StepsUi, Submenu, Switch,
+    Table, TableColumn, TableResponse, TableRow, Tabs, Text, TextInput, TextRun, TextSelection,
+    TimeInput, Toast, ToastPosition, Toggle, ToggleGroup, ToggleGroupUi, ToggleItem, Tone, Tooltip,
+    Tree, TreeItem, TreeUi, Ui, Widget,
 };
 pub use window::{Attention, Monitor, TitleBarInsets, Window};
 pub use winit::raw_window_handle;

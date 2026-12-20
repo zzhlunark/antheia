@@ -30,7 +30,7 @@
 
 ![Math and a flowchart](docs/images/rich.png)
 
-**Light.** No browser engine inside. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
+**Light.** No browser engine inside. The interface is rasterized and composited on the CPU. An opaque Windows window can present the finished frame through DXGI, while transparent windows and other platforms use their own presentation paths. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
 
 **Your words stay put.** Autosave, atomic writes, and recovery of unsaved text after a crash. A file keeps its original encoding and line endings when you save it.
 

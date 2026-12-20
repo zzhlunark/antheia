@@ -136,8 +136,8 @@ impl NotifyHandle {
                     // 而且这个线程一个文档只有一条。
                     let recv = raw_rx.recv_timeout(IDLE_POLL);
                     match recv {
-                        Ok(Ok(event)) => {
-                            if let Some(change) = change_from_event(&event, &target) {
+                        Ok(result) => {
+                            if let Some(change) = change_from_result(result, &target) {
                                 // 合成：把最后一个改动留着，等安静了再发
                                 pending = Some(match pending.take() {
                                     Some(mut prev) => {
@@ -148,7 +148,6 @@ impl NotifyHandle {
                                 });
                             }
                         }
-                        Ok(Err(_)) => {} // 侦测错误（权限/被删）忽略，不影响编辑
                         Err(RecvTimeoutError::Timeout) => {
                             // 两种超时共用一个分支，靠 `pending` 区分：
                             //
@@ -193,12 +192,16 @@ impl Drop for NotifyHandle {
 
 /// 从一个 notify 事件里提取「目标文件被改了」的信息。
 ///
-/// 过滤规则（每一条都对应一类误报）：
+/// 普通事件按目标路径与种类过滤，重扫标记表示任何文件都可能变化，跳过这些过滤。
 /// - 路径必须是目标文件本身（监听的是目录，同目录别的文件不算）
-/// - 事件类型必须含 `Modify` 或 `Create`（`Access` 是读文件，不算改）
+/// - 普通事件只接受修改、创建或删除，忽略普通的访问事件。
 /// - 文件名比较用规范化后的路径，避免 `.\a.md` 与 `a.md` 不等
 fn change_from_event(event: &notify::Event, target: &Path) -> Option<ExternalChange> {
     use notify::EventKind;
+
+    if event.need_rescan() {
+        return Some(rescan_change(target));
+    }
     let is_write = matches!(
         event.kind,
         EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
@@ -211,11 +214,28 @@ fn change_from_event(event: &notify::Event, target: &Path) -> Option<ExternalCha
     if !hit {
         return None;
     }
-    let modified = std::fs::metadata(target).and_then(|m| m.modified()).ok();
-    Some(ExternalChange {
+    Some(rescan_change(target))
+}
+
+/// 监听错误也可能伴随事件丢失，通过已有通道触发一次磁盘重读，由应用比对内容。
+fn change_from_result(
+    result: notify::Result<notify::Event>,
+    target: &Path,
+) -> Option<ExternalChange> {
+    match result {
+        Ok(event) => change_from_event(&event, target),
+        Err(_) => Some(rescan_change(target)),
+    }
+}
+
+fn rescan_change(target: &Path) -> ExternalChange {
+    let modified = std::fs::metadata(target)
+        .and_then(|metadata| metadata.modified())
+        .ok();
+    ExternalChange {
         path: target.to_path_buf(),
         modified,
-    })
+    }
 }
 
 /// 两个路径是否指同一个文件。先比字面，再退化到「文件名相同」，
@@ -232,123 +252,4 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn same_file_matches_literally_and_by_name() {
-        let a = Path::new("docs/a.md");
-        let b = Path::new("./docs/a.md");
-        // canonicalize 对不存在的路径会失败，此时退化到文件名比较
-        assert!(same_file(a, b), "文件名相同应当算命中");
-        assert!(!same_file(a, Path::new("docs/b.md")), "文件名不同不该命中");
-        assert!(same_file(a, a), "同一个路径必须命中");
-    }
-
-    #[test]
-    fn non_write_events_are_ignored() {
-        let target = PathBuf::from("x.md");
-        // 只有 Access 的事件不算「被改了」—— 否则我们自己读文件
-        // 都会触发「外部修改」提示
-        let ev = notify::Event {
-            kind: notify::EventKind::Access(notify::event::AccessKind::Read),
-            paths: vec![target.clone()],
-            attrs: Default::default(),
-        };
-        assert!(change_from_event(&ev, &target).is_none(), "读文件不该算改动");
-    }
-
-    #[test]
-    fn events_for_other_files_are_ignored() {
-        let target = PathBuf::from("target.md");
-        let ev = notify::Event {
-            kind: notify::EventKind::Modify(notify::event::ModifyKind::Any),
-            paths: vec![PathBuf::from("other.md")],
-            attrs: Default::default(),
-        };
-        // 监听的是目录，同目录下的其它文件改动必须被过滤掉
-        assert!(change_from_event(&ev, &target).is_none());
-    }
-
-    #[test]
-    fn a_modify_event_for_the_target_is_reported() {
-        let dir = std::env::temp_dir().join(format!("antheia-watch-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("note.md");
-        std::fs::write(&file, "hi").unwrap();
-        let ev = notify::Event {
-            kind: notify::EventKind::Modify(notify::event::ModifyKind::Any),
-            paths: vec![file.clone()],
-            attrs: Default::default(),
-        };
-        let c = change_from_event(&ev, &file).expect("目标文件被改应当上报");
-        assert_eq!(c.path, file);
-        assert!(c.modified.is_some(), "应当带上 mtime");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// 端到端：真的改文件，真的收到事件。
-    ///
-    /// 这条是唯一能证明「事件驱动真的工作」的测试 —— 上面几条
-    /// 都只测了纯函数。会睡最多几百毫秒，所以单独一条。
-    #[test]
-    fn a_real_write_is_detected() {
-        let dir = std::env::temp_dir().join(format!("antheia-watch-e2e-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("note.md");
-        std::fs::write(&file, "before").unwrap();
-
-        let w = FileWatcher::watch(&file).expect("应当能开始侦测");
-        // 等侦测器真正就绪（不同平台上注册需要一点时间）
-        std::thread::sleep(Duration::from_millis(150));
-        std::fs::write(&file, "after").unwrap();
-
-        // debounce 200ms + 余量
-        let mut got = None;
-        for _ in 0..40 {
-            std::thread::sleep(Duration::from_millis(25));
-            if let Some(c) = w.try_recv() {
-                got = Some(c);
-                break;
-            }
-        }
-        assert!(got.is_some(), "真实写入必须被侦测到");
-        assert_eq!(got.unwrap().path, file);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-#[cfg(test)]
-mod drop_tests {
-    use super::*;
-
-    /// drop 一个 watcher 必须很快返回（回归测试）。
-    ///
-    /// 这条测的是真机上一个致命 bug：后台线程用无超时的 `recv()` 等文件
-    /// 事件，而停止信号只有在「下一条事件到来」时才被看到。于是
-    /// `Drop for NotifyHandle` 的 `join()` 会一直等下去 —— 文件不动就永不
-    /// 返回。真机表现是「Ctrl+N（新建标签）直接卡死」：换文档要停掉旧
-    /// watcher。
-    ///
-    /// 用一个真实文件（watcher 要读目录）但没有后续改动，然后测 drop 耗时。
-    /// 阈值取 3 秒：修好后实测在 200ms 量级（`IDLE_POLL`），离阈值很远；
-    /// 而 bug 状态下是永不返回。
-    #[test]
-    fn dropping_a_watcher_returns_promptly() {
-        let dir = std::env::temp_dir().join(format!("antheia-watch-drop-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("doc.md");
-        std::fs::write(&file, "# hi\n").unwrap();
-
-        let watcher = FileWatcher::watch(&file).expect("watcher 应该能起来");
-        let start = std::time::Instant::now();
-        drop(watcher);
-        let took = start.elapsed();
-
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(
-            took < std::time::Duration::from_secs(3),
-            "drop watcher 花了 {took:?} —— 后台线程大概又卡在无超时的 recv 上了"
-        );
-    }
-}
+mod tests;

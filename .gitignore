@@ -17,6 +17,7 @@ target/
 !docs/**/*.png
 !crates/antheia-app/assets/logo.png
 !crates/antheia-app/assets/wordmark.png
+!vendor/cpui/cpui-test/tests/snapshots/**/*.png
 
 # 生成出来的性能长文（scripts/gen-long-doc.py 的产物）不进库；
 # render-coverage.md 是受跟踪的 fixture，不匹配这条模式

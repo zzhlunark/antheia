@@ -31,6 +31,22 @@ impl Clicks {
 }
 
 impl DocEditor {
+    /// 窗口失焦时收束指针状态，保留编辑器的逻辑焦点和输入法组字。
+    pub(crate) fn window_focus_changed(&mut self, focused: bool) {
+        if self.window_focused == focused {
+            return;
+        }
+        self.window_focused = focused;
+        self.caret.poke();
+        self.revision += 1;
+        if !focused {
+            self.release();
+            self.leave();
+            self.auto_scroll = None;
+            self.glide = None;
+        }
+    }
+
     pub(crate) fn pointer(&mut self, ui: &mut Ui<'_>, resp: &Response) {
         let notch = notch_px(ui);
         let input = ui.input();
@@ -108,8 +124,11 @@ impl DocEditor {
         }
     }
 
-    fn leave(&mut self) {
-        if self.link_hover.take().is_some() || self.table_hover.take().is_some() || self.bar.hover(false) {
+    pub(crate) fn leave(&mut self) {
+        let link_changed = self.link_hover.take().is_some();
+        let table_changed = self.table_hover.take().is_some();
+        let bar_changed = self.bar.hover(false);
+        if link_changed || table_changed || bar_changed {
             self.revision += 1;
         }
     }

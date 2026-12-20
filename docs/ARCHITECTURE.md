@@ -42,6 +42,8 @@
 
 窗口和编辑操作跨平台共用。系统剪贴板、文件打开方式、时区和回收站由 `antheia-app/src/platform` 与 `antheia-io` 按目标系统接入；Linux 窗口可原生运行在 Wayland 或 X11，剪贴板目前使用 X11 CLIPBOARD，在 Wayland 下经 XWayland。
 
+CPUI 在 CPU 上完成文字整形、字形光栅化和像素合成。Windows 不透明窗口可通过 DXGI flip-model swap chain 提交已绘制帧，透明窗口使用分层窗口路径，初始化或呈现失败时回退到 softbuffer。
+
 另有几层各管一件事：**antheia-theme** 是设计令牌（颜色、尺寸、动效），**antheia-io** 处理编码、换行、原子写和文件监视，**antheia-media** 读取和解码图片，**antheia-export** 用同一套解析和排版生成 HTML 与 PDF。
 
 `scripts/check-boundaries.sh` 通过 Cargo metadata 检查 crate 依赖方向，并扫描源码检查 cpui、纯内存层文件访问与 500 行约束。允许依赖表和源码检查位于 `scripts/check-boundaries.py`。

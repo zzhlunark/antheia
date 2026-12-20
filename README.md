@@ -32,7 +32,7 @@
 
 ## 占用
 
-界面直接在 CPU 上绘制。Windows 版提供单文件 exe，macOS 版提供通用应用包，Linux 版支持 x86_64 和 ARM64 原生构建。
+界面在 CPU 上绘制并合成。Windows 不透明窗口可用 DXGI 提交已绘制帧以配合桌面合成器，透明窗口及其他平台走各自的呈现路径。Windows 版提供单文件 exe，macOS 版提供通用应用包，Linux 版支持 x86_64 和 ARM64 原生构建。
 
 - 打开一篇上万字的长文档，内存占用约 20～30 MB。
 
@@ -42,7 +42,7 @@
 ## 技术栈
 
 - **Rust 2024** 原生程序，不使用 WebView。Linux 版使用系统图形库和字体配置。
-- **界面**：基于 [cpui](https://github.com/DEEIX-AI/cpui)，CPU 软件渲染，不用 WebView 或 Electron。
+- **界面**。由 CPU 完成字形光栅化和像素合成。Windows 不透明窗口可用 DXGI 呈现已绘制的帧。底层使用 cpui。[cpui](https://github.com/DEEIX-AI/cpui)
 - **文本**：[ropey](https://github.com/cessen/ropey) 存储正文，编辑时只重新解析、排版改动的那几块，长文档打字也不卡。
 - **解析**：[pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark)，支持 CommonMark 和 GFM，另外补上公式、Mermaid、提示块、pandoc 表格等扩展。
 - **排版**：自己写的排版器，公式和流程图都由它直接绘制。

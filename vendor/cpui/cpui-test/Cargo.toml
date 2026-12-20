@@ -1,0 +1,22 @@
+[package]
+name = "cpui-test"
+description = "Tests for CPUI interfaces: drive an app without a window, find widgets by role and name, and compare what it draws with reference images."
+version = "0.4.1"
+edition = "2024"
+rust-version = "1.89"
+publish = true
+# The fonts in `fonts/` are under the SIL Open Font License.
+license = "Apache-2.0 AND OFL-1.1"
+repository = "https://github.com/DEEIX-AI/cpui"
+homepage = "https://cpui.io"
+authors = ["Chenyme", "DEEIX AI"]
+readme = "README.md"
+keywords = ["cpui", "gui", "testing", "snapshot"]
+categories = ["gui", "development-tools::testing"]
+# The tests and their reference images stay in the repository.
+exclude = ["tests/"]
+
+[dependencies]
+cpui = { path = "../cpui", version = "0.4.1" }
+# Reads and writes the PNG files of reference images.
+cpui-render = { path = "../cpui-render", version = "0.4.1" }

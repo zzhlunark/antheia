@@ -418,24 +418,18 @@ impl App for Tall {
 #[test]
 fn tab_scrolls_each_link_of_a_tall_paragraph_into_view() {
     let mut harness = window(Tall);
-    for word in WORDS {
+    for (i, word) in WORDS.into_iter().chain([WORDS[0]]).enumerate() {
+        if i == WORDS.len() {
+            // Wrap from the last link to the first, even though the first has scrolled away.
+            let (_, y0, _, y1) = bounds(&harness.get(Role::Link, word).node);
+            assert!(y0 < 0.0 && y1 <= 0.0);
+        }
         harness.key(Key::Tab);
-        harness.frame();
         let link = harness.focused().expect("a link has focus").node;
         assert_eq!(link.label(), Some(word));
         let (_, y0, _, y1) = bounds(&link);
         assert!(y0 >= 0.0 && y1 <= 60.5, "{word} at {y0}–{y1}, in view");
     }
-    // Links wholly out of view are skipped, as buttons there are: from the last, Tab wraps to
-    // the first link still showing, not to "one", scrolled away above.
-    let (_, y1_one, ..) = bounds(&harness.get(Role::Link, "one").node);
-    assert!(y1_one < 0.0, "one is out of view");
-    harness.key(Key::Tab);
-    harness.frame();
-    let label = harness.focused().expect("a link has focus").name().unwrap().to_owned();
-    assert_ne!(label, "one");
-    let (_, y0, _, y1) = bounds(&harness.get(Role::Link, &label).node);
-    assert!(y0 >= 0.0 && y1 <= 60.5, "{label} at {y0}–{y1}");
 }
 
 /// A right-to-left paragraph with a link in each direction.
@@ -544,4 +538,56 @@ fn empty_runs_line_breaks_and_truncation_lay_out() {
     assert!(harness.all(Role::Link).is_empty());
     harness.key(Key::Tab);
     assert_eq!(harness.focused(), None, "nothing has focus");
+}
+
+#[test]
+fn changing_color_between_letters_keeps_their_positions() {
+    struct Letters {
+        text: &'static str,
+        tail: &'static str,
+        split: bool,
+    }
+
+    impl App for Letters {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.rich_text::<()>(|rt| {
+                if self.split {
+                    for (i, ch) in self.text.chars().enumerate() {
+                        let color = if i % 2 == 0 { 0xff0000 } else { 0x0000ff };
+                        rt.text(ch.encode_utf8(&mut [0; 4])).text_color(Color::hex(color));
+                    }
+                } else {
+                    rt.text(self.text).text_color(Color::hex(0));
+                }
+                for ch in self.tail.chars() {
+                    rt.text(ch.encode_utf8(&mut [0; 4])).text_color(Color::hex(0));
+                }
+            })
+            .text_size(12.0);
+        }
+    }
+
+    let mut fonts = cpui_test::fonts();
+    fonts.ui.extend([
+        cpui::FontSpec::Bytes(include_bytes!(
+            "../../../../assets/fonts/NotoSansSC-Subset.ttf"
+        )),
+        cpui::FontSpec::Bytes(include_bytes!(
+            "../../../../assets/fonts/NotoSansArabic-Subset.ttf"
+        )),
+    ]);
+    for (text, tail) in [("与执行中…", " 2s"), ("（「中", " 2s"), ("العربية", "")] {
+        let render = |split| {
+            let setup = cpui_test::Setup::new().size(180.0, 40.0).fonts(fonts.clone());
+            Harness::with(setup, Letters { text, tail, split })
+        };
+        let whole = render(false);
+        let colored = render(true);
+        // Both inks have zero green, so this channel records coverage even across color changes.
+        for (i, (&a, &b)) in
+            whole.snapshot().pixels.iter().zip(&colored.snapshot().pixels).enumerate()
+        {
+            assert_eq!(a & 0xff00, b & 0xff00, "{text} at pixel {i}");
+        }
+    }
 }

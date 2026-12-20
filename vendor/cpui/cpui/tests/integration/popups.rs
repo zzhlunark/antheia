@@ -146,6 +146,104 @@ fn plain_text_shows_its_tooltip() {
 }
 
 #[test]
+fn a_tooltip_can_keep_its_label_anchor_when_a_switch_has_focus() {
+    const HELP: &str = "Keeps this device up to date";
+    #[derive(Default)]
+    struct Settings {
+        sync: bool,
+        row_clicks: u32,
+        use_description: bool,
+        offset: f32,
+        overlap: bool,
+        cover_clicked: bool,
+        text: String,
+    }
+    impl App for Settings {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let ((label, control, input), row) =
+                ui.column().p(40).gap(60).children_with_response(|ui| {
+                    let label = ui.text("Sync").offset(0, self.offset).response();
+                    if self.overlap {
+                        self.cover_clicked |=
+                            ui.button("Cover").absolute().top(40).left(40).clicked();
+                    }
+                    let mut control = ui.switch(&mut self.sync, "").aria_label("Sync");
+                    if self.use_description {
+                        control = control.aria_description("Only on Wi-Fi");
+                    }
+                    let control = control.response();
+                    let input = ui.text_input(&mut self.text).placeholder("Name").response();
+                    (label, control, input)
+                });
+            self.row_clicks += u32::from(row.clicked());
+            ui.tooltip_with(&label, HELP).focus_trigger(&control).side(Side::Top);
+            // Use another anchor for the editable control, so each tip has one clear owner.
+            let input_label = ui.text("Name help").absolute().top(48).left(176).response();
+            ui.tooltip_with(&input_label, "Your display name").focus_trigger(&input);
+        }
+    }
+
+    let mut h = sized(Settings::default(), 300.0, 240.0);
+    let label = h.get(Role::Label, "Sync");
+    let control = |h: &Harness<Settings>| h.get(Role::Switch, "Sync");
+    assert_eq!(control(&h).node.description(), Some(HELP));
+    assert_eq!(label.node.description(), None);
+    h.hover(Role::Label, "Sync");
+    h.advance(ms(150));
+    let tip = h.only(Role::Tooltip).rect();
+    assert!(tip.bottom() <= label.rect().y);
+    assert_eq!(tip.x, label.rect().x);
+    h.click_at(label.center());
+    assert_eq!(h.app.row_clicks, 1, "press reaches the row");
+
+    h.key(Key::Tab);
+    assert_eq!(h.focused().unwrap().id, control(&h).id);
+    assert_eq!(h.only(Role::Tooltip).rect(), tip);
+    h.key(Key::Escape);
+    h.move_to(label.center());
+    h.advance(ms(150));
+    assert!(tip_rect(&h).is_none(), "stays closed with focus held");
+    assert_eq!(h.focused().unwrap().id, control(&h).id);
+    h.click_at((290.0, 230.0));
+    h.app.use_description = true;
+    h.key(Key::Tab);
+    assert_eq!(h.only(Role::Tooltip).rect(), tip);
+    h.key(Key::Space);
+    assert!(h.app.sync);
+    assert!(tip_rect(&h).is_none(), "activation closes the tooltip");
+    assert_eq!(control(&h).node.description(), Some("Only on Wi-Fi"));
+
+    h.key(Key::Tab);
+    assert_eq!(h.focused().unwrap().node.role(), Role::TextInput);
+    let input_tip = h.only(Role::Tooltip).rect();
+    h.ctx.input.push_key(Key::Space);
+    h.ctx.input.text.push(' ');
+    h.frame();
+    assert_eq!(h.app.text, " ");
+    assert_eq!(h.only(Role::Tooltip).rect(), input_tip);
+
+    h.hold_shift(true);
+    h.key(Key::Tab);
+    h.hold_shift(false);
+    assert_eq!(h.only(Role::Tooltip).rect(), tip);
+    h.app.offset = 280.0;
+    h.frame();
+    assert!(tip_rect(&h).is_none(), "the anchor is outside the window");
+    h.app.offset = 0.0;
+    h.frame();
+    assert_eq!(h.only(Role::Tooltip).rect(), tip);
+
+    h.app.overlap = true;
+    h.frame();
+    h.click_at(label.center());
+    assert!(h.app.cover_clicked, "a later button keeps its click");
+    h.move_to((290.0, 230.0));
+    h.move_to(label.center());
+    h.advance(ms(150));
+    assert!(tip_rect(&h).is_none(), "the cover also blocks label hover");
+}
+
+#[test]
 fn a_tooltip_goes_on_the_side_and_alignment_asked_for() {
     let mut harness = large(Configured {
         side: Side::Top,
@@ -277,13 +375,15 @@ fn keyboard_focus_shows_the_tooltip_and_escape_closes_it_before_the_dialog() {
 #[derive(Default)]
 struct Card {
     open: bool,
+    viewport: Option<Rect>,
 }
 
 impl App for Card {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().p(20)).children(|ui| {
             let name = ui.button("@ada").link().response();
-            let shown = ui.hover_card(&name).children(|ui| {
+            let shown = ui.hover_card(&name).children_with_viewport(|ui, view| {
+                self.viewport = view;
                 ui.button("关注");
             });
             self.open = shown.is_some();
@@ -303,6 +403,8 @@ fn a_hover_card_opens_on_a_rest_and_stays_while_the_pointer_moves_into_it() {
     );
     harness.advance(ms(700));
     assert!(harness.app.open);
+    let follow = harness.get(Role::Button, "关注").rect();
+    assert_eq!(harness.app.viewport.unwrap().intersect(follow), follow);
     // Across the gap between the name and the card, then on the card.
     harness.move_to((name.x + 2.0, name.bottom() + 1.0));
     assert!(harness.app.open, "a moment to cross the gap");
@@ -339,6 +441,7 @@ fn the_keyboard_opens_a_hover_card_and_escape_closes_it() {
 #[derive(Default)]
 struct Pop {
     open: bool,
+    viewport: Option<Rect>,
     inside_clicks: u32,
 }
 
@@ -346,7 +449,8 @@ impl App for Pop {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().p(20)).children(|ui| {
             let r: Response = ui.button("更多").response();
-            let shown = ui.popover(&r).children(|ui| {
+            let shown = ui.popover(&r).children_with_viewport(|ui, view| {
+                self.viewport = view;
                 self.inside_clicks += u32::from(ui.button("面板里的按钮").clicked());
             });
             self.open = shown.is_some();
@@ -360,10 +464,13 @@ fn popovers_close_on_escape_or_outside_press_and_fade_out() {
     harness.click(Role::Button, "更多");
     harness.settle();
     assert!(harness.app.open);
+    let button = harness.get(Role::Button, "面板里的按钮").rect();
+    assert_eq!(harness.app.viewport.unwrap().intersect(button), button);
     harness.click(Role::Button, "面板里的按钮");
     assert!(harness.app.open);
     harness.click_at((590.0, 390.0));
     assert!(!harness.app.open);
+    assert_eq!(harness.app.viewport, None, "no viewport during fade-out");
     harness.settle();
     harness.click(Role::Button, "更多");
     harness.settle();
@@ -510,6 +617,50 @@ fn dialogs_block_the_window_and_close_on_escape_or_scrim() {
     assert_eq!(harness.app.base_clicks, 1);
 }
 
+/// A button that opens a dialog, the way a row that opens a confirmation does.
+#[derive(Default)]
+struct Opener {
+    open: bool,
+    base: Rect,
+    dismissed: u32,
+}
+
+impl App for Opener {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        let b = ui.button("打开文件").response();
+        self.base = b.rect();
+        if b.clicked() {
+            self.open = true;
+        }
+        if self.open {
+            ui.open_dialog("d");
+        }
+        ui.dialog("d").title("打开这个文件？").children(|ui| {
+            ui.button("打开");
+        });
+        self.dismissed += u32::from(ui.dialog_dismissed("d"));
+        self.open = ui.is_dialog_open("d");
+    }
+}
+
+#[test]
+fn the_second_click_of_a_double_click_that_opened_a_dialog_leaves_it_open() {
+    let mut harness = large(Opener::default());
+    harness.frame();
+    let at = rect_center(harness.app.base);
+    harness.click_at(at);
+    assert!(harness.app.open, "the first click opens it");
+    // The second lands on the scrim, where the button was: it continues the double click.
+    harness.click_at(at);
+    assert!(harness.app.open);
+    assert_eq!(harness.app.dismissed, 0);
+    // A click of its own, once the double click is over, closes it as ever.
+    harness.advance(Duration::from_millis(600));
+    harness.click_at(at);
+    assert!(!harness.app.open);
+    assert_eq!(harness.app.dismissed, 1);
+}
+
 #[test]
 fn dialogs_fade_in_and_out_without_taking_input_while_closing() {
     let dialog = |harness: &Harness<Modal>| harness.all(Role::Dialog).first().map(Element::rect);
@@ -539,6 +690,107 @@ fn dialogs_fade_in_and_out_without_taking_input_while_closing() {
     assert_eq!(harness.app.inside_clicks, 0);
     harness.settle();
     assert_eq!(dialog(&harness), None, "gone once faded out");
+}
+
+#[test]
+fn a_dialog_viewport_tracks_layout_and_expires_when_closed() {
+    #[derive(Default)]
+    struct Downloads {
+        open: bool,
+        close: bool,
+        nested: Option<Option<Rect>>,
+        insert_overlay: bool,
+        close_and_reopen: bool,
+        first: Rect,
+        view: Option<Rect>,
+        awaiting_layout: bool,
+        returned: Option<()>,
+    }
+    impl App for Downloads {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            if std::mem::take(&mut self.open) {
+                ui.open_dialog("downloads");
+            }
+            if self.insert_overlay {
+                ui.overlay(cpui::Place::At(0.0, 0.0)).children(|_| {});
+            }
+            if std::mem::take(&mut self.close_and_reopen) {
+                ui.close_dialog("downloads");
+                ui.open_dialog("downloads");
+            }
+            if std::mem::take(&mut self.close) {
+                ui.close_dialog("downloads");
+            }
+            self.nested = None;
+            self.view = None;
+            let open = ui.is_dialog_open("downloads");
+            self.returned =
+                ui.dialog("downloads").title("Downloads").children_with_viewport(|ui, view| {
+                    self.awaiting_layout |= open && view.is_none();
+                    self.view = view;
+                    let first = ui.button("First").response();
+                    self.first = first.rect();
+                    ui.popover(&first).children_with_viewport(|ui, view| {
+                        self.nested = Some(view);
+                        ui.text("Details");
+                    });
+                    ui.column().h(400).children(|_| {});
+                    ui.button("Last");
+                });
+        }
+    }
+
+    let mut h = Harness::with(
+        Setup::new().size(400, 240).motion(true),
+        Downloads::default(),
+    );
+    h.app.open = true;
+    h.advance(ms(16));
+    assert!(h.app.awaiting_layout);
+    assert!(h.app.view.is_some(), "measured in the opening frame");
+    h.settle();
+
+    let view = h.app.view.unwrap();
+    let panel = h.only(Role::Dialog).rect();
+    let first = h.get(Role::Button, "First").rect();
+    assert_eq!(view, panel, "the clip includes padding inside the panel");
+    assert_eq!(view.intersect(first), first);
+    assert_eq!(view.intersect(h.get(Role::Button, "Last").rect()).h, 0.0);
+    h.app.insert_overlay = true;
+    h.app.awaiting_layout = false;
+    h.frame();
+    assert!(h.app.awaiting_layout, "expected a new scroll identity");
+    assert_eq!((h.app.view, h.app.first), (Some(view), first));
+
+    h.app.close_and_reopen = true;
+    h.app.awaiting_layout = false;
+    h.frame();
+    assert!(h.app.awaiting_layout, "close invalidates the viewport");
+    assert_eq!(h.app.view, Some(view));
+    let title = h.get(Role::Heading, "Downloads").rect();
+    h.scroll_at(rect_center(view), 0.0, 48.0);
+    assert!(h.get(Role::Heading, "Downloads").rect().y < title.y);
+    assert_eq!(
+        h.app.view,
+        Some(view),
+        "the title scrolls, not the viewport"
+    );
+    let first = h.get(Role::Button, "First").rect();
+    let y = (first.y.max(view.y) + first.bottom().min(title.y)) / 2.0;
+    assert!(y < title.y && first.contains(first.x + 4.0, y));
+    assert!(view.contains(first.x + 4.0, y));
+    h.click_at((first.x + 4.0, y));
+    assert_eq!(h.focused().unwrap().name(), Some("First"));
+
+    h.resize(360, 180);
+    let resized = h.app.view.unwrap();
+    assert!(resized.w < view.w && resized.h < view.h);
+    h.settle();
+    assert!(h.app.nested.is_some_and(|view| view.is_some()));
+    h.app.close = true;
+    h.frame();
+    assert_eq!(h.app.nested, Some(None), "closing ancestor");
+    assert_eq!((h.app.returned, h.app.view), (None, None));
 }
 
 /// A popover on `side`, aligned by `align`, around a button in the middle of the window.

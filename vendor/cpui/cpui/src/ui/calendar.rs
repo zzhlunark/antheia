@@ -9,6 +9,7 @@ use crate::date::Date;
 use crate::element::Content;
 use crate::input::{Key, KeySet};
 use crate::layout::Place;
+use crate::motion::MotionEffect;
 use crate::platform::Instant;
 use crate::style::{Sizing, Style};
 
@@ -789,7 +790,7 @@ fn month(ui: &mut Ui<'_>, mut pick: Pick<'_>, limits: Limits, autofocus: bool) -
     let mut picked = None;
     if focused {
         let before = at;
-        for &key in &ui.ctx.input.keys {
+        for &key in ui.ctx.input.widget_keys() {
             let from = at.unwrap_or(today);
             // Where the key leads, and which way to go on from a disabled date there.
             let (to, onward) = match key {
@@ -1128,9 +1129,8 @@ fn picker(
         let anchor = button.response.last_rect;
         let style = ui.panel_style(t.spacing * 1.5).opacity(fade);
         ui.inert_unless(open, |ui| {
-            ui.float_layer(Place::Below(anchor), style, true, |ui| {
-                month(ui, pick, limits, true)
-            })
+            let place = Place::Below(anchor).following(button.response.id);
+            ui.float_layer(place, style, true, |ui| month(ui, pick, limits, true))
         })
     });
     if let Some(((grid, done), overlay, panel)) = calendar.filter(|_| open) {
@@ -1144,7 +1144,11 @@ fn picker(
         }
         let confirmed = !ranged && !button.opened && ui.activated(on_grid);
         // A range stays for a moment once it is whole, to be seen before the calendar closes.
-        let linger = Duration::from_secs_f32(t.motion * LINGER);
+        let linger = if t.motion_enabled(MotionEffect::Popup) {
+            Duration::from_secs_f32(t.motion * LINGER)
+        } else {
+            Duration::ZERO
+        };
         let now = ui.ctx.now();
         let mut closing = ui.local((button.id, "closing"), || None::<Instant>);
         if done && ranged && !linger.is_zero() {

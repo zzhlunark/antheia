@@ -18,7 +18,8 @@ impl DocEditor {
     ///
     /// 返回编辑区的响应；没被编辑器用掉的按键留在 `ui.input().shortcuts` 里给外壳当命令。
     pub fn show(&mut self, ui: &mut Ui<'_>, tag: u32, width: impl Into<Sizing>, height: impl Into<Sizing>) -> (Response, Vec<cpui::Shortcut>) {
-        let mut area = ui.custom_area(tag, width, height).opaque();
+        self.window_focus_changed(ui.window_focused());
+        let mut area = ui.custom_area(tag, width, height).opaque().track_pointer();
         if !self.engine.readonly {
             area = area.ime();
         } else {
@@ -57,7 +58,11 @@ impl DocEditor {
         } else {
             rest = ui.input().shortcuts.clone();
         }
-        self.pointer(ui, &resp);
+        if self.window_focused {
+            self.pointer(ui, &resp);
+        } else {
+            self.leave();
+        }
         self.layout(ui);
         if self.pump_images(ui.scale_factor()) {
             self.revision += 1;
@@ -72,7 +77,7 @@ impl DocEditor {
         if self.animating {
             ui.request_repaint();
             self.visual += 1;
-        } else if self.focused && self.caret.breathing() && self.engine.buffer().selection().is_empty() {
+        } else if self.focused && self.window_focused && self.caret.breathing() && self.engine.buffer().selection().is_empty() {
             ui.request_repaint_after(BREATH_TICK);
             self.visual += 1;
         }
@@ -191,6 +196,7 @@ impl DocEditor {
         self.origin = (left, a.y + PAD_TOP - self.scroll_y);
         // 光标还在缓动：要下一帧。
         if let Some(t) = self.engine.laid().and_then(|l| l.point_of(self.engine.buffer().selection().head))
+            && self.focused && self.window_focused
             && self.caret.moving(t)
         {
             self.animating = true;
@@ -199,6 +205,9 @@ impl DocEditor {
 
     /// 鼠标形状：勾选框、按住 Ctrl 时的链接是手形，其余是文字光标。
     fn set_cursor(&self, ui: &mut Ui<'_>, resp: &Response) {
+        if !self.window_focused {
+            return;
+        }
         let Some((px, py)) = ui.pointer().filter(|_| resp.hovered() || self.drag_anchor.is_some()) else { return };
         let (x, y) = (px - self.origin.0, py - self.origin.1);
         let ctrl = ui.input().command;
@@ -278,6 +287,7 @@ impl DocEditor {
         self.paint_crop(frame, clip);
         // 光标：2px、强调色、圆头；缓动追上目标，停下后呼吸；有选区或在组字时不画。
         if self.focused
+            && self.window_focused
             && !self.covered
             && sel.is_empty()
             && self.ime.marked().is_none()
@@ -349,3 +359,6 @@ impl DocEditor {
         self.passthrough.iter().any(|&p| norm(p) == s)
     }
 }
+
+#[cfg(test)]
+mod tests;

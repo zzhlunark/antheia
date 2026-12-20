@@ -35,12 +35,13 @@ pub use draw::frame::{Capture, Frame};
 pub use error::Error;
 pub use geometry::{Corners, Rect};
 pub use gradient::{ColorStop, GradientShape};
-pub use renderer::{FontSystem, Renderer, Snapshot};
+pub use renderer::{FontPreload, FontSystem, Renderer, Snapshot};
 #[doc(hidden)]
 pub use scale::scale_rgba;
 pub use text::antialias::{DesktopAntialias, DesktopTextSettings, SubpixelOrder, TextAntialias};
+pub use text::feature::{FontFeature, FontFeatures};
 pub use text::font::{FontKind, FontSet, FontStack, FontWeights};
-pub use text::font_list::{FontFamily, installed_fonts};
+pub use text::font_list::{FontFamily, installed_fonts, refresh_installed_fonts};
 pub use text::font_path::{FontError, FontSpec};
 pub use text::generic::GenericFamily;
 /// Where a tab ends, for text layout that places a line in pieces.
