@@ -41,7 +41,7 @@
 
 ## 技术栈
 
-- **Rust 2024** 原生程序，不使用 WebView。Linux 版使用系统图形库和字体配置。
+- **Rust 2024** 原生程序，构建 Antheia-MD 需要 Rust 1.91 或更新版本，不使用 WebView。Linux 版使用系统图形库和字体配置。
 - **界面**。由 CPU 完成字形光栅化和像素合成。Windows 不透明窗口可用 DXGI 呈现已绘制的帧。底层使用 cpui。[cpui](https://github.com/DEEIX-AI/cpui)
 - **文本**：[ropey](https://github.com/cessen/ropey) 存储正文，编辑时只重新解析、排版改动的那几块，长文档打字也不卡。
 - **解析**：[pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark)，支持 CommonMark 和 GFM，另外补上公式、Mermaid、提示块、pandoc 表格等扩展。

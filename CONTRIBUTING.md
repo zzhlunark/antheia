@@ -12,7 +12,7 @@
 
 ## 构建
 
-需要当前稳定版 Rust（Rust 2024）。在 Windows 上使用 MSVC 工具链：
+需要 Rust 1.91 或更新版本（Rust 2024）。在 Windows 上使用 MSVC 工具链：
 
 ```powershell
 git clone https://github.com/zzhlunark/antheia-MD.git

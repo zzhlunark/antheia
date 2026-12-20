@@ -6,6 +6,7 @@
 
 - cpui 升到 0.4.1，改善 Windows 与 Linux 的窗口呈现和输入法稳定性；保留编辑器字形、剪贴板、文件打开和自绘滚动接口，补上失焦与表格链接悬停交互。
 - 升级文件监视、TOML 解析和 Unicode 字素分割依赖，并补充对应平台与文本回归测试。
+- 文件监视依赖 notify 9 要求 Rust 1.91，应用与文件 I/O crate 已明确声明最低版本。
 - 增加 Linux ARM64 的 tar.gz 和 Debian/Ubuntu deb 构建，使用原生 ARM64 CI 验证测试、包内容和启动，沿用 glibc 2.35 基线。
 
 ## 0.3.1

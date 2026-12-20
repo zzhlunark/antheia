@@ -12,7 +12,7 @@ Open an [issue](https://github.com/zzhlunark/antheia-MD/issues) and describe wha
 
 ## Building
 
-You need the current stable Rust release (Rust 2024). On Windows, use the MSVC toolchain:
+You need Rust 1.91 or newer (Rust 2024). On Windows, use the MSVC toolchain:
 
 ```powershell
 git clone https://github.com/zzhlunark/antheia-MD.git
