@@ -8,15 +8,15 @@
 
 ## 报告问题
 
-在 [Issues](https://github.com/zzhlunark/antheia-MD/issues) 里描述你看到了什么、期望看到什么。编辑行为的问题，如果能附上一小段源码，并标出光标在哪、按了哪些键，我们通常很快就能复现。
+在 [Issues](https://github.com/zzhlunark/antheia/issues) 里描述你看到了什么、期望看到什么。编辑行为的问题，如果能附上一小段源码，并标出光标在哪、按了哪些键，我们通常很快就能复现。
 
 ## 构建
 
 需要 Rust 1.91 或更新版本（Rust 2024）。在 Windows 上使用 MSVC 工具链：
 
 ```powershell
-git clone https://github.com/zzhlunark/antheia-MD.git
-cd antheia-MD
+git clone https://github.com/zzhlunark/antheia.git
+cd antheia
 cargo build -p antheia-app --release
 ```
 

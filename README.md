@@ -51,7 +51,7 @@
 
 ## 下载
 
-在 [Releases](https://github.com/zzhlunark/antheia-MD/releases) 页面下载：
+在 [Releases](https://github.com/zzhlunark/antheia/releases) 页面下载：
 
 - `Antheia-MD-setup-<版本>.exe` 是 Windows 安装版，可以顺便关联 `.md` 文件。
 - `antheia-md.exe` 是 Windows 免安装版，放在任意目录直接运行。

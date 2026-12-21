@@ -2,8 +2,9 @@
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const RELEASES_API: &str = "https://api.github.com/repos/zzhlunark/antheia-MD/releases/latest";
-pub const RELEASES_PAGE: &str = "https://github.com/zzhlunark/antheia-MD/releases/latest";
+const REPOSITORY: &str = "zzhlunark/antheia";
+const RELEASES_API: &str = "https://api.github.com/repos/zzhlunark/antheia/releases/latest";
+pub const RELEASES_PAGE: &str = "https://github.com/zzhlunark/antheia/releases/latest";
 /// 响应体上限：GitHub 的 latest 通常几十 KiB，超出即视为异常。
 const MAX_RESPONSE: usize = 256 * 1024;
 /// 整个 JSON 响应的最大容器嵌套层数。
@@ -33,6 +34,10 @@ pub(crate) fn latest_release() -> Result<Release, String> {
     let body = antheia_media::get_text(RELEASES_API, MAX_RESPONSE as u64)?;
     check_json_depth(&body)?;
     serde_json::from_str(&body).map_err(|error| format!("解析失败：{error}"))
+}
+
+pub(crate) fn release_download_prefix(tag: &str) -> String {
+    format!("https://github.com/{REPOSITORY}/releases/download/{tag}/")
 }
 
 /// 从响应体取 `tag_name`。先查大小和整份响应的嵌套深度，再按原有结构解析。
@@ -105,7 +110,16 @@ pub(crate) fn newer(tag: &str, current: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_JSON_DEPTH, MAX_RESPONSE, latest_tag, newer};
+    use super::{MAX_JSON_DEPTH, MAX_RESPONSE, latest_tag, newer, release_download_prefix};
+
+    #[test]
+    fn release_downloads_use_the_canonical_repository() {
+        assert_eq!(
+            release_download_prefix("v0.3.1"),
+            "https://github.com/zzhlunark/antheia/releases/download/v0.3.1/"
+        );
+        assert!(!release_download_prefix("v0.3.1").contains("antheia-MD"));
+    }
 
     #[test]
     fn latest_tag_reads_tag_name_and_ignores_other_fields() {

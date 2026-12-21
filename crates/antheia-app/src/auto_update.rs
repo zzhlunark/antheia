@@ -49,10 +49,7 @@ pub(super) fn check_and_stage() -> Result<Option<StagedUpdate>, String> {
         .filter(|value| valid_sha256(value))
         .ok_or("Release 没有有效的 SHA-256 摘要")?
         .to_ascii_lowercase();
-    let prefix = format!(
-        "https://github.com/zzhlunark/antheia-MD/releases/download/{}/",
-        release.tag_name
-    );
+    let prefix = crate::update::release_download_prefix(&release.tag_name);
     if !asset.browser_download_url.starts_with(&prefix)
         || !asset.browser_download_url.ends_with(&format!("/{name}"))
     {

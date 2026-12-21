@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::Workbench;
 use super::look::rgb;
 
-const REPO: &str = "https://github.com/zzhlunark/antheia-MD";
+const REPO: &str = "https://github.com/zzhlunark/antheia";
 
 /// 字体选哪一种：界面、正文、代码。
 #[derive(Clone, Copy)]
@@ -47,7 +47,7 @@ impl Workbench {
                 }
             });
         };
-        link(ui, "代码仓库", "github.com/zzhlunark/antheia-MD", REPO);
+        link(ui, "代码仓库", "github.com/zzhlunark/antheia", REPO);
         super::settings::row(ui, &t, "许可证", "Apache-2.0", |ui| {
             if ui.button("打开").outline().small().clicked() {
                 crate::legal::open_license();

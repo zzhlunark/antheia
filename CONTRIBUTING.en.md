@@ -8,15 +8,15 @@ Bug reports, typo fixes and new features are all welcome.
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/zzhlunark/antheia-MD/issues) and describe what you saw and what you expected. For editing problems, a short piece of Markdown with the caret position and the keys you pressed usually lets us reproduce it quickly.
+Open an [issue](https://github.com/zzhlunark/antheia/issues) and describe what you saw and what you expected. For editing problems, a short piece of Markdown with the caret position and the keys you pressed usually lets us reproduce it quickly.
 
 ## Building
 
 You need Rust 1.91 or newer (Rust 2024). On Windows, use the MSVC toolchain:
 
 ```powershell
-git clone https://github.com/zzhlunark/antheia-MD.git
-cd antheia-MD
+git clone https://github.com/zzhlunark/antheia.git
+cd antheia
 cargo build -p antheia-app --release
 ```
 

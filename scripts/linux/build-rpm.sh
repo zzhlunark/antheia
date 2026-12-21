@@ -53,7 +53,7 @@ Version:        $version
 Release:        1%{?dist}
 Summary:        Native Markdown editor
 License:        Apache-2.0
-URL:            https://github.com/zzhlunark/antheia-MD
+URL:            https://github.com/zzhlunark/antheia
 Requires:       glibc >= 2.39
 Requires:       libfontconfig.so.1()(64bit)
 Requires:       libX11.so.6()(64bit)

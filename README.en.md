@@ -36,7 +36,7 @@
 
 ## Download
 
-Grab a build from [Releases](https://github.com/zzhlunark/antheia-MD/releases):
+Grab a build from [Releases](https://github.com/zzhlunark/antheia/releases):
 
 - `Antheia-MD-setup-<version>.exe` installs the Windows app and can associate `.md` files.
 - `antheia-md.exe` is the Windows portable app you can run from any folder.
