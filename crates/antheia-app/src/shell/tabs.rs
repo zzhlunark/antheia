@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use antheia_io::{Encoding, Eol};
 use antheia_view::DocEditor;
-use cpui::{FileDialog, Ui};
+use cpui::{FileDialog, FileDialogOutcome, Ui};
 
 use super::confirm::{Choice, Confirm};
 use super::{Tab, Workbench};
@@ -80,8 +80,9 @@ impl Workbench {
 
     /// 对话框关了：按当初的用途处理选中的路径。
     pub(crate) fn dialog_results(&mut self, ui: &mut Ui<'_>) {
-        let Some(paths) = ui.file_dialog_result(DIALOG).map(<[PathBuf]>::to_vec) else { return };
+        let Some(paths) = completed_dialog_paths(ui.file_dialog_outcome(DIALOG)) else { return };
         let Some(what) = self.dialogs.pop() else { return };
+        let Some(paths) = paths else { return };
         match what {
             Pending::Open => {
                 for p in paths {
@@ -313,6 +314,35 @@ impl Workbench {
         }
         let delay = Duration::from_millis(self.settings.autosave_ms.max(500));
         self.tabs[i].autosave_at = Some(Instant::now() + delay);
+    }
+}
+
+/// 返回已结束对话框的路径；取消和不可用也算结束，避免残留 pending 状态阻塞下一次打开。
+fn completed_dialog_paths(outcome: Option<FileDialogOutcome<'_>>) -> Option<Option<Vec<PathBuf>>> {
+    match outcome {
+        None => None,
+        Some(FileDialogOutcome::Chosen(paths)) => Some(Some(paths.to_vec())),
+        Some(FileDialogOutcome::Cancelled | FileDialogOutcome::Unavailable) | Some(_) => Some(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::completed_dialog_paths;
+    use cpui::FileDialogOutcome;
+    use std::path::PathBuf;
+
+    #[test]
+    fn cancelled_file_dialog_is_completed_without_paths() {
+        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Cancelled)), Some(None));
+        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Unavailable)), Some(None));
+    }
+
+    #[test]
+    fn pending_file_dialog_waits_and_chosen_paths_are_copied() {
+        assert_eq!(completed_dialog_paths(None), None);
+        let paths = [PathBuf::from("a.md"), PathBuf::from("b.md")];
+        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Chosen(&paths))), Some(Some(paths.to_vec())));
     }
 }
 
