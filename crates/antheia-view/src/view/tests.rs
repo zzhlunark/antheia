@@ -165,3 +165,25 @@ fn window_focus_loss_preserves_ime_until_a_following_commit() {
     harness.frame();
     assert_eq!(harness.app.editor.text(), "你");
 }
+
+#[test]
+fn jump_to_heading_starts_scroll_in_readonly_mode() {
+    let text = (0..8)
+        .map(|i| format!("# 标题 {i}\n\n这是一段正文，用来让后面的标题离开视口。\n\n"))
+        .collect::<String>();
+    let mut harness = Harness::new(&text);
+    harness.app.editor.set_readonly(true);
+    harness.frame();
+
+    let heading = harness.app.editor.outline()[4].at;
+    harness.app.editor.jump_to(heading);
+
+    assert!(
+        harness.app.editor.glide.is_some(),
+        "阅读模式下点击标题也应设置滚动目标"
+    );
+    for _ in 0..24 {
+        harness.frame();
+    }
+    assert!(harness.app.editor.scroll_y > 0.0);
+}
