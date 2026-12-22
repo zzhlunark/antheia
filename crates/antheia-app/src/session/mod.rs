@@ -18,6 +18,9 @@ pub struct RecentFile {
     pub opened_at: u64,
     pub cursor: usize,
     pub scroll: f32,
+    /// 四种视图模式的紧凑编号。旧设置没有该字段时沿用全局默认模式。
+    #[serde(default)]
+    pub view_mode: Option<u8>,
 }
 
 /// 主窗口的几何（逻辑像素）+ 是否最大化。
@@ -348,13 +351,19 @@ pub fn now_millis() -> u128 { SystemTime::now().duration_since(UNIX_EPOCH).unwra
 /// 准备恢复的位置抹成 0 —— 用户只是看了一篇文档、没编辑就关掉，
 /// 下次打开就回到顶部了。
 /// 位置只在真正知道当前值时才写：保存成功、切走标签、关闭窗口。
-pub fn touch_recent(settings: &mut Settings, path: &Path) {
+pub fn touch_recent(settings: &mut Settings, path: &Path, view_mode: u8) {
     let key = antheia_io::plain_path(path).to_string_lossy().to_string();
     let previous = settings.recent.iter().find(|r| r.path == key);
-    let (cursor, scroll) = previous
-        .map(|r| (r.cursor, r.scroll))
-        .unwrap_or((0, 0.0));
+    let (cursor, scroll) = previous.map(|r| (r.cursor, r.scroll)).unwrap_or((0, 0.0));
     settings.recent.retain(|r| r.path != key);
-    settings.recent.insert(0, RecentFile { path: key, opened_at: now(), cursor, scroll });
+    settings.recent.insert(0, RecentFile { path: key, opened_at: now(), cursor, scroll, view_mode: Some(view_mode) });
     settings.recent.truncate(20);
+}
+
+/// 更新最近文件记录中的显示模式，不额外建立按路径增长的状态表。
+pub fn set_recent_view_mode(settings: &mut Settings, path: &Path, view_mode: u8) {
+    let key = antheia_io::plain_path(path).to_string_lossy().to_string();
+    if let Some(recent) = settings.recent.iter_mut().find(|recent| recent.path == key) {
+        recent.view_mode = Some(view_mode);
+    }
 }

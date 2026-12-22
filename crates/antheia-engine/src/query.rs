@@ -61,7 +61,7 @@ impl Laid {
         self.tops.partition_point(|&t| t <= y).saturating_sub(1)
     }
 
-    /// 原文位置 `source` 的光标位置；落在没有文字的块（分隔线、图片）里时为 `None`。
+    /// 原文位置 `source` 的光标位置；无文字但有源文 spot 的块使用 spot 坐标。
     pub fn point_of(&self, source: usize) -> Option<Point> {
         if let Some(p) = self.phantom.filter(|p| p.at == source) {
             return Some((p.x, p.y, p.h));
@@ -82,10 +82,22 @@ impl Laid {
             let (y, h) = line_box(s.top + s.baseline, s.size);
             return Some((s.x + s.span.advances.iter().sum::<f32>(), y, h));
         }
-        let s = last_before(false)?;
-        let k = s.span.char_at_source(s.text, rel)?;
-        let (y, h) = line_box(s.top + s.baseline, s.size);
-        Some((s.x + s.span.advances[..k].iter().sum::<f32>(), y, h))
+        if let Some(s) = last_before(false)
+            && let Some(k) = s.span.char_at_source(s.text, rel)
+        {
+            let (y, h) = line_box(s.top + s.baseline, s.size);
+            return Some((s.x + s.span.advances[..k].iter().sum::<f32>(), y, h));
+        }
+        self.spot_point(block, rel)
+    }
+
+    fn spot_point(&self, block: usize, relative: usize) -> Option<Point> {
+        self.blocks.get(block)?.1.items.iter().find_map(|item| match item {
+            Item::Spot { rect, at: (_, at) } if *at as usize == relative => {
+                Some((rect.x, self.tops[block] + rect.y, rect.h))
+            }
+            _ => None,
+        })
     }
 
     /// 内容坐标 `(x, y)` 处的原文位置：落在字缝取近的一边，不在文字上取最近的行。

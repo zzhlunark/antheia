@@ -101,12 +101,13 @@ impl Workbench {
                         w.active
                     }
                 };
-                w.active = target;
+                w.activate_tab(target);
                 let tab = &mut w.tabs[target];
                 tab.editor.set_text(&rec.text);
                 tab.editor.reveal(rec.cursor);
                 tab.slot = Some(slot);
                 tab.draft_snapshot = None;
+                w.apply_mode_to(target);
             }
         });
         self.ask(c);

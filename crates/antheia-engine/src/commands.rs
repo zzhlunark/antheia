@@ -232,8 +232,8 @@ impl Engine {
         let laid = self.laid()?;
         let (x, y, h) = laid.point_of(sel.head)?;
         let goal = goal_x.unwrap_or(x);
-        let lines = laid.lines();
-        let here = lines.iter().position(|&(top, bottom, _)| y + h * 0.5 >= top && y + h * 0.5 <= bottom).or_else(|| {
+        let lines = laid.lines_with_sources();
+        let here = lines.iter().position(|&(top, bottom, _, _)| y + h * 0.5 >= top && y + h * 0.5 <= bottom).or_else(|| {
             lines.iter().enumerate().min_by(|a, b| (a.1.0 - y).abs().total_cmp(&(b.1.0 - y).abs())).map(|(i, _)| i)
         })?;
         // 逐行找下一处能放光标的行（图表里的标签行点不进去，跳过）。
@@ -241,8 +241,8 @@ impl Engine {
         let mut k = here;
         loop {
             k = if down { k + 1 } else { match k.checked_sub(1) { Some(k) => k, None => break } };
-            let Some(&(top, bottom, _)) = lines.get(k) else { break };
-            if let Some(at) = laid.hit(goal, (top + bottom) / 2.0).and_then(|h| h.source)
+            let Some(&(top, bottom, _, spot_source)) = lines.get(k) else { break };
+            if let Some(at) = spot_source.or_else(|| laid.hit(goal, (top + bottom) / 2.0).and_then(|h| h.source))
                 && at != sel.head
             {
                 found = Some(at);

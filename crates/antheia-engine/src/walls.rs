@@ -177,7 +177,7 @@ impl Engine {
                 Kind::Fence | Kind::Code if line == s.first && head => true,
                 Kind::Fence if line == self.content_lines(&s).start && head => !self.is_empty(&s) || self.remove(&s),
                 Kind::Table if self.is_empty(&s) && self.table_cells(&s).first().is_none_or(|c| c.start == at) => self.remove(&s),
-                Kind::Rule if head => true,
+                Kind::Rule if head => self.park(s.range.end, &s),
                 Kind::Rule => self.remove(&s),
                 _ => false,
             };

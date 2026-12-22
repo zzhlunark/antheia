@@ -74,3 +74,33 @@ mod auto_update_setting_tests {
     }
 }
 
+#[cfg(test)]
+mod recent_view_mode_tests {
+    use super::RecentFile;
+
+    #[test]
+    fn older_recent_file_records_default_to_no_view_mode() {
+        let recent: RecentFile = serde_json::from_str(
+            r#"{"path":"notes.md","opened_at":1,"cursor":5,"scroll":0.25}"#,
+        )
+        .unwrap();
+
+        assert_eq!(recent.view_mode, None);
+    }
+
+    #[test]
+    fn recent_file_view_mode_round_trips_as_a_small_integer() {
+        let recent = RecentFile {
+            path: "notes.md".into(),
+            opened_at: 1,
+            cursor: 5,
+            scroll: 0.25,
+            view_mode: Some(2),
+        };
+        let json = serde_json::to_string(&recent).unwrap();
+        let loaded: RecentFile = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(loaded.view_mode, Some(2));
+    }
+}
+

@@ -127,6 +127,49 @@ fn horizontal_rule_two_step_delete() {
 }
 
 #[test]
+fn horizontal_rule_is_an_independent_keyboard_line() {
+    let text = "上文\n\n---\n\n下文";
+    let start = "上文\n\n".len();
+    let mut e = open(text, "上文".len());
+    e.move_horizontal(true, Step::Char, false);
+    e.move_horizontal(true, Step::Char, false);
+    assert_eq!(e.buffer().selection().head, start);
+    e.move_horizontal(true, Step::Char, false);
+    assert_eq!(e.buffer().selection().head, start + 1);
+
+    let mut upward = at("上文\n\n---\n\n下文‸");
+    upward.move_vertical(false, false, None);
+    assert_eq!(upward.buffer().line_of(upward.buffer().selection().head), upward.buffer().line_of(start), "从下文也能向上到达分隔线");
+
+    let mut e = at("上文‸\n\n---\n\n下文");
+    let rule_line = e.buffer().line_of(start);
+    let mut goal = None;
+    for _ in 0..8 {
+        goal = e.move_vertical(true, false, goal);
+        if e.buffer().line_of(e.buffer().selection().head) == rule_line {
+            break;
+        }
+    }
+    assert_eq!(e.buffer().line_of(e.buffer().selection().head), rule_line);
+    e.backspace();
+    relayout(&mut e);
+    assert!(e.buffer().text().contains("---"), "第一下从规则行首不会误删相邻段落");
+    assert!(e.buffer().selection().head >= start && e.buffer().selection().head <= start + 3);
+    e.backspace();
+    relayout(&mut e);
+    assert!(!e.buffer().text().contains("---"), "第二下从规则行删除分隔线：{:?}", shown(&e));
+}
+
+#[test]
+fn vertical_navigation_to_inline_math_row_keeps_text_column() {
+    let text = "$x$ abcdefghijklmnopqrstuvwxyz  \n1234567890";
+    let mut e = open(text, text.len() - 1);
+    e.move_vertical(false, false, None);
+    let head = e.buffer().selection().head;
+    assert!(head > text.find("$x$").unwrap() + 3, "行内公式的 spot 不应覆盖文字行导航：{head}");
+}
+
+#[test]
 fn source_mode_has_no_walls() {
     let mut e = at("```\n‸code\n```");
     e.source = true;

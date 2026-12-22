@@ -314,8 +314,8 @@ impl Cmd {
             CloseTab => w.close_tab(w.active),
             NextTab | PrevTab => {
                 let n = w.tabs.len();
-                w.active = if self == NextTab { (w.active + 1) % n } else { (w.active + n - 1) % n };
-                w.focus_editor();
+                let next = if self == NextTab { (w.active + 1) % n } else { (w.active + n - 1) % n };
+                w.activate_tab(next);
             }
             Find => w.open_find(false),
             Replace => w.open_find(true),

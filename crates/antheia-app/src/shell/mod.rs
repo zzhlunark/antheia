@@ -56,6 +56,8 @@ pub(crate) const TAG_PREVIEW: u32 = 2;
 /// 一个标签页。
 pub(crate) struct Tab {
     pub editor: DocEditor,
+    /// 标签自己的显示模式。
+    pub mode: view_mode::ViewMode,
     pub encoding: antheia_io::Encoding,
     pub eol: antheia_io::Eol,
     /// 分栏模式右侧的只读预览。

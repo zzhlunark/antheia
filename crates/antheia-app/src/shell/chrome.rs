@@ -171,8 +171,7 @@ impl Workbench {
         } else if let Some(i) = pick
             && i != self.active
         {
-            self.active = i;
-            self.focus_editor();
+            self.activate_tab(i);
         }
     }
 
@@ -246,6 +245,8 @@ impl Workbench {
         let active = self.tabs[self.active].id;
         let tab = self.tabs.remove(from);
         self.tabs.insert(to, tab);
-        self.active = self.tabs.iter().position(|t| t.id == active).unwrap_or(0);
+        if let Some(active) = self.tabs.iter().position(|t| t.id == active) {
+            self.activate_tab(active);
+        }
     }
 }

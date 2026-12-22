@@ -246,6 +246,18 @@ x **ab**‸
 
 测试：`typing_on_rule_shows_its_source`
 
+### 方向键能到达分隔线 〔必须〕
+
+分隔线是独立的一行。方向键上下移动时能停在这行，光标落在行首时按退格会先标记分隔线，再按一次删除它。
+
+测试：`horizontal_rule_is_an_independent_keyboard_line`
+
+### 视图模式跟随标签页 〔必须〕
+
+编辑、源码、分栏和阅读模式分别记在各自标签页。切换或重排标签后保留对应模式；重新打开时从最近文件记录恢复，旧设置没有该信息时沿用默认模式。非活动标签不保留分栏预览编辑器。
+
+测试：`view_modes_follow_tabs_and_only_active_split_keeps_a_preview`、`older_recent_file_records_default_to_no_view_mode`
+
 ### 全角符号起块 〔建议〕
 
 在行首打全角的 `》` 再打空格，等同于 `> `，起一段引用。

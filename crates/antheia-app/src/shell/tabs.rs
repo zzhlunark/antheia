@@ -23,21 +23,20 @@ pub(crate) enum Pending {
 const DIALOG: &str = "antheia-file-dialog";
 
 impl Workbench {
-    fn push_tab(&mut self, text: &str, path: Option<PathBuf>, encoding: Encoding, eol: Eol) {
+    fn push_tab(&mut self, text: &str, path: Option<PathBuf>, encoding: Encoding, eol: Eol, mode: super::view_mode::ViewMode) {
         let mut editor = DocEditor::new(text, path);
         self.configure(&mut editor);
         let watcher = editor.path.as_deref().and_then(|p| antheia_io::FileWatcher::watch(p).ok());
         let seen_gen = editor.engine.buffer().generation();
         let id = self.alloc_id();
-        self.tabs.push(Tab { editor, encoding, eol, preview: None, base: text.to_string(), watcher, slot: None, draft_snapshot: None, id, seen_gen, autosave_at: None });
-        self.active = self.tabs.len() - 1;
-        self.apply_mode_to(self.active);
-        self.focus_editor();
+        self.tabs.push(Tab { editor, mode, encoding, eol, preview: None, base: text.to_string(), watcher, slot: None, draft_snapshot: None, id, seen_gen, autosave_at: None });
+        self.activate_tab(self.tabs.len() - 1);
     }
 
     /// 新建空白标签。
     pub(crate) fn new_tab(&mut self) {
-        self.push_tab("", None, Encoding::Utf8, Eol::default());
+        let mode = super::view_mode::ViewMode::from_key(&self.settings.view_mode);
+        self.push_tab("", None, Encoding::Utf8, Eol::default(), mode);
     }
 
     /// 打开 `path`；已打开时切过去。
@@ -47,10 +46,14 @@ impl Workbench {
             antheia_io::index::add_root(dir);
         }
         if let Some(i) = self.tabs.iter().position(|t| t.editor.path.as_deref() == Some(path.as_path())) {
-            self.active = i;
-            self.focus_editor();
+            self.activate_tab(i);
             return;
         }
+        let plain_path = antheia_io::plain_path(&path);
+        let recent_path = plain_path.to_string_lossy();
+        let remembered_mode = self.settings.recent.iter().find(|recent| recent.path == recent_path)
+            .and_then(|recent| recent.view_mode)
+            .and_then(super::view_mode::ViewMode::from_code);
         match antheia_io::read_text(&path) {
             Ok((text, encoding, eol)) => {
                 // 当前是未改动的白纸时直接替换它。
@@ -61,8 +64,9 @@ impl Workbench {
                 if blank {
                     self.tabs.clear();
                 }
-                self.push_tab(&text.replace("\r\n", "\n"), Some(path.clone()), encoding, eol);
-                session::touch_recent(&mut self.settings, &path);
+                let mode = remembered_mode.unwrap_or_else(|| super::view_mode::ViewMode::from_key(&self.settings.view_mode));
+                self.push_tab(&text.replace("\r\n", "\n"), Some(path.clone()), encoding, eol, mode);
+                session::touch_recent(&mut self.settings, &path, self.mode.code());
                 self.save_settings();
             }
             Err(err) => self.toast(format!("打开失败：{err}")),
@@ -167,7 +171,8 @@ impl Workbench {
                 if !same_file {
                     self.side_files.invalidate();
                 }
-                session::touch_recent(&mut self.settings, path);
+                let mode = self.tabs[i].mode.code();
+                session::touch_recent(&mut self.settings, path, mode);
                 self.save_settings();
                 let post = self.post();
                 crate::history::record(path, self.tabs[i].base.clone(), move |error| post(super::Job::Toast(error)));
@@ -206,7 +211,7 @@ impl Workbench {
                             w.remove_tab(i);
                         }
                     } else {
-                        w.active = i;
+                        w.activate_tab(i);
                         w.toast("未命名的文档请先另存为");
                     }
                 }
@@ -221,6 +226,7 @@ impl Workbench {
         if i >= self.tabs.len() {
             return;
         }
+        let active_id = (i != self.active).then(|| self.tabs[self.active].id);
         let tab = self.tabs.remove(i);
         if let Some(slot) = tab.slot {
             crate::session::clear_recovery(&slot);
@@ -228,8 +234,10 @@ impl Workbench {
         if self.tabs.is_empty() {
             self.new_tab();
         }
-        self.active = self.active.min(self.tabs.len() - 1);
-        self.focus_editor();
+        let active = active_id
+            .and_then(|id| self.tabs.iter().position(|tab| tab.id == id))
+            .unwrap_or_else(|| i.min(self.tabs.len() - 1));
+        self.activate_tab(active);
     }
 
     /// 关窗前：有未保存的标签就问一次。返回是否允许直接关闭。

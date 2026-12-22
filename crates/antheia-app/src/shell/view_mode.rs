@@ -16,6 +16,25 @@ pub(crate) enum ViewMode {
 }
 
 impl ViewMode {
+    pub fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Edit),
+            1 => Some(Self::Source),
+            2 => Some(Self::Split),
+            3 => Some(Self::Read),
+            _ => None,
+        }
+    }
+
+    pub fn code(self) -> u8 {
+        match self {
+            Self::Edit => 0,
+            Self::Source => 1,
+            Self::Split => 2,
+            Self::Read => 3,
+        }
+    }
+
     pub fn from_key(key: &str) -> Self {
         match key {
             "source" => Self::Source,
@@ -72,32 +91,56 @@ impl Workbench {
     }
 
     pub(crate) fn set_mode(&mut self, mode: ViewMode) {
-        self.mode = if self.mode == mode && mode != ViewMode::Edit { ViewMode::Edit } else { mode };
+        let mode = if self.tabs[self.active].mode == mode && mode != ViewMode::Edit { ViewMode::Edit } else { mode };
+        self.tabs[self.active].mode = mode;
+        self.mode = mode;
         self.settings.view_mode = self.mode.key().into();
-        self.save_settings();
-        for i in 0..self.tabs.len() {
-            self.apply_mode_to(i);
+        if let Some(path) = self.tabs[self.active].editor.path.as_deref() {
+            crate::session::set_recent_view_mode(&mut self.settings, path, mode.code());
         }
+        self.save_settings();
+        self.apply_mode_to(self.active);
         self.focus_editor();
         self.toast(format!("{}模式", self.mode.label()));
     }
 
     pub(crate) fn apply_mode_to(&mut self, i: usize) {
-        let mode = self.mode;
-        let ed = &mut self.tabs[i].editor;
-        ed.set_source_mode(matches!(mode, ViewMode::Source | ViewMode::Split));
-        ed.set_readonly(mode == ViewMode::Read);
+        let mode = self.tabs[i].mode;
+        if mode == ViewMode::Split && self.tabs[i].preview.is_none() {
+            let editor = &self.tabs[i].editor;
+            let mut preview = DocEditor::new(&editor.text(), editor.path.clone());
+            self.configure(&mut preview);
+            preview.set_readonly(true);
+            self.tabs[i].preview = Some(preview);
+        }
+        let tab = &mut self.tabs[i];
+        tab.editor.set_source_mode(matches!(mode, ViewMode::Source | ViewMode::Split));
+        tab.editor.set_readonly(mode == ViewMode::Read);
         if mode == ViewMode::Split {
-            if self.tabs[i].preview.is_none() {
-                let ed = &self.tabs[i].editor;
-                let mut preview = DocEditor::new(&ed.text(), ed.path.clone());
-                self.configure(&mut preview);
-                preview.set_readonly(true);
-                self.tabs[i].preview = Some(preview);
+            if let Some(preview) = &mut tab.preview {
+                preview.sync_text_from(&tab.editor);
             }
         } else {
-            self.tabs[i].preview = None;
+            tab.preview = None;
         }
+    }
+
+    /// 切换当前标签并同步界面模式镜像。
+    pub(crate) fn activate_tab(&mut self, i: usize) {
+        if i >= self.tabs.len() {
+            return;
+        }
+        let changing_tab = self.tabs.get(self.active).map(|tab| tab.id) != Some(self.tabs[i].id);
+        if changing_tab {
+            if let Some(previous) = self.tabs.get_mut(self.active) {
+                previous.preview = None;
+            }
+            self.sync_ratio = -1.0;
+        }
+        self.active = i;
+        self.mode = self.tabs[i].mode;
+        self.apply_mode_to(i);
+        self.focus_editor();
     }
 
     /// 分栏：预览跟着源码的正文与滚动位置走。
@@ -135,5 +178,51 @@ impl Workbench {
                 keys
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ViewMode;
+    use crate::shell::Workbench;
+
+    #[test]
+    fn compact_view_mode_codes_are_stable_and_reject_unknown_values() {
+        for (code, mode) in [
+            (0, ViewMode::Edit),
+            (1, ViewMode::Source),
+            (2, ViewMode::Split),
+            (3, ViewMode::Read),
+        ] {
+            assert_eq!(ViewMode::from_code(code), Some(mode));
+            assert_eq!(mode.code(), code);
+        }
+        assert_eq!(ViewMode::from_code(4), None);
+    }
+
+    #[test]
+    fn view_modes_follow_tabs_and_only_active_split_keeps_a_preview() {
+        let mut workbench = Workbench::new(Vec::new());
+        let first = workbench.tabs[0].id;
+        workbench.set_mode(ViewMode::Source);
+
+        workbench.new_tab();
+        let second = workbench.tabs[1].id;
+        workbench.set_mode(ViewMode::Split);
+        assert!(workbench.tabs[1].preview.is_some());
+
+        workbench.activate_tab(0);
+        assert_eq!(workbench.mode, ViewMode::Source);
+        assert_eq!(workbench.sync_ratio, -1.0, "切换标签后预览滚动同步从当前编辑器重新建立");
+        assert_eq!(workbench.tabs[0].id, first);
+        assert!(workbench.tabs[1].preview.is_none(), "非活动标签不保留分栏预览内存");
+
+        workbench.move_tab(0, 1);
+        assert_eq!(workbench.tabs[workbench.active].id, first);
+        assert_eq!(workbench.mode, ViewMode::Source);
+        workbench.activate_tab(0);
+        assert_eq!(workbench.tabs[0].id, second);
+        assert_eq!(workbench.mode, ViewMode::Split);
+        assert!(workbench.tabs[0].preview.is_some(), "再次激活分栏标签时按需重建预览");
     }
 }

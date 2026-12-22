@@ -116,9 +116,17 @@ impl Laid {
         rects
     }
 
-    /// 所有显示行（按位置从上到下）：行框上缘、下缘、所在块。光标上下移动按它逐行走。
+    /// 所有显示行（按位置从上到下）：行框上缘、下缘、所在块。
     pub fn lines(&self) -> Vec<(f32, f32, usize)> {
-        let mut out: Vec<(f32, f32, usize)> = Vec::new();
+        self.lines_with_sources()
+            .into_iter()
+            .map(|(top, bottom, block, _)| (top, bottom, block))
+            .collect()
+    }
+
+    /// 显示行及其可选的 spot 源文位置，供垂直导航使用。
+    pub(crate) fn lines_with_sources(&self) -> Vec<(f32, f32, usize, Option<usize>)> {
+        let mut out: Vec<(f32, f32, usize, Option<usize>)> = Vec::new();
         for s in self.spans(0..self.blocks.len()) {
             let (y, h) = line_box(s.top + s.baseline, s.size);
             match out
@@ -131,11 +139,28 @@ impl Laid {
                     l.0 = l.0.min(y);
                     l.1 = l.1.max(y + h);
                 }
-                None => out.push((y, y + h, s.block)),
+                None => out.push((y, y + h, s.block, None)),
+            }
+        }
+        // Blocks such as rules and display math have a source spot but no text span.
+        for (block, (_, laid)) in self.blocks.iter().enumerate() {
+            if self.spans(block..block + 1).next().is_some() {
+                continue;
+            }
+            for item in &laid.items {
+                let antheia_typeset::Item::Spot { rect, at: (_, source) } = item else { continue };
+                let Some(range) = self.ranges.get(block) else { continue };
+                let Some(source) = range.start.checked_add(*source as usize) else { continue };
+                if !range.contains(&source) {
+                    continue;
+                }
+                let y = self.tops[block] + rect.y + rect.h * 0.5;
+                let h = rect.h.max(1.0);
+                out.push((y - h * 0.5, y + h * 0.5, block, Some(source)));
             }
         }
         if let Some(p) = self.phantom {
-            out.push((p.y, p.y + p.h, self.block_of(p.at).unwrap_or(0)));
+            out.push((p.y, p.y + p.h, self.block_of(p.at).unwrap_or(0), Some(p.at)));
         }
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         out

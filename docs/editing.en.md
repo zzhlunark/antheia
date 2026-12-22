@@ -246,6 +246,18 @@ Typing at the end of a horizontal rule works as usual, and the rule turns back i
 
 Tests: `typing_on_rule_shows_its_source`
 
+### Arrow keys can reach a horizontal rule 〔Must〕
+
+A horizontal rule is an independent line. Up and Down can stop on it. Backspace at its start first arms the rule for deletion, then removes it on the next press.
+
+Tests: `horizontal_rule_is_an_independent_keyboard_line`
+
+### View modes follow their tabs 〔Must〕
+
+Edit, Source, Split, and Read modes are remembered per tab. Switching or reordering tabs preserves each mode. Reopening a file restores its mode from the recent-file record, and older settings without this value use the default mode. Inactive tabs do not retain a split preview editor.
+
+Tests: `view_modes_follow_tabs_and_only_active_split_keeps_a_preview`, `older_recent_file_records_default_to_no_view_mode`
+
 ### Full-width shorthand 〔Should〕
 
 Typing a full-width `》` at the start of a line followed by a space works like `> ` and starts a quote.
