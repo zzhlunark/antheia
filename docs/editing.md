@@ -240,6 +240,12 @@ x **ab**‸
 
 测试：`enter_at_block_start_creates_a_visible_row`、`enter_after_fenced_block_matches_full_parse`
 
+### ⇧ 回车保留软换行 〔必须〕
+
+在编辑视图的段落中按 ⇧ 回车时，源码写入一个换行，光标落到新行。渲染结果保持普通行距，不插入空白段落，源码视图只按原文显示。
+
+测试：`shift_enter_inserts_one_newline_and_source_mode_is_literal`、`shift_enter_keeps_rendered_lines_together`
+
 ### 在分隔线上打字 〔必须〕
 
 在分隔线末尾打字照常输入，分隔线变回普通文字。

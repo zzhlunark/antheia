@@ -80,6 +80,15 @@ impl Ime {
             }
             return;
         }
+        if range.is_none() && self.marked.is_none()
+            && let Some(new) = engine.insert_pending_paragraph(text, text.len())
+        {
+            self.marked = Some(new.clone());
+            if let Some(sel) = selected {
+                engine.set_selection(Selection::new(new.start + sel.start.min(text.len()), new.start + sel.end.min(text.len())));
+            }
+            return;
+        }
         let range = range.or_else(|| self.marked.clone()).unwrap_or_else(|| engine.buffer().selection().range());
         let new = Self::replace(engine, range, text, EditKind::Type);
         self.marked = (!text.is_empty()).then_some(new.clone());

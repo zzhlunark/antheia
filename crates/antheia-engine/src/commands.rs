@@ -18,6 +18,21 @@ pub enum Step {
 }
 
 impl Engine {
+    pub(crate) fn insert_pending_paragraph(&mut self, text: &str, caret_offset: usize) -> Option<std::ops::Range<usize>> {
+        let sel = self.buffer().selection();
+        let pending = self.pending_paragraph.filter(|p| !self.source && sel.is_empty() && sel.head == p.caret)?;
+        if text.is_empty() {
+            return None;
+        }
+        let line = self.buffer().line_of(pending.start);
+        let prefix = if pending.start > 0 && line > 0 && !self.line_text_at(line - 1).trim().is_empty() { "\n" } else { "" };
+        let body = format!("{prefix}{text}\n\n");
+        let tx = Transaction::single(Edit::replace(pending.start..pending.start + pending.inserted_len, body))
+            .with_selection(Selection::caret(pending.start + prefix.len() + caret_offset.min(text.len())));
+        self.apply(tx, EditKind::Type)?;
+        Some(pending.start + prefix.len()..pending.start + prefix.len() + text.len())
+    }
+
     pub(crate) fn line_text_at(&self, line: usize) -> String {
         self.buffer().slice(self.buffer().line_range(line)).into_owned()
     }
@@ -31,6 +46,9 @@ impl Engine {
     /// 输入文字（替换选区）。在行首标记后输入空格时套用全角简写（`》 ` → `> `）。
     pub fn insert_text(&mut self, text: &str) {
         let sel = self.buffer().selection();
+        if !text.is_empty() && self.insert_pending_paragraph(text, text.len()).is_some() {
+            return;
+        }
         if text == " " && sel.is_empty() {
             let (ls, le) = self.line_bounds(sel.head);
             let before = self.buffer().slice(ls..sel.head).into_owned();
@@ -47,6 +65,7 @@ impl Engine {
         if text.is_empty() && self.cut_table_selection(range.clone()) {
             return;
         }
+        self.pending_paragraph = None;
         let caret = range.start + text.len();
         let tx = Transaction::single(Edit::replace(range, text)).with_selection(Selection::caret(caret));
         self.apply(tx, EditKind::Type);
@@ -58,6 +77,7 @@ impl Engine {
         if self.phantom.is_some_and(|p| self.buffer().selection().head == p) {
             return;
         }
+        self.pending_paragraph = None;
         let sel = self.buffer().selection();
         if !sel.is_empty() {
             self.insert_text("");
@@ -67,6 +87,9 @@ impl Engine {
         let before = self.buffer().slice(ls..at).into_owned();
         let after = self.buffer().slice(at..le).into_owned();
         if shift {
+            if self.source {
+                return self.insert_plain("\n");
+            }
             if self.table_line_break() {
                 return;
             }
@@ -76,7 +99,7 @@ impl Engine {
                 return;
             }
             let text = enter::line_break(&before);
-            return self.insert_plain(&format!("\n{text}"));
+            return self.insert_plain(&text);
         }
         if self.table_step(antheia_md::cells::Step::Down) {
             return;
@@ -112,6 +135,19 @@ impl Engine {
             return self.split_list_at(ls..le);
         }
         let mut edit = enter::enter(&before, &after, next.as_deref(), above.iter().map(String::as_str));
+        let paragraph_at_line_start = !self.source && before.is_empty() && !after.trim().is_empty()
+            && leaf.as_ref().is_some_and(|leaf| matches!(self.parsed().blocks[leaf.block], antheia_md::Block::Paragraph(..) | antheia_md::Block::Heading(..)));
+        if paragraph_at_line_start && edit.before == 0 && edit.after == 0 && edit.text == "\n" {
+            let start = at;
+            let inserted_len = 2;
+            let caret = start + inserted_len;
+            let tx = Transaction::single(Edit::insert(start, "\n\n")).with_selection(Selection::caret(caret));
+            if self.apply(tx, EditKind::Other).is_some() {
+                self.pending_paragraph = Some(crate::engine::PendingParagraph { start, caret, inserted_len, original_caret: at });
+            }
+            return;
+        }
+        self.pending_paragraph = None;
         // 紧邻上一块的行首没有分隔空行；直接加一个换行只补了 Markdown 分隔，画面不会多一行。
         // 保留行首回车跟随下文的行为，同时为新空段落补上分隔。段内续行不属于块起点，照常拆段。
         let new_line_above = edit.before == before.len() && edit.after == 0 && edit.text == format!("\n{before}");
@@ -129,6 +165,12 @@ impl Engine {
         let sel = self.buffer().selection();
         if !sel.is_empty() {
             return self.delete_range(sel.range());
+        }
+        if let Some(pending) = self.pending_paragraph.filter(|p| p.caret == sel.head) {
+            let tx = Transaction::single(Edit::delete(pending.start..pending.start + pending.inserted_len))
+                .with_selection(Selection::caret(pending.original_caret));
+            self.apply(tx, EditKind::Delete);
+            return;
         }
         // 紧邻独立块时，一个可见空行对应两个额外换行；退格一次删除它们，保留块边界。
         let at = sel.head;

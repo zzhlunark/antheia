@@ -240,6 +240,12 @@ At the content start of a paragraph or heading directly after another block, Ent
 
 Tests: `enter_at_block_start_creates_a_visible_row`, `enter_after_fenced_block_matches_full_parse`
 
+### Shift+Enter keeps a soft break 〔Must〕
+
+In the editing view, Shift+Enter writes one newline and moves the caret to the new line. The rendered lines keep normal line spacing without adding a blank paragraph, while the source view follows the source text.
+
+Tests: `shift_enter_inserts_one_newline_and_source_mode_is_literal`, `shift_enter_keeps_rendered_lines_together`
+
 ### Typing on a horizontal rule 〔Must〕
 
 Typing at the end of a horizontal rule works as usual, and the rule turns back into plain text.

@@ -39,6 +39,14 @@ impl Engine {
         let mut chars = text.chars();
         let (Some(c), None) = (chars.next(), chars.next()) else { return self.insert_text(text) };
         let sel = self.buffer().selection();
+        if self.pending_paragraph.is_some_and(|p| !self.source && sel.is_empty() && sel.head == p.caret) {
+            if opts.auto_pair && let Some(pair) = auto_pair::pairing(c, self.char_after(sel.head), false) && !self.in_word_for_quote(c, sel.head) {
+                self.insert_pending_paragraph(&pair.insert, pair.caret);
+            } else {
+                self.insert_pending_paragraph(text, text.len());
+            }
+            return;
+        }
         // 格子里的 `|` 会把一格拆成两格，写成 `\|`。
         if c == '|' && self.live && self.table_at(sel.head).is_some() {
             return self.insert_text("\\|");
@@ -86,6 +94,9 @@ impl Engine {
                 && !self.in_word_for_quote(c, at)
             {
                 let tx = Transaction::single(Edit::insert(at, p.insert)).with_selection(Selection::caret(at + p.caret));
+                if self.insert_pending_paragraph(&p.insert, p.caret).is_some() {
+                    return;
+                }
                 self.apply(tx, EditKind::Type);
                 return;
             }

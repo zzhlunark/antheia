@@ -107,3 +107,13 @@ fn composing_on_phantom_paragraph_makes_it_real() {
     ime.commit(&mut e, None, "你好", crate::Typing::default());
     assert_eq!(e.buffer().text(), "1. 你好\n\n你好\n\n3. 你好");
 }
+
+#[test]
+fn composition_after_enter_stays_in_a_separate_paragraph() {
+    let mut e = open("上文\n下文", "上文\n".len());
+    e.enter(false);
+    let mut ime = crate::Ime::default();
+    ime.set_marked(&mut e, None, "ni", Some(2..2));
+    ime.commit(&mut e, None, "你", crate::Typing::default());
+    assert_eq!(e.buffer().text(), "上文\n\n你\n\n下文");
+}

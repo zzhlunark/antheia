@@ -13,6 +13,14 @@ use crate::live::{LiveLeaf, live_leaf};
 use crate::style::{Key, Theme};
 use crate::{parse, query::Point};
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PendingParagraph {
+    pub start: usize,
+    pub caret: usize,
+    pub inserted_len: usize,
+    pub original_caret: usize,
+}
+
 /// 一篇文档：正文、结构、排版。
 pub struct Engine {
     buffer: Buffer,
@@ -34,6 +42,8 @@ pub struct Engine {
     pub source: bool,
     /// 幽灵段落的位置（见 `phantom`）。
     pub(crate) phantom: Option<usize>,
+    /// 回车后等待首字输入的空段落。
+    pub(crate) pending_paragraph: Option<PendingParagraph>,
     /// 正在用鼠标拖选：拖选起点所在块保持原文显示，避免拖动中排版跳动。
     pub dragging: bool,
     /// 从块外删向结构块时第一下停的位置和那个块的首行；第二下在同一位置删掉整块。
@@ -66,6 +76,7 @@ impl Engine {
             readonly: false,
             source: false,
             phantom: None,
+            pending_paragraph: None,
             armed: None,
             dragging: false,
             preedit: None,
@@ -124,6 +135,7 @@ impl Engine {
     }
 
     fn after_edit(&mut self, applied: &Applied) {
+        self.pending_paragraph = None;
         self.phantom = None;
         self.armed = None;
         let local = parse::reparse(&mut self.parsed, &self.buffer, applied);
@@ -134,6 +146,9 @@ impl Engine {
 
     /// 设置选区。
     pub fn set_selection(&mut self, sel: Selection) {
+        if self.pending_paragraph.is_some_and(|p| !sel.is_empty() || p.caret != sel.head) {
+            self.pending_paragraph = None;
+        }
         self.phantom = None;
         self.armed = None;
         let old = self.buffer.selection().head;

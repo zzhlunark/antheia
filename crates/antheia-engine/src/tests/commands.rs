@@ -262,6 +262,62 @@ fn backspace_removes_the_row_added_before_a_block() {
 }
 
 #[test]
+fn typing_after_enter_at_paragraph_start_stays_separate() {
+    let mut e = open("上文\n下文", "上文\n".len());
+    e.enter(false);
+    e.insert_text("新段");
+    assert_eq!(e.buffer().text(), "上文\n\n新段\n\n下文");
+    e.undo();
+    e.undo();
+    assert_eq!(e.buffer().text(), "上文\n下文");
+}
+
+#[test]
+fn typing_after_enter_at_heading_start_stays_separate() {
+    let mut e = open("上文\n# 标题", "上文\n".len());
+    e.enter(false);
+    e.insert_text("新标题");
+    assert_eq!(e.buffer().text(), "上文\n\n新标题\n\n# 标题");
+}
+
+#[test]
+fn typing_after_enter_below_structural_blocks_stays_separate() {
+    for (doc, at, want) in [
+        ("---\n下文", "---\n".len(), "---\n\n新段\n\n下文"),
+        ("```\n代码\n```\n下文", "```\n代码\n```\n".len(), "```\n代码\n```\n\n新段\n\n下文"),
+    ] {
+        let mut e = open(doc, at);
+        e.enter(false);
+        e.insert_text("新段");
+        assert_eq!(e.buffer().text(), want, "{doc:?}");
+    }
+}
+
+#[test]
+fn shift_enter_inserts_one_newline_and_source_mode_is_literal() {
+    let mut e = open("上文下文", "上文".len());
+    e.enter(true);
+    assert_eq!(e.buffer().text(), "上文\n下文");
+
+    let mut source = open("上文下文", "上文".len());
+    source.source = true;
+    source.enter(true);
+    assert_eq!(source.buffer().text(), "上文\n下文");
+}
+
+#[test]
+fn shift_enter_keeps_rendered_lines_together() {
+    let mut e = open("上文下文", "上文".len());
+    e.enter(true);
+    e.insert_text("新行");
+    relayout(&mut e);
+
+    let first = e.laid().unwrap().point_of(0).unwrap().1;
+    let second = e.laid().unwrap().point_of("上文\n".len()).unwrap().1;
+    assert!(second - first < 16.0 * 1.75);
+}
+
+#[test]
 fn removing_an_existing_blank_row_preserves_paragraph_and_heading_behavior() {
     assert_eq!(run("---\n\n\n|下文", "B"), "---\n|下文");
     assert_eq!(run("上文\n\n\n|下文", "B"), "上文\n\n|下文");
