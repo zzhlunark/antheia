@@ -50,8 +50,7 @@ jobs:
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'antheia-windows-output'
           New-Item -ItemType Directory -Force -Path $output | Out-Null
-          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-          & $compiler "/O$output" scripts/installer/antheia.iss
+          & scripts/installer/build.ps1 -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item -LiteralPath target/release/antheia-md.exe -Destination $output
 

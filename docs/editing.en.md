@@ -234,6 +234,12 @@ Enter at the end of a horizontal rule puts the caret straight into a new paragra
 
 Tests: `enter_after_rule_starts_a_paragraph_at_once`
 
+### Enter with content below creates a visible row 〔Must〕
+
+At the content start of a paragraph or heading directly after another block, Enter adds a visible blank row above it and moves the caret down with the following content. Each repeated Enter adds another row. Incremental layout and reopening the document produce the same blank rows and caret position.
+
+Tests: `enter_at_block_start_creates_a_visible_row`, `enter_after_fenced_block_matches_full_parse`
+
 ### Typing on a horizontal rule 〔Must〕
 
 Typing at the end of a horizontal rule works as usual, and the rule turns back into plain text.

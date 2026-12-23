@@ -86,6 +86,29 @@ fn ordinary_edits_are_parsed_locally() {
 }
 
 #[test]
+fn local_blank_line_context_matches_full_parse() {
+    let doc = "~~~\nx\n~~~\ntext\n\nend";
+    check(doc, at(doc, "text", false), "\n\n", true);
+    let doc = "上文\n\n下文";
+    check(doc, at(doc, "下文", false), "\n", true);
+
+    for upper in ["~~~\nx\n~~~", "上文"] {
+        for gap in ["\n", "\n\n", "\n\n\n"] {
+            for insertion in ["\n", "\n\n"] {
+                let doc = format!("{upper}{gap}下文\n\n结尾");
+                check_with(&doc, at(&doc, "下文", false), insertion, None);
+            }
+            let doc = format!("{upper}{gap}下文\n\n结尾");
+            let lower = doc.find("下文").unwrap();
+            check_with(&doc, lower - 1..lower, "", None);
+        }
+    }
+    // 同样的边界也出现在代码块后紧接表格时。
+    let doc = "~~~\nx\n~~~\n| a | b |\n|---|---|\n| x | y |\n\nend";
+    check(doc, at(doc, "| a", false), "\n\n", true);
+}
+
+#[test]
 fn edits_that_reach_outside_the_window_are_parsed_in_full() {
     let doc = concat!(
         "---\n",

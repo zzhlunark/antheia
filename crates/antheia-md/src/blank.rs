@@ -10,12 +10,17 @@ impl Markdown {
     /// 块之间的第一个空行只是分隔，不插入；其后连续的空行、文首的空行各插入一个。块的范围
     /// 末尾的空行（列表之后）不算在块里。空段落的范围是该行开头的空范围。
     pub fn with_blank_lines(self, source: &str) -> Self {
-        self.with_blank_lines_inner(source, false)
+        self.with_blank_lines_inner(source, true, false)
     }
 
-    /// [`Self::with_blank_lines`] 的内部实现：`has_next_block` 为真时表示 `source` 是文档中间的
-    /// 局部切片（以分隔空行结尾，紧随其后还有下一块），忽略末尾换行符之后的虚空行。
-    pub(super) fn with_blank_lines_inner(mut self, source: &str, has_next_block: bool) -> Self {
+    /// [`Self::with_blank_lines`] 的内部实现：`leading_blank_is_empty` 为真时切片首行的空白是
+    /// 独立空段落，否则它是块间分隔。`has_following_block` 为真时，忽略末尾的虚空行。
+    pub(super) fn with_blank_lines_inner(
+        mut self,
+        source: &str,
+        leading_blank_is_empty: bool,
+        has_following_block: bool,
+    ) -> Self {
         self.blank_lines = true;
         let starts: Vec<usize> = std::iter::once(0)
             .chain(memchr::memchr_iter(b'\n', source.as_bytes()).map(|i| i + 1))
@@ -35,13 +40,17 @@ impl Markdown {
             }
             covered[first..=last].fill(true);
         }
-        let limit = if has_next_block {
+        let limit = if has_following_block {
             starts.len().saturating_sub(1)
         } else {
             starts.len()
         };
         let slots: Vec<usize> = (0..limit)
-            .filter(|&l| !covered[l] && blank(l) && (l == 0 || blank(l - 1)))
+            .filter(|&l| {
+                !covered[l]
+                    && blank(l)
+                    && if l == 0 { leading_blank_is_empty } else { blank(l - 1) }
+            })
             .collect();
         if slots.is_empty() {
             return self;

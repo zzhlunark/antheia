@@ -268,7 +268,16 @@ impl Markdown {
 
         let mut local = parse(&window);
         if self.blank_lines {
-            local = local.with_blank_lines_inner(&window, end < body);
+            // 切片首行能否显示为空段落取决于上一物理行是否为空。代码围栏的范围不含末尾
+            // 换行，普通段落的范围包含它；单靠两块之间的 gap 无法区分这两种边界。
+            let previous_ends_with_newline = first.checked_sub(1).is_some_and(|i| {
+                let end = self.ranges[i].end;
+                line_of_byte(end) > line_of_byte(end.saturating_sub(1))
+            });
+            let leading_blank_is_empty = old_start == 0
+                || gap_before.matches('\n').count() > 1
+                || previous_ends_with_newline;
+            local = local.with_blank_lines_inner(&window, leading_blank_is_empty, end < body);
         }
         if local.blocks.is_empty()
             || local.has_link_defs

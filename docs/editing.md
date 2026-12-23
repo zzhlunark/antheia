@@ -234,6 +234,12 @@ x **ab**‸
 
 测试：`enter_after_rule_starts_a_paragraph_at_once`
 
+### 下方有内容时，回车也新起一行 〔必须〕
+
+在紧接上一块的正文或标题内容开头回车，上方增加可见的独立空行，光标随下文下移。重复回车时，每次都增加一行。局部重排与重新打开文档得到相同的空行和光标位置。
+
+测试：`enter_at_block_start_creates_a_visible_row`、`enter_after_fenced_block_matches_full_parse`
+
 ### 在分隔线上打字 〔必须〕
 
 在分隔线末尾打字照常输入，分隔线变回普通文字。

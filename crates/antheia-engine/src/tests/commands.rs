@@ -205,6 +205,97 @@ fn enter_after_rule_starts_a_paragraph_at_once() {
 }
 
 #[test]
+fn enter_at_block_start_creates_a_visible_row() {
+    for (text, independent_blank) in [
+        ("---\n‸下文", true), ("***\n‸下文", true), ("___\n‸下文", true), ("- - -\n‸下文", true),
+        ("---\n\n‸下文", true), ("# 标题\n‸下文", true), ("> 引用\n# ‸下文", true),
+        ("![图](picture.png)\n# ‸下文", true), ("上文\n‸下文", false), ("‸下文", true),
+    ] {
+        let mut e = at(text);
+        for _ in 0..4 {
+            let original_y = e.caret_point().unwrap().1;
+            e.enter(false);
+            relayout(&mut e);
+            let head = e.buffer().selection().head;
+            assert!(e.caret_point().unwrap().1 > original_y, "回车增加可见的一行：{text:?}");
+            let blank = e.buffer().line_of(head) - 1;
+            let blank_start = e.buffer().line_range(blank).start;
+            if independent_blank {
+                assert!(e.laid().unwrap().ranges.iter().any(|range| range.start == blank_start && range.is_empty()), "新增空行有独立的排版块：{text:?}");
+            }
+            assert_eq!(**e.parsed(), crate::parse::full(e.buffer()), "局部解析与全文一致：{text:?}");
+        }
+    }
+}
+
+#[test]
+fn enter_at_block_start_in_source_mode_adds_only_the_literal_newline() {
+    let mut e = open("---\n下文", "---\n".len());
+    e.source = true;
+
+    e.enter(false);
+
+    assert_eq!(e.buffer().text(), "---\n\n下文");
+    assert_eq!(e.buffer().selection().head, "---\n\n".len());
+}
+
+#[test]
+fn backspace_removes_the_row_added_before_a_block() {
+    for prefix in ["---", "# 标题", "```\n代码\n```"] {
+        let text = format!("{prefix}\n下文");
+        let at = prefix.len() + 1;
+        let mut e = open(&text, at);
+
+        e.enter(false);
+        assert_eq!(e.buffer().text(), format!("{prefix}\n\n\n下文"));
+        assert_eq!(e.buffer().selection().head, at + 2);
+
+        e.backspace();
+        assert_eq!(e.buffer().text(), text);
+        assert_eq!(e.buffer().selection().head, at);
+        assert_eq!(e.history().undo_len(), 2, "回车与退格各是一个事务");
+        e.undo();
+        assert_eq!(e.buffer().text(), format!("{prefix}\n\n\n下文"));
+        e.redo();
+        assert_eq!(e.buffer().text(), text);
+    }
+}
+
+#[test]
+fn removing_an_existing_blank_row_preserves_paragraph_and_heading_behavior() {
+    assert_eq!(run("---\n\n\n|下文", "B"), "---\n|下文");
+    assert_eq!(run("上文\n\n\n|下文", "B"), "上文\n\n|下文");
+    assert_eq!(run("上文\n\n|下文", "B"), "上文|下文");
+    assert_eq!(run("---\n\n\n# |标题", "B"), "---\n\n\n|标题");
+}
+
+#[test]
+fn enter_after_fenced_block_matches_full_parse() {
+    let mut e = at("```\n代码\n```\n‸下文");
+    let mut positions = vec![e.caret_point().unwrap()];
+    for _ in 0..4 {
+        e.enter(false);
+        relayout(&mut e);
+        let point = e.caret_point().unwrap();
+        assert!(point.1 > positions.last().unwrap().1);
+        assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
+        positions.push(point);
+    }
+    for expected in positions[..4].iter().rev() {
+        e.undo();
+        relayout(&mut e);
+        assert_eq!(e.caret_point(), Some(*expected));
+        assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
+    }
+    for expected in &positions[1..] {
+        e.redo();
+        relayout(&mut e);
+        assert_eq!(e.caret_point(), Some(*expected));
+        assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
+    }
+}
+
+#[test]
 fn arrows_cross_markers_in_one_step() {
     let doc = "前 **粗体** 后";
     let mut e = open(doc, "前 ".len());

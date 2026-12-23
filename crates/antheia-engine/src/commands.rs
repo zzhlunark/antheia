@@ -93,7 +93,8 @@ impl Engine {
             self.apply(tx, EditKind::Other);
             return;
         }
-        let prose = self.live_leaf().is_none_or(|l| l.prose);
+        let leaf = self.live_leaf();
+        let prose = leaf.as_ref().is_none_or(|l| l.prose);
         if !prose {
             return self.insert_plain("\n");
         }
@@ -110,7 +111,16 @@ impl Engine {
         if split {
             return self.split_list_at(ls..le);
         }
-        let edit = enter::enter(&before, &after, next.as_deref(), above.iter().map(String::as_str));
+        let mut edit = enter::enter(&before, &after, next.as_deref(), above.iter().map(String::as_str));
+        // 紧邻上一块的行首没有分隔空行；直接加一个换行只补了 Markdown 分隔，画面不会多一行。
+        // 保留行首回车跟随下文的行为，同时为新空段落补上分隔。段内续行不属于块起点，照常拆段。
+        let new_line_above = edit.before == before.len() && edit.after == 0 && edit.text == format!("\n{before}");
+        let adjacent_block = !self.source && ls > 0
+            && leaf.as_ref().is_some_and(|leaf| self.parsed().ranges[leaf.block].start == ls)
+            && !self.line_text_at(line - 1).trim().is_empty();
+        if new_line_above && adjacent_block {
+            edit.text.insert(0, '\n');
+        }
         self.apply_rule(at, edit);
     }
 
@@ -120,10 +130,34 @@ impl Engine {
         if !sel.is_empty() {
             return self.delete_range(sel.range());
         }
+        // 紧邻独立块时，一个可见空行对应两个额外换行；退格一次删除它们，保留块边界。
+        let at = sel.head;
+        let line = self.buffer().line_of(at);
+        let remove_blank_row = self.live && !self.source && line >= 3
+            && at == self.buffer().line_range(line).start
+            && self.line_text_at(line - 1).is_empty()
+            && self.line_text_at(line - 2).is_empty()
+            && !self.line_text_at(line - 3).trim().is_empty()
+            && self.live_leaf().is_some_and(|leaf| {
+                let parsed = self.parsed();
+                let previous_line = line - 3;
+                let previous_start = self.buffer().line_range(previous_line).start;
+                let previous = parsed.ranges[..leaf.block]
+                    .partition_point(|range| range.start <= previous_start)
+                    .checked_sub(1);
+                leaf.prose && leaf.range.start == at && previous.is_some_and(|index| {
+                    let range = &parsed.ranges[index];
+                    !range.is_empty()
+                        && self.buffer().line_of(range.end - 1) == previous_line
+                        && matches!(parsed.blocks[index], antheia_md::Block::Rule(_) | antheia_md::Block::Heading(..) | antheia_md::Block::Code { .. })
+                })
+            });
+        if remove_blank_row {
+            return self.delete_keeping_lists(at - 2..at, at - 2);
+        }
         if self.backspace_phantom() || self.wall_backspace() || self.table_guard(false) {
             return;
         }
-        let at = sel.head;
         if at > 0 && self.empty_to_phantom(self.buffer().prev_char(at)..at) {
             return;
         }

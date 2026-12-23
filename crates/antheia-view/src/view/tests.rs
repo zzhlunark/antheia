@@ -1,6 +1,6 @@
 //! 通过 cpui 的正常帧入口验证自绘编辑区的指针与窗口焦点行为。
 
-use cpui::{App, Context, Frame, FrameOutput, Offscreen, Rect, Sizing, Theme, Ui};
+use cpui::{App, Context, Frame, FrameOutput, Key, KeyCode, Mods, Offscreen, Rect, Shortcut, Sizing, Theme, Ui};
 
 use crate::DocEditor;
 
@@ -26,9 +26,13 @@ struct Harness {
 
 impl Harness {
     fn new(text: &str) -> Self {
+        Self::with_buffers(text, 1)
+    }
+
+    fn with_buffers(text: &str, buffers: usize) -> Self {
         let mut harness = Self {
             ctx: Context::new(Theme::light()),
-            target: Offscreen::new(500.0, 300.0, 1.0).expect("离屏编辑区"),
+            target: Offscreen::new(500.0, 300.0, 1.0).expect("离屏编辑区").with_buffers(buffers),
             app: EditorApp { editor: DocEditor::new(text, None) },
         };
         harness.app.editor.focus();
@@ -41,6 +45,152 @@ impl Harness {
     fn frame(&mut self) -> FrameOutput {
         self.ctx.frame(&mut self.target, &mut self.app)
     }
+
+    fn press_enter(&mut self) {
+        self.press(Shortcut { mods: Mods::default(), key: KeyCode::Named(Key::Enter) });
+    }
+
+    fn press(&mut self, shortcut: Shortcut) {
+        self.ctx.input.push_shortcut(shortcut);
+        self.frame();
+    }
+
+    fn paint_matches_full_repaint(&mut self) {
+        let cached = self.target.snapshot().pixels.clone();
+        let cached_caret = self.app.editor.caret_drawn;
+        self.target.invalidate();
+        let output = self.frame();
+        assert!(output.drawn, "invalidating the target must repaint it");
+        let full_caret = self.app.editor.caret_drawn;
+        let width = self.target.snapshot().width as usize;
+        let differing = self.target.snapshot().pixels.iter().zip(&cached).enumerate().filter(|(index, (full, cached))| {
+            let (x, y) = ((index % width) as f32, (index / width) as f32);
+            let in_caret = [cached_caret, full_caret].into_iter().flatten().any(|rect| {
+                Rect::new(rect.x - 2.0, rect.y - 2.0, rect.w + 4.0, rect.h + 4.0).contains(x, y)
+            });
+            full != cached && !in_caret
+        }).count();
+        assert_eq!(differing, 0, "incremental paint diverged from full repaint");
+    }
+
+    fn layout_matches_fresh_editor(&self, context: &str) {
+        let source = self.app.editor.text().to_owned();
+        let caret = self.app.editor.engine.buffer().selection().head;
+        let incremental = self.app.editor.engine.laid().expect("incremental layout");
+        let mut fresh = Harness::new(&source);
+        fresh.app.editor.select_range(caret..caret);
+        fresh.frame();
+        let rebuilt = fresh.app.editor.engine.laid().expect("full-parse layout");
+        assert_eq!(incremental.ranges, rebuilt.ranges, "{context}: block ranges diverged from a fresh parse for {source:?}");
+        assert_eq!(incremental.tops, rebuilt.tops, "{context}: block positions diverged from a fresh parse for {source:?}");
+        assert_eq!(incremental.height, rebuilt.height, "{context}: height diverged from a fresh parse for {source:?}");
+        assert_eq!(
+            self.app.editor.engine.caret_point(),
+            fresh.app.editor.engine.caret_point(),
+            "{context}: caret position diverged from a fresh parse for {source:?}"
+        );
+    }
+}
+
+#[test]
+fn enter_with_content_below_keeps_view_layout_stable() {
+    let cases = [
+        ("horizontal rule", "---\n下文", "---\n".len(), true),
+        ("paragraph", "上文\n下文", "上文\n".len(), true),
+        ("fenced code", "```\n代码\n```\n下文", "```\n代码\n```\n".len(), false),
+        (
+            "table after fenced code",
+            "```\n代码\n```\n|甲|乙|\n|---|---|\n|丙|丁|\n\n下文",
+            "```\n代码\n```\n|甲|乙|\n|---|---|\n|丙|丁|\n\n".len(),
+            false,
+        ),
+        ("heading", "---\n## 下文", "---\n## ".len(), true),
+        ("list", "---\n- 下文", "---\n- ".len(), true),
+    ];
+
+    for (name, text, caret, should_advance) in cases {
+        let mut harness = Harness::with_buffers(text, 3);
+        harness.app.editor.select_range(caret..caret);
+        harness.frame();
+        harness.ctx.set_window_focused(false);
+        harness.app.editor.covered = true;
+        harness.frame();
+
+        let mut before = harness.app.editor.engine.caret_point().expect("initial caret layout");
+        for press in 0..6 {
+            harness.press_enter();
+            let editor = &harness.app.editor;
+            let point = editor.engine.caret_point().expect("caret after Enter");
+            let layout = editor.engine.laid().expect("layout after Enter");
+            let height = layout.height;
+            let tops = layout.tops.clone();
+            let ranges = layout.ranges.clone();
+            if should_advance {
+                assert!(point.1 > before.1, "{name}: Enter {} should add a visible row", press + 1);
+            }
+            harness.layout_matches_fresh_editor(name);
+
+            harness.paint_matches_full_repaint();
+            harness.frame();
+            let settled = harness.app.editor.engine.laid().expect("settled layout");
+            assert_eq!(harness.app.editor.engine.caret_point(), Some(point), "{name}: caret moved between unchanged frames");
+            assert_eq!(settled.height, height, "{name}: layout height changed between unchanged frames");
+            assert_eq!(settled.tops, tops, "{name}: block positions changed between unchanged frames");
+            assert_eq!(settled.ranges, ranges, "{name}: block ranges changed between unchanged frames");
+            before = point;
+        }
+    }
+}
+
+#[test]
+fn focused_enter_delete_and_history_frames_match_full_repaint() {
+    let text = format!("{}---\n\n\n下文\n\n{}", "前文\n\n".repeat(12), "后文\n\n".repeat(18));
+    let caret = text.find("下文").unwrap() - 1;
+    let mut harness = Harness::with_buffers(&text, 3);
+    harness.app.editor.select_range(caret..caret);
+    harness.frame();
+    assert!(harness.app.editor.scroll_y > 0.0);
+    assert!(harness.app.editor.caret_drawn.is_some());
+    let enter = Shortcut { mods: Mods::default(), key: KeyCode::Named(Key::Enter) };
+    let backspace = Shortcut { mods: Mods::default(), key: KeyCode::Named(Key::Backspace) };
+    let undo = Shortcut { mods: Mods { ctrl: true, ..Mods::default() }, key: KeyCode::Char('z') };
+    let redo = Shortcut { mods: Mods { ctrl: true, shift: true, ..Mods::default() }, key: KeyCode::Char('z') };
+    let initial_scroll = harness.app.editor.scroll_y;
+
+    for shortcut in [enter; 10].into_iter().chain([backspace, undo, redo, undo, redo].into_iter().cycle().take(15)) {
+        let previous = harness.app.editor.caret_drawn.unwrap();
+        let old_origin = harness.app.editor.origin;
+        harness.press(shortcut);
+        let editor = &harness.app.editor;
+        let selection = editor.engine.buffer().selection();
+        let point = editor.engine.caret_point().expect("caret after editing key");
+        let layout = editor.engine.laid().expect("layout after editing key");
+        let height = layout.height;
+        let tops = layout.tops.clone();
+        let ranges = layout.ranges.clone();
+        let scroll = editor.scroll_y;
+        let origin = editor.origin;
+        let caret = editor.caret_drawn.expect("focused caret stays visible");
+        let previous_y = previous.y + origin.1 - old_origin.1;
+        let target_y = point.1 + origin.1;
+        assert!(caret.y >= previous_y.min(target_y) - 1.0 && caret.y <= previous_y.max(target_y) + 1.0, "caret animation escaped its movement range");
+        harness.layout_matches_fresh_editor("focused edit/history sequence");
+
+        harness.paint_matches_full_repaint();
+        for _ in 0..3 {
+            harness.frame();
+            harness.paint_matches_full_repaint();
+        }
+        let settled = harness.app.editor.engine.laid().unwrap();
+        assert_eq!(harness.app.editor.engine.buffer().selection(), selection);
+        assert_eq!(harness.app.editor.engine.caret_point(), Some(point));
+        assert_eq!(settled.height, height);
+        assert_eq!(settled.tops, tops);
+        assert_eq!(settled.ranges, ranges);
+        assert_eq!(harness.app.editor.scroll_y, scroll);
+        assert_eq!(harness.app.editor.origin, origin);
+    }
+    assert!(harness.app.editor.scroll_y > initial_scroll, "repeated Enter follows the caret past the viewport");
 }
 
 #[test]
