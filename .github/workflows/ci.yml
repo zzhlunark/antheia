@@ -39,6 +39,7 @@ jobs:
       # 许可证不在 about.toml 接受列表、认不出，或生成结果与提交的不同，都会失败
       - name: Third-party notices
         run: |
+          cargo fetch --locked
           bash scripts/gen-notices.sh
           git diff --exit-code -- THIRD-PARTY-NOTICES.html
 

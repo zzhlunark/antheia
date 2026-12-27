@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
+  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
 </p>
 
 <h1 align="center">Antheia-MD</h1>
@@ -12,21 +12,21 @@
 
 <p align="center">中文 · <a href="README.en.md">English</a></p>
 
-![Antheia-MD 欢迎页](docs/images/welcome.png)
+![Antheia-MD 欢迎页](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
 
 ## 主要功能
 
 **所见即所得。** 光标所在的那一段显示 Markdown 源码，其他地方直接显示排版后的效果，不用另开预览窗口。
 
-![光标所在的段落显示源码](docs/images/reveal.png)
+![光标所在的段落显示源码](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/reveal.png)
 
 **直接编辑表格。** 在单元格里输入，Tab 跳到下一格，右键可以增删行列，不用手动对齐竖线。
 
-![编辑表格](docs/images/table.png)
+![编辑表格](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/table.png)
 
 **公式、流程图、代码高亮。** 支持 LaTeX 公式（行内和独立成行）、Mermaid 流程图，以及常见编程语言的代码高亮。
 
-![公式与流程图](docs/images/rich.png)
+![公式与流程图](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
 **不容易丢内容。** 自动保存，写入时先写临时文件再替换，程序意外退出后可以找回没保存的内容。文件原来的编码和换行符，保存后保持不变。
 

@@ -464,7 +464,7 @@ mod apple {
             CFRetained::cast_unchecked(CTFontManagerCopyAvailableFontURLs())
         };
         urls.iter()
-            .filter_map(CFURL::to_file_path)
+            .filter_map(|url| url.to_file_path())
             .filter(|path| super::is_font_file(path))
             .collect()
     }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
+  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
 </p>
 
 <h1 align="center">Antheia-MD</h1>
@@ -14,21 +14,21 @@
 
 <p align="center"><a href="README.md">中文</a> · English</p>
 
-![Antheia-MD](docs/images/welcome.png)
+![Antheia-MD](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
 
 ## What makes it different
 
 **Source where your caret is, and nowhere else.** The block you are editing shows its Markdown marks; the rest of the page stays typeset. No preview pane to keep in sync, no wall of asterisks.
 
-![Source shows only under the caret](docs/images/reveal.png)
+![Source shows only under the caret](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/reveal.png)
 
 **Tables behave like tables.** Type straight into cells, Tab to the next one, right-click to add or remove rows and columns. The pipes and dashes are the editor's job.
 
-![Editing a table](docs/images/table.png)
+![Editing a table](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/table.png)
 
 **Math, diagrams and code on the same page.** Inline and display math, Mermaid flowcharts, and syntax highlighting for common languages, all laid out in place.
 
-![Math and a flowchart](docs/images/rich.png)
+![Math and a flowchart](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
 **Light.** No browser engine inside. The interface is rasterized and composited on the CPU. An opaque Windows window can present the finished frame through DXGI, while transparent windows and other platforms use their own presentation paths. Building Antheia-MD requires Rust 1.91 or newer. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
 
