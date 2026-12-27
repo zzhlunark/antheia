@@ -4,10 +4,8 @@
 
 use std::sync::{OnceLock, PoisonError, RwLock};
 
-use skrifa::Font;
-#[cfg(any(not(target_vendor = "apple"), test))]
+use skrifa::{Font, Tag};
 use skrifa::font::attribute::Style;
-#[cfg(any(not(target_vendor = "apple"), test))]
 use skrifa::raw::types::NameId;
 
 use super::font::{glyph, load, select};
@@ -35,8 +33,75 @@ pub struct FontFamily {
     pub aliases: Vec<String>,
     /// Whether the family is monospaced.
     pub monospaced: bool,
+    /// The faces in the family, sorted by weight and style.
+    pub faces: Vec<FontFace>,
+    /// The range of a variable wght axis, if any face in the family has one.
+    pub variable_weight: Option<FontWeightRange>,
     /// File of the regular face.
     pub(crate) file: FontFile,
+}
+
+/// A face in an installed font family.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontFace {
+    /// The face's typographic subfamily name, such as Regular or SemiBold.
+    pub name: String,
+    /// The face's weight, rounded to the nearest whole CSS weight unit.
+    pub weight: u16,
+    /// Whether the face is italic or oblique.
+    pub italic: bool,
+}
+
+/// The minimum, default and maximum values of a variable wght axis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FontWeightRange {
+    /// The minimum weight.
+    pub min: u16,
+    /// The default weight.
+    pub default: u16,
+    /// The maximum weight.
+    pub max: u16,
+}
+
+impl FontFamily {
+    fn add_face(&mut self, font: &Font) {
+        let face = face_info(font);
+        if !self.faces.contains(&face) {
+            self.faces.push(face);
+            self.faces.sort_by_key(|face| (face.weight, face.italic, face.name.clone()));
+        }
+        if let Some(range) = variable_weight(font) {
+            match &mut self.variable_weight {
+                Some(current) => {
+                    current.min = current.min.min(range.min);
+                    current.max = current.max.max(range.max);
+                    current.default = current.default.clamp(current.min, current.max);
+                }
+                None => self.variable_weight = Some(range),
+            }
+        }
+    }
+}
+
+fn face_info(font: &Font) -> FontFace {
+    let attributes = font.default_attributes();
+    let name = super::font::name(font, NameId::TYPOGRAPHIC_SUBFAMILY_NAME)
+        .or_else(|| super::font::name(font, NameId::SUBFAMILY_NAME))
+        .unwrap_or_else(|| "Regular".to_owned());
+    FontFace {
+        name,
+        weight: attributes.weight.value().round().clamp(0.0, 1000.0) as u16,
+        italic: attributes.style != Style::Normal,
+    }
+}
+
+fn variable_weight(font: &Font) -> Option<FontWeightRange> {
+    let axis = font.axes().get_by_tag(Tag::new(b"wght"))?;
+    Some(FontWeightRange {
+        min: axis.min_value().round().clamp(0.0, 1000.0) as u16,
+        default: axis.default_value().round().clamp(0.0, 1000.0) as u16,
+        max: axis.max_value().round().clamp(0.0, 1000.0) as u16,
+    })
 }
 
 impl FontFamily {
@@ -121,6 +186,7 @@ fn sorted(mut families: Vec<FontFamily>) -> Vec<FontFamily> {
 #[cfg(target_vendor = "apple")]
 fn list() -> Vec<FontFamily> {
     use super::font_path::{apple_families, exact_font};
+    let scanned = list_installed_files();
 
     apple_families()
         .into_iter()
@@ -136,14 +202,26 @@ fn list() -> Vec<FontFamily> {
         )
         .filter(|name| !name.starts_with('.'))
         .filter_map(|name| {
+            if let Some(found) = scanned.iter().find(|family| family.matches(&normalize(&name))) {
+                return Some(found.clone());
+            }
             let file = exact_font(&name)?;
             let monospaced = file_is_monospace(&file);
-            Some(FontFamily {
+            let mut family = FontFamily {
                 name,
                 aliases: Vec::new(),
                 monospaced,
+                faces: Vec::new(),
+                variable_weight: None,
                 file,
-            })
+            };
+            if let Some(data) = load(&family.file.path)
+                && let Some(selected) =
+                    select(&data, family.file.postscript.as_deref(), family.file.index)
+            {
+                family.add_face(&selected.font);
+            }
+            Some(family)
         })
         .collect()
 }
@@ -158,19 +236,31 @@ fn file_is_monospace(file: &FontFile) -> bool {
         .is_some_and(|selected| is_monospace(&selected.font))
 }
 
-/// Returns families from font files: those fontconfig lists (honoring its exclusions), else those
-/// in the usual font directories.
-#[cfg(not(target_vendor = "apple"))]
+/// Returns families from font files: CoreText URLs on Apple, fontconfig paths elsewhere.
+#[cfg(any(not(target_vendor = "apple"), all(test, target_os = "macos")))]
 pub(super) fn list() -> Vec<FontFamily> {
+    #[cfg(target_vendor = "apple")]
+    {
+        return list_installed_files();
+    }
+    #[cfg(not(target_vendor = "apple"))]
     match super::fontconfig::files() {
         Some(paths) => scan(paths.iter()),
         None => scan(super::font_path::font_index().iter().map(|(_, path)| path)),
     }
 }
 
+#[cfg(target_vendor = "apple")]
+fn list_installed_files() -> Vec<FontFamily> {
+    use super::font_path::apple_font_paths;
+    let mut paths = apple_font_paths();
+    paths.sort();
+    paths.dedup();
+    scan(paths.iter())
+}
+
 /// Returns the families in `paths`, each with its face nearest regular. Skips non-fonts and fonts
 /// without drawable glyphs.
-#[cfg(any(not(target_vendor = "apple"), all(test, target_os = "macos")))]
 fn scan<'a>(paths: impl Iterator<Item = &'a std::path::PathBuf>) -> Vec<FontFamily> {
     use std::collections::HashMap;
 
@@ -194,20 +284,34 @@ fn scan<'a>(paths: impl Iterator<Item = &'a std::path::PathBuf>) -> Vec<FontFami
                 continue;
             }
             let rank = regular_rank(&font);
-            let family = FontFamily {
-                aliases: aliases(&font, &name),
-                name: name.clone(),
-                monospaced: is_monospace(&font),
-                file: FontFile {
+            let key = normalize(&name);
+            let family = found.entry(key).or_insert_with(|| {
+                (
+                    rank,
+                    FontFamily {
+                        aliases: aliases(&font, &name),
+                        name: name.clone(),
+                        monospaced: is_monospace(&font),
+                        faces: Vec::new(),
+                        variable_weight: None,
+                        file: FontFile {
+                            path: path.clone(),
+                            postscript: postscript.clone(),
+                            index,
+                        },
+                    },
+                )
+            });
+            family.1.add_face(&font);
+            if rank < family.0 {
+                family.0 = rank;
+                family.1.aliases = aliases(&font, &name);
+                family.1.monospaced = is_monospace(&font);
+                family.1.file = FontFile {
                     path: path.clone(),
                     postscript,
                     index,
-                },
-            };
-            let key = normalize(&name);
-            let closer = found.get(&key).is_none_or(|(best, _)| rank < *best);
-            if closer {
-                found.insert(key, (rank, family));
+                };
             }
         }
     }
@@ -215,7 +319,6 @@ fn scan<'a>(paths: impl Iterator<Item = &'a std::path::PathBuf>) -> Vec<FontFami
 }
 
 /// Returns the family name, preferring the typographic one that groups all weights.
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(super) fn family_name(font: &Font) -> Option<String> {
     let name = super::font::family(font)?;
     let name = name.trim();
@@ -224,7 +327,6 @@ pub(super) fn family_name(font: &Font) -> Option<String> {
 
 /// The names `font` gives its family besides `family`: the family names in every language, such
 /// as `微软雅黑` for `Microsoft YaHei`, and the face's PostScript name.
-#[cfg(any(not(target_vendor = "apple"), test))]
 fn aliases(font: &Font, family: &str) -> Vec<String> {
     use super::font::names;
 
@@ -246,13 +348,11 @@ fn aliases(font: &Font, family: &str) -> Vec<String> {
 
 /// How far a face is from its family's regular face, the least first: (italic, style name,
 /// distance of the weight from 400).
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(super) type RegularRank = (bool, u8, u16);
 
 /// Ranks a face of a family: upright before italic, then by its style name (see
 /// [`style_rank`]), then by weight nearest 400. The name comes first because some families
 /// number their weights unusually: a Regular at 330 and a Medium at 380.
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(super) fn regular_rank(font: &Font) -> RegularRank {
     let attributes = font.default_attributes();
     let italic = attributes.style != Style::Normal;
@@ -265,7 +365,6 @@ pub(super) fn regular_rank(font: &Font) -> RegularRank {
 /// The typographic subfamily names the style within the whole family. Without it, the legacy
 /// subfamily counts only when the legacy family is the whole family: a Medium face is often the
 /// "Regular" of a legacy family of its own, such as `MiSans Medium`.
-#[cfg(any(not(target_vendor = "apple"), test))]
 fn style_rank(font: &Font) -> u8 {
     let text = |id| Some(normalize(&super::font::name(font, id)?));
     let style = text(NameId::TYPOGRAPHIC_SUBFAMILY_NAME).or_else(|| {

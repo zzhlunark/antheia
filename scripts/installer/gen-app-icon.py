@@ -1,6 +1,6 @@
 """生成应用图标：a + 白花 + 绿叶（正式设计稿）。
 
-源设计稿在 `assets/antheia-logo.webp`（1254²，圆角外透明）。
+源设计稿在 `crates/antheia-app/assets/logo.png`（与主窗口使用的标志相同）。
 同一份 ico 写到两处：
 
 - `assets/antheia-app.ico`                      → Inno Setup / 快捷方式
@@ -24,7 +24,7 @@ from PIL import Image, ImageFilter
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-SRC = HERE / "assets" / "antheia-logo.webp"
+SRC = ROOT / "crates" / "antheia-app" / "assets" / "logo.png"
 OUTPUTS = [
     HERE / "assets" / "antheia-app.ico",
     ROOT / "crates" / "antheia-app" / "windows" / "antheia-icon.ico",

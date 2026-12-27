@@ -6,6 +6,29 @@ pub(crate) fn font(family: &str, subfamily: &str, weight: u16, italic: bool) -> 
     font_covering(family, subfamily, weight, italic, &[])
 }
 
+/// Returns a font with a variable wght axis for font-list tests.
+pub(crate) fn variable_weight_font(family: &str, min: u16, default: u16, max: u16) -> Vec<u8> {
+    let names = Names {
+        family,
+        subfamily: "Regular",
+        typographic_family: Some(family),
+        typographic_subfamily: Some("Regular"),
+    };
+    let mut tables = font_tables(&names, default, false, &[], &[]);
+    let mut fvar = Vec::new();
+    for value in [1, 0, 16, 2, 1, 20, 0, 8] {
+        be16(&mut fvar, value);
+    }
+    fvar.extend(b"wght");
+    for value in [min, default, max] {
+        be32(&mut fvar, u32::from(value) << 16);
+    }
+    be16(&mut fvar, 0);
+    be16(&mut fvar, 256);
+    tables.push((b"fvar", fvar));
+    pack(tables)
+}
+
 /// Like [`font`], mapping each of `chars` to a blank glyph.
 pub(crate) fn font_covering(
     family: &str,

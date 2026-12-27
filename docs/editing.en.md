@@ -81,6 +81,7 @@ Tests: `vertical_move_keeps_goal_column`, `down_leaves_heading_and_table`, `up_l
 ### Home goes to where the content starts 〔Must〕
 
 In lists, quotes and headings, Home puts the caret at the start of the text, not in front of the marks. Pressing it again keeps it there. End goes to the end of the line.
+In edit view, clicking a heading's `#` prefix can place the caret before the first `#`. Clicking the heading text still places it according to the text position.
 
 ```text
 1. a
@@ -92,7 +93,7 @@ In lists, quotes and headings, Home puts the caret at the start of the text, not
 3. ‸c
 ```
 
-Tests: `home_goes_to_content_start`
+Tests: `home_goes_to_content_start`, `clicking_before_the_first_heading_character_places_the_caret_before_the_hashes`
 
 ### Moving by word 〔Must〕
 
@@ -234,11 +235,23 @@ Enter at the end of a horizontal rule puts the caret straight into a new paragra
 
 Tests: `enter_after_rule_starts_a_paragraph_at_once`
 
-### Enter with content below creates a visible row 〔Must〕
+### Enter in a paragraph adds one line only 〔Must〕
 
-At the content start of a paragraph or heading directly after another block, Enter adds a visible blank row above it and moves the caret down with the following content. Each repeated Enter adds another row. Incremental layout and reopening the document produce the same blank rows and caret position.
+In editing view, Enter in the middle of an ordinary paragraph or heading inserts one LF. At the first character of a paragraph or heading, Enter also inserts one LF and preserves the real block boundary. The caret moves down with the existing content, and the first character typed on the new line becomes a separate paragraph. Existing soft breaks follow the source text. Source view and the split editing pane also add one LF in ordinary paragraphs and move the caret to the next line. Lists, quotes, tables and structural blocks keep their own Enter rules.
 
-Tests: `enter_at_block_start_creates_a_visible_row`, `enter_after_fenced_block_matches_full_parse`
+Tests: `paragraph_enter_inserts_one_newline_without_a_blank_source_row`, `enter_between_words_adds_one_source_newline_and_one_visual_row`, `paragraph_start_enter_keeps_the_existing_block_boundary`, `continuation_line_start_enter_splits_inline_paragraph_with_one_lf`, `enter_at_block_start_creates_a_visible_row`, `enter_after_fenced_block_matches_full_parse`
+
+### Blank rows use the source line height 〔Must〕
+
+The editing, reading and split-preview views take their block spacing from the source blank rows. Each blank row adds one source line-height calculated from the current body font size. Paragraphs, headings, lists, quotes, code blocks and horizontal rules use the same blank-row rule. Consecutive blank lines remain visible, and trailing blank lines keep their scrollable height.
+
+Tests: `source_blank_rows_match_source_view_between_block_kinds`, `trailing_blank_rows_match_source_view_height`
+
+### Enter in source view inserts one newline 〔Must〕
+
+Enter in the middle or at the end of an ordinary paragraph in source view inserts one LF and leaves the caret at the start of the new line. A selection is replaced by one LF. Existing newlines and blank rows follow the source text. Lists, quotes, tables and structural blocks keep their own rules.
+
+Tests: `source_enter_inserts_one_newline_and_moves_to_the_next_row`, `source_enter_replacing_selection_inserts_one_newline`, `quote_new_line_has_a_caret_spot`, `source_blank_rows_roundtrip_pointer_hits_in_live_and_readonly_modes`, `vertical_moves_visit_each_consecutive_source_blank_row`
 
 ### Shift+Enter keeps a soft break 〔Must〕
 
@@ -260,9 +273,9 @@ Tests: `typing_on_rule_shows_its_source`
 
 ### Arrow keys can reach a horizontal rule 〔Must〕
 
-A horizontal rule is an independent line. Up and Down can stop on it. Backspace at its start first arms the rule for deletion, then removes it on the next press.
+A horizontal rule is an independent line. While being edited, it spans the available content width, and its source markers stay readable and support caret placement. Up and Down can stop on it. Backspace at its start first arms the rule for deletion, then removes it on the next press.
 
-Tests: `horizontal_rule_is_an_independent_keyboard_line`
+Tests: `horizontal_rule_is_an_independent_keyboard_line`, `active_rule_covers_the_available_width_and_keeps_its_source_mapping`
 
 ### View modes follow their tabs 〔Must〕
 
@@ -307,6 +320,14 @@ Tab-separated text (such as cells copied from a spreadsheet) pasted into a cell 
 Tests: `tsv_paste_fills_cells_and_adds_rows`
 
 ## 4. Deleting
+
+### Consecutive blank rows delete one at a time 〔Must〕
+
+Backspace at the start of a blank row outside a structural block, or Delete at its end, removes only one adjacent line break per press. Between ordinary paragraphs, Backspace at the start of the paragraph after a blank row also removes only the preceding line break. Boundaries of structural blocks such as code blocks, tables and horizontal rules follow the block-deletion rules below. Remaining blank rows and whitespace stay in place, and the remaining Markdown source determines the parse result.
+
+Source view also removes LF one at a time, and undo or redo restores the text and caret from before or after the deletion.
+
+Tests: `blank_rows_at_document_start_middle_and_end_delete_one_lf`, `repeated_blank_row_deletes_reduce_the_source_one_row_at_a_time`, `whitespace_only_row_boundary_deletes_preserve_other_whitespace`, `blank_rows_before_late_ordered_lists_delete_exactly_one_lf`, `blank_rows_before_structural_blocks_delete_without_arming_or_removing_the_block`, `blank_rows_after_structural_blocks_delete_without_arming_or_removing_the_block`, `blank_row_deletion_preserves_table_and_following_paragraph`, `deleting_the_last_blank_row_reparses_table_from_remaining_source`, `whitespace_only_rows_next_to_structural_blocks_delete_only_the_target_lf`, `source_mode_deletes_one_lf_at_paragraph_boundaries`, `blank_row_deletion_preserves_structural_block_internal_boundaries`, `backspace_at_the_start_of_a_paragraph_removes_one_blank_separator_at_a_time`, `backspace_at_a_paragraph_start_removes_only_the_preceding_newline`, `each_separate_blank_line_deletion_keeps_its_own_undo_step`
 
 ### Emptying formatted text removes its marks 〔Must〕
 

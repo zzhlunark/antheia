@@ -1,12 +1,14 @@
 //! 引擎的端到端测试：用确定的假字宽代替真实字体。
 
 mod boundaries;
+mod blank_delete;
 mod block_commands;
 mod commands;
 mod editing;
 mod geometry;
 mod ime;
 mod keys;
+mod layout_spacing;
 mod links;
 mod media;
 mod preview;

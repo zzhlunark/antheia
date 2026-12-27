@@ -81,6 +81,7 @@
 ### Home 落在内容的起点 〔必须〕
 
 在列表、引用和标题里按 Home，光标落在文字的开头，而不是标记前面。再按一次仍然停在这里。End 落在行尾。
+在编辑视图里直接点击标题的 `#` 前缀，光标可以落在第一个 `#` 之前；点击标题文字则仍按文字位置落点。
 
 ```text
 1. a
@@ -92,7 +93,7 @@
 3. ‸c
 ```
 
-测试：`home_goes_to_content_start`
+测试：`home_goes_to_content_start`、`clicking_before_the_first_heading_character_places_the_caret_before_the_hashes`
 
 ### 按词移动 〔必须〕
 
@@ -234,11 +235,23 @@ x **ab**‸
 
 测试：`enter_after_rule_starts_a_paragraph_at_once`
 
-### 下方有内容时，回车也新起一行 〔必须〕
+### 普通段落回车只新增一行 〔必须〕
 
-在紧接上一块的正文或标题内容开头回车，上方增加可见的独立空行，光标随下文下移。重复回车时，每次都增加一行。局部重排与重新打开文档得到相同的空行和光标位置。
+在编辑视图的普通段落或标题中间按回车，插入一个 LF。光标位于段落首字前时，回车也插入一个 LF 并保留真实块边界，光标随原文下移，在新行键入的首字成为独立段落。原有软换行按源文保留。源码视图和分栏编辑区的普通段落回车同样只新增一个 LF，光标落到下一行。列表、引用、表格与结构块继续遵循各自的回车规则。
 
-测试：`enter_at_block_start_creates_a_visible_row`、`enter_after_fenced_block_matches_full_parse`
+测试：`paragraph_enter_inserts_one_newline_without_a_blank_source_row`、`enter_between_words_adds_one_source_newline_and_one_visual_row`、`paragraph_start_enter_keeps_the_existing_block_boundary`、`continuation_line_start_enter_splits_inline_paragraph_with_one_lf`、`enter_at_block_start_creates_a_visible_row`、`enter_after_fenced_block_matches_full_parse`
+
+### 空行按源码行高留白 〔必须〕
+
+编辑视图、阅读视图和分栏的阅读预览都按真实源文空行留白。每个空行增加一个按当前正文字号计算的源码行高。普通段落、标题、列表、引用、代码块和分隔线之间使用相同的空行规则。连续空行逐行保留，文末空行也有对应的可滚动高度。
+
+测试：`source_blank_rows_match_source_view_between_block_kinds`、`trailing_blank_rows_match_source_view_height`
+
+### 源码视图回车只插入一个换行 〔必须〕
+
+源码视图在普通段落中间或末尾回车时插入一个 LF，光标停在新行起点。选区替换为一个 LF。已有换行与空行按源文保留，列表、引用、表格和结构块沿用各自的规则。
+
+测试：`source_enter_inserts_one_newline_and_moves_to_the_next_row`、`source_enter_replacing_selection_inserts_one_newline`、`quote_new_line_has_a_caret_spot`、`source_blank_rows_roundtrip_pointer_hits_in_live_and_readonly_modes`、`vertical_moves_visit_each_consecutive_source_blank_row`
 
 ### ⇧ 回车保留软换行 〔必须〕
 
@@ -260,9 +273,9 @@ x **ab**‸
 
 ### 方向键能到达分隔线 〔必须〕
 
-分隔线是独立的一行。方向键上下移动时能停在这行，光标落在行首时按退格会先标记分隔线，再按一次删除它。
+分隔线是独立的一行，在编辑状态下横贯可用内容宽度，源码标记保持可读并可定位光标。方向键上下移动时能停在这行，光标落在行首时按退格会先标记分隔线，再按一次删除它。
 
-测试：`horizontal_rule_is_an_independent_keyboard_line`
+测试：`horizontal_rule_is_an_independent_keyboard_line`、`active_rule_covers_the_available_width_and_keeps_its_source_mapping`
 
 ### 视图模式跟随标签页 〔必须〕
 
@@ -307,6 +320,14 @@ x **ab**‸
 测试：`tsv_paste_fills_cells_and_adds_rows`
 
 ## 四、删除
+
+### 连续空行逐行删除 〔必须〕
+
+在结构块外的空行行首按 Backspace，或在空行行尾按 Delete，每次只删除相邻的一条换行。在普通段落之间，紧接空行的下一段行首按 Backspace 时，也只删除前一条换行。代码块、表格、分隔线等结构块的边界沿用后文的结构块删除规则。周围剩余的空行和空白字符继续保留，删除后的 Markdown 按剩余源文重新解析。
+
+源码视图中也逐个删除 LF，并可通过撤销和重做恢复删除前后的正文与光标。
+
+测试：`blank_rows_at_document_start_middle_and_end_delete_one_lf`、`repeated_blank_row_deletes_reduce_the_source_one_row_at_a_time`、`whitespace_only_row_boundary_deletes_preserve_other_whitespace`、`blank_rows_before_late_ordered_lists_delete_exactly_one_lf`、`blank_rows_before_structural_blocks_delete_without_arming_or_removing_the_block`、`blank_rows_after_structural_blocks_delete_without_arming_or_removing_the_block`、`blank_row_deletion_preserves_table_and_following_paragraph`、`deleting_the_last_blank_row_reparses_table_from_remaining_source`、`whitespace_only_rows_next_to_structural_blocks_delete_only_the_target_lf`、`source_mode_deletes_one_lf_at_paragraph_boundaries`、`blank_row_deletion_preserves_structural_block_internal_boundaries`、`backspace_at_the_start_of_a_paragraph_removes_one_blank_separator_at_a_time`、`backspace_at_a_paragraph_start_removes_only_the_preceding_newline`、`each_separate_blank_line_deletion_keeps_its_own_undo_step`
 
 ### 删光格式文字，标记一起去掉 〔必须〕
 

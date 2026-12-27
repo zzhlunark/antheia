@@ -83,7 +83,7 @@ pub fn margins(block: &Block, base: f32, tight: bool) -> (f32, f32) {
     match block {
         // 项里的文字之后接嵌套的列表时，间距与相邻两项之间相同（见 [`LIST_GAP`]）。
         Block::List(..) if tight => (base * LIST_GAP, 0.0),
-        Block::Paragraph(_) if tight => (0.0, 0.0),
+        Block::Paragraph(_) => (0.0, 0.0),
         Block::Heading(..) => (base * 1.5, base),
         Block::Rule(_) => (base * 1.5, base * 1.5),
         Block::Footnote(..) => (0.0, base * 0.5),

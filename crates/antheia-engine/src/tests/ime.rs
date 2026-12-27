@@ -110,10 +110,24 @@ fn composing_on_phantom_paragraph_makes_it_real() {
 
 #[test]
 fn composition_after_enter_stays_in_a_separate_paragraph() {
-    let mut e = open("上文\n下文", "上文\n".len());
+    let mut e = open("上文\n\n下文", "上文\n\n".len());
     e.enter(false);
     let mut ime = crate::Ime::default();
     ime.set_marked(&mut e, None, "ni", Some(2..2));
     ime.commit(&mut e, None, "你", crate::Typing::default());
     assert_eq!(e.buffer().text(), "上文\n\n你\n\n下文");
+    assert_eq!(e.parsed().blocks.len(), 3, "组字内容保持为独立段落");
+}
+
+#[test]
+fn cancelling_composition_after_enter_keeps_the_pending_row() {
+    let mut e = open("上文\n下文", "上文\n".len());
+    e.enter(false);
+    let mut ime = crate::Ime::default();
+    ime.set_marked(&mut e, None, "ni", Some(2..2));
+    assert_eq!(e.buffer().text(), "上文\n\nni\n下文");
+    ime.set_marked(&mut e, None, "", None);
+    assert_eq!(e.buffer().text(), "上文\n\n下文");
+    e.insert_text("再");
+    assert_eq!(e.buffer().text(), "上文\n\n再\n下文");
 }

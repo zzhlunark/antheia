@@ -260,7 +260,7 @@ impl Cx<'_, '_> {
     /// `text` 的位置即原文位置（相对段首），逐行按内容缓存，打字只重排改了的那一行。
     pub fn source_lines(&mut self, text: &str, width: f32, out: &mut Vec<Item>) -> Flow {
         let size = (self.base * 0.92).round();
-        let line_h = (size * 1.65).round();
+        let line_h = self.source_blank_height();
         let m = self.frame.metrics(FontKind::Mono, size);
         let row = Row { room: width.max(size), size, line_h, ascent: m.ascent, descent: m.descent };
         let language = winc_syntax::find("markdown");

@@ -251,7 +251,7 @@ pub fn enter<'a>(
                 None => Edit { before: 0, after: usize::from(after.is_empty() && next.is_some()), text: "\n\n".to_owned() },
             }
         }
-        // 光标在一行文字的开头（标题在 `#` 之后）：上方多一行空行，这一行原样下移，光标随之
+        // 光标在一行文字的开头（标题在 # 之后）：上方多一行空行，这一行原样下移，光标随之
         // 下移；位于段落的续行开头时把段落分成两段。
         None if before.is_empty() => Edit::insert("\n".to_owned()),
         None if heading_marker(before) => Edit {
@@ -259,9 +259,7 @@ pub fn enter<'a>(
             after: 0,
             text: format!("\n{before}"),
         },
-        // 段落、标题：另起一段。光标在行尾、其后还有一行时，把这一行末尾的换行也替换掉：下一行
-        // 属于同一段时成为新的一段，光标落在它的开头；下一行是空行时光标所在的新空行之后不多出
-        // 一个空行。
+        // 段落、标题：另起一段。光标在行尾、其后还有一行时把原行尾换行一并替换。
         None => {
             let joined = after.is_empty() && next.is_some();
             Edit {

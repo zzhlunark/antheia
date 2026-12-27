@@ -7,12 +7,15 @@ use super::look::rgb;
 
 const REPO: &str = "https://github.com/zzhlunark/antheia";
 
-/// 字体选哪一种：界面、正文、代码。
+/// 字体的用途。
 #[derive(Clone, Copy)]
 pub(super) enum Face {
     Ui,
     Prose,
+    English,
+    Math,
     Mono,
+    Script,
 }
 
 impl Workbench {
@@ -79,17 +82,15 @@ impl Workbench {
     /// 选字体的一行；返回是否换了。
     pub(super) fn font_row(&mut self, ui: &mut Ui<'_>, face: Face) -> bool {
         let t = self.theme.clone();
-        let (name, hint) = match face {
-            Face::Ui => ("界面字体", "菜单、按钮、侧栏"),
-            Face::Prose => ("正文字体", "缺的字由系统字体补上"),
-            Face::Mono => ("代码字体", "只列等宽字体"),
+        let (name, hint, slot, weight) = match face {
+            Face::Ui => ("界面字体", "菜单、按钮、侧栏", &mut self.settings.ui_font, &mut self.settings.ui_weight),
+            Face::Prose => ("正文字体", "缺的字由系统字体补上", &mut self.settings.font_family, &mut self.settings.prose_weight),
+            Face::English => ("英文字体", "正文中的拉丁文字，默认沿用正文字体", &mut self.settings.english_font, &mut self.settings.english_weight),
+            Face::Math => ("公式字体", "Markdown 数学内容", &mut self.settings.math_font, &mut self.settings.math_weight),
+            Face::Mono => ("代码字体", "只列等宽字体", &mut self.settings.mono_font, &mut self.settings.mono_weight),
+            Face::Script => ("花体字体", "摘抄分享卡片", &mut self.settings.script_font, &mut self.settings.script_weight),
         };
-        let slot = match face {
-            Face::Ui => &mut self.settings.ui_font,
-            Face::Prose => &mut self.settings.font_family,
-            Face::Mono => &mut self.settings.mono_font,
-        };
-        let before = slot.clone();
+        let before = (slot.clone(), *weight);
         super::settings::row(ui, &t, name, hint, |ui| {
             let Some((all, mono)) = crate::theme_bridge::installed() else {
                 ui.text("正在读取本机字体…")
@@ -101,10 +102,82 @@ impl Workbench {
             let names = if matches!(face, Face::Mono) { mono } else { all };
             let options = options(names);
             ui.key(("font", name), |ui| {
-                ui.combobox(slot, &options).placeholder("默认").w(220);
+                ui.combobox(slot, &options).placeholder("默认").w(175);
             });
+            let Some(family) = crate::theme_bridge::installed_families()
+                .and_then(|families| families.iter().find(|family| family.name == *slot))
+            else {
+                return;
+            };
+            let choices = weight_options(family);
+            if let Some((min, max)) = family
+                .variable_weight
+                .map(variable_range)
+                .filter(|(min, max)| min < max)
+            {
+                ui.key(("font-weight-axis", name), |ui| {
+                    ui.number_input(weight, min..=max).step(1).small().w(120);
+                });
+            } else if choices.len() > 1 {
+                ui.key(("font-weight", name), |ui| {
+                    ui.combobox(weight, &choices).placeholder("常规").w(116);
+                });
+            }
         });
-        *slot != before
+        if *slot != before.0 {
+            let selected = crate::theme_bridge::installed_families()
+                .and_then(|families| families.iter().find(|family| family.name == *slot));
+            *weight = selected.map_or(400, default_weight);
+        }
+        (slot.clone(), *weight) != before
+    }
+}
+
+/// 家族提供的静态字重。
+fn weight_options(family: &cpui_render::FontFamily) -> Vec<(u16, String)> {
+    weight_choices(&family.faces, family.variable_weight.as_ref())
+}
+
+fn variable_range(range: cpui_render::FontWeightRange) -> (u16, u16) {
+    (range.min.clamp(100, 900), range.max.clamp(100, 900))
+}
+
+fn weight_choices(
+    faces: &[cpui_render::FontFace],
+    variable_weight: Option<&cpui_render::FontWeightRange>,
+) -> Vec<(u16, String)> {
+    use std::collections::BTreeMap;
+
+    let mut names = BTreeMap::new();
+    for face in faces.iter().filter(|face| !face.italic) {
+        let weight = face.weight.clamp(100, 900);
+        let label = if weight % 100 == 0 {
+            weight_label(weight).to_string()
+        } else {
+            face.name.clone()
+        };
+        names.entry(weight).or_insert(label);
+    }
+    if let Some(range) = variable_weight {
+        let weight = range.default.clamp(100, 900);
+        names.entry(weight).or_insert_with(|| format!("Variable {weight}"));
+    }
+    names.into_iter().map(|(weight, name)| (weight, format!("{name} · {weight}"))).collect()
+}
+
+fn default_weight(family: &cpui_render::FontFamily) -> u16 {
+    family.variable_weight.map(|range| range.default.clamp(100, 900))
+        .or_else(|| family.faces.iter().filter(|face| !face.italic)
+            .min_by_key(|face| face.weight.abs_diff(400))
+            .map(|face| face.weight.clamp(100, 900)))
+        .unwrap_or(400)
+}
+
+fn weight_label(weight: u16) -> &'static str {
+    match weight {
+        100 => "Thin", 200 => "Extra Light", 300 => "Light", 400 => "Regular",
+        500 => "Medium", 600 => "Semibold", 700 => "Bold", 800 => "Extra Bold",
+        900 => "Black", _ => "Weight",
     }
 }
 
@@ -125,4 +198,30 @@ fn options(names: &'static [String]) -> &'static [(String, String)] {
             .chain(names.iter().map(|n| (n.clone(), n.clone())))
             .collect()
     })
+}
+
+#[cfg(test)]
+mod font_weight_tests {
+    use super::{variable_range, weight_choices};
+
+    #[test]
+    fn static_weight_options_keep_font_weights_and_ignore_italic() {
+        let faces = [
+            cpui_render::FontFace { name: "Light".into(), weight: 300, italic: false },
+            cpui_render::FontFace { name: "Book".into(), weight: 380, italic: false },
+            cpui_render::FontFace { name: "Regular".into(), weight: 400, italic: false },
+            cpui_render::FontFace { name: "Italic".into(), weight: 400, italic: true },
+        ];
+        let options = weight_choices(&faces, None);
+        assert_eq!(options.iter().map(|(weight, _)| *weight).collect::<Vec<_>>(), [300, 380, 400]);
+    }
+
+    #[test]
+    fn variable_weight_keeps_its_exact_axis_range_and_default() {
+        let range = cpui_render::FontWeightRange { min: 350, default: 425, max: 750 };
+        assert_eq!(variable_range(range), (350, 750));
+        let faces = [cpui_render::FontFace { name: "Regular".into(), weight: 400, italic: false }];
+        let options = weight_choices(&faces, Some(&range));
+        assert_eq!(options.iter().map(|(weight, _)| *weight).collect::<Vec<_>>(), [400, 425]);
+    }
 }

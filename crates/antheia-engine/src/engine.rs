@@ -13,14 +13,6 @@ use crate::live::{LiveLeaf, live_leaf};
 use crate::style::{Key, Theme};
 use crate::{parse, query::Point};
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct PendingParagraph {
-    pub start: usize,
-    pub caret: usize,
-    pub inserted_len: usize,
-    pub original_caret: usize,
-}
-
 /// 一篇文档：正文、结构、排版。
 pub struct Engine {
     buffer: Buffer,
@@ -42,8 +34,11 @@ pub struct Engine {
     pub source: bool,
     /// 幽灵段落的位置（见 `phantom`）。
     pub(crate) phantom: Option<usize>,
-    /// 回车后等待首字输入的空段落。
+    /// 在段落块首按回车后等待首字输入的空段落。
     pub(crate) pending_paragraph: Option<PendingParagraph>,
+    /// History identity and source marker used to restore a pending paragraph
+    /// when the edit that followed it is undone.
+    pub(crate) pending_history: Option<PendingHistory>,
     /// 正在用鼠标拖选：拖选起点所在块保持原文显示，避免拖动中排版跳动。
     pub dragging: bool,
     /// 从块外删向结构块时第一下停的位置和那个块的首行；第二下在同一位置删掉整块。
@@ -54,6 +49,22 @@ pub struct Engine {
     changed_images: Vec<PathBuf>,
     /// 统计：局部重解析命中次数 / 全文解析次数。
     pub stats: (u64, u64),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PendingParagraph {
+    pub start: usize,
+    pub caret: usize,
+    pub inserted_len: usize,
+    pub original_caret: usize,
+    pub trailing: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct PendingHistory {
+    pub pending: PendingParagraph,
+    pub state: u64,
+    pub expected: String,
 }
 
 impl Engine {
@@ -77,6 +88,7 @@ impl Engine {
             source: false,
             phantom: None,
             pending_paragraph: None,
+            pending_history: None,
             armed: None,
             dragging: false,
             preedit: None,
@@ -109,6 +121,11 @@ impl Engine {
         if self.readonly {
             return None;
         }
+        if self.pending_paragraph.is_some() {
+            self.remember_pending();
+        } else {
+            self.pending_history = None;
+        }
         let applied = self.buffer.apply(tx, kind)?;
         self.after_edit(&applied);
         Some(applied)
@@ -119,8 +136,10 @@ impl Engine {
         if self.readonly {
             return None;
         }
+        self.remember_pending();
         let applied = self.buffer.undo()?;
         self.after_edit(&applied);
+        self.restore_pending_if_current();
         Some(applied)
     }
 
@@ -129,8 +148,10 @@ impl Engine {
         if self.readonly {
             return None;
         }
+        self.remember_pending();
         let applied = self.buffer.redo()?;
         self.after_edit(&applied);
+        self.restore_pending_if_current();
         Some(applied)
     }
 
@@ -144,10 +165,60 @@ impl Engine {
         self.settle_selection(None);
     }
 
+    fn remember_pending(&mut self) {
+        let Some(pending) = self.pending_paragraph else { return };
+        let state = self.buffer.history().state_id();
+        let end = pending.start.saturating_add(pending.inserted_len);
+        if end > self.buffer.len() {
+            self.pending_history = None;
+            return;
+        }
+        let expected = self.buffer.slice(pending.start..end).into_owned();
+        self.pending_history = Some(PendingHistory { pending, state, expected });
+    }
+
+    fn restore_pending_if_current(&mut self) {
+        let Some(history) = self.pending_history.clone() else { return };
+        if self.buffer.history().state_id() != history.state {
+            return;
+        }
+        let end = history.pending.start.saturating_add(history.pending.inserted_len);
+        if end > self.buffer.len() || self.buffer.slice(history.pending.start..end) != history.expected {
+            return;
+        }
+        self.pending_paragraph = Some(history.pending);
+        self.buffer_mut().set_selection(Selection::caret(history.pending.caret));
+    }
+
+    /// Undo back to a history token without creating a new edit. Used when an
+    /// IME reports that its composition was cancelled.
+    pub(crate) fn undo_to_history_state(&mut self, target: u64) -> bool {
+        for _ in 0..1024 {
+            if self.buffer.history().state_id() == target {
+                return true;
+            }
+            if self.undo().is_none() {
+                return false;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn restore_ime_transient(&mut self, selection: Selection, pending: Option<PendingParagraph>) {
+        self.pending_history = None;
+        self.pending_paragraph = pending;
+        self.phantom = None;
+        self.armed = None;
+        self.buffer_mut().set_selection(selection);
+    }
+
     /// 设置选区。
     pub fn set_selection(&mut self, sel: Selection) {
         if self.pending_paragraph.is_some_and(|p| !sel.is_empty() || p.caret != sel.head) {
             self.pending_paragraph = None;
+            self.pending_history = None;
+        } else if sel != self.buffer.selection() && self.pending_paragraph.is_none() {
+            self.pending_history = None;
         }
         self.phantom = None;
         self.armed = None;

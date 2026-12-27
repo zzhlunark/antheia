@@ -22,6 +22,10 @@ pub(crate) struct Committed {
     pub before: Selection,
     pub after: Selection,
     pub kind: EditKind,
+    /// The history state immediately before this edit.
+    pub before_state: u64,
+    /// The history state immediately after this edit.
+    pub after_state: u64,
 }
 
 /// 合并时单步的字节上限：打一个词撤销一个词，不会把一整段并成一步。
@@ -37,9 +41,24 @@ pub struct History {
     done: Vec<Committed>,
     undone: Vec<Committed>,
     sealed: bool,
+    current_state: u64,
+    next_state: u64,
 }
 
 impl History {
+    /// Stable token for the currently selected undo-history state.
+    ///
+    /// The token changes for every committed edit, undo, and redo. It lets higher
+    /// layers associate transient editor state with one exact history position.
+    pub fn state_id(&self) -> u64 {
+        self.current_state
+    }
+
+    fn allocate_state(&mut self) -> u64 {
+        self.next_state = self.next_state.wrapping_add(1);
+        self.next_state
+    }
+
     /// 结束当前合并：下一次编辑另起一步（光标移动、失焦、计时器到期时调用）。
     pub fn seal(&mut self) {
         self.sealed = true;
@@ -55,34 +74,47 @@ impl History {
         self.undone.len()
     }
 
-    pub(crate) fn push(&mut self, step: Committed) {
+    pub(crate) fn push(&mut self, mut step: Committed) {
         self.undone.clear();
+        let before = self.current_state;
+        let after = self.allocate_state();
+        step.before_state = before;
+        step.after_state = after;
         if !self.sealed
             && let Some(last) = self.done.last_mut()
             && merge(last, &step)
         {
+            last.after_state = after;
+            self.current_state = after;
             return;
         }
         self.sealed = false;
         self.done.push(step);
+        self.current_state = after;
         self.trim();
     }
 
     pub(crate) fn pop_undo(&mut self) -> Option<Committed> {
         self.sealed = true;
-        self.done.pop()
+        let step = self.done.pop()?;
+        self.current_state = step.before_state;
+        Some(step)
     }
 
     pub(crate) fn pop_redo(&mut self) -> Option<Committed> {
         self.sealed = true;
-        self.undone.pop()
+        let step = self.undone.pop()?;
+        self.current_state = step.after_state;
+        Some(step)
     }
 
     pub(crate) fn push_redo(&mut self, step: Committed) {
+        self.current_state = step.before_state;
         self.undone.push(step);
     }
 
     pub(crate) fn push_undone(&mut self, step: Committed) {
+        self.current_state = step.after_state;
         self.done.push(step);
     }
 

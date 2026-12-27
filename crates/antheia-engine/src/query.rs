@@ -66,6 +66,9 @@ impl Laid {
         if let Some(p) = self.phantom.filter(|p| p.at == source) {
             return Some((p.x, p.y, p.h));
         }
+        if let Some(row) = self.blank_rows.iter().find(|row| row.at == source) {
+            return Some((0.0, row.y, row.height));
+        }
         let block = self.block_of(source)?;
         let upstream = self.upstream == Some(source);
         let rel = source - self.ranges[block].start;
@@ -102,8 +105,24 @@ impl Laid {
 
     /// 内容坐标 `(x, y)` 处的原文位置：落在字缝取近的一边，不在文字上取最近的行。
     pub fn hit(&self, x: f32, y: f32) -> Option<Hit> {
+        if let Some(phantom) = self.phantom.filter(|p| y >= p.y && y < p.y + p.h) {
+            return Some(Hit { block: self.block_of(phantom.at)?, source: Some(phantom.at) });
+        }
+        if let Some(row) = self.blank_rows.iter().find(|row| y >= row.y && y < row.y + row.height) {
+            return Some(Hit { block: row.block, source: Some(row.at) });
+        }
         let i = self.block_at(y);
         let blocks = i.saturating_sub(1)..(i + 2).min(self.blocks.len());
+        for s in self.spans(blocks.clone()) {
+            if s.text.is_empty()
+                && let Some(source) = s.span.source
+            {
+                let (top, height) = line_box(s.top + s.baseline, s.size);
+                if y >= top && y <= top + height {
+                    return Some(Hit { block: s.block, source: Some(self.ranges[s.block].start + source as usize) });
+                }
+            }
+        }
         let mut best: Option<((f32, f32), Hit)> = None;
         for s in self.spans(blocks.clone()) {
             let (y0, h) = line_box(s.top + s.baseline, s.size);

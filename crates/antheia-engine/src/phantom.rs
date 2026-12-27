@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use antheia_md::{Block, Item};
 use antheia_text::{Edit, EditKind, Selection, Transaction};
-use antheia_typeset::{Cx, Env, LaidBlock, Out, margins};
+use antheia_typeset::{Cx, Env, LaidBlock, Out};
 
 use crate::Engine;
 
@@ -138,7 +138,6 @@ pub(crate) fn lay_split(
     width: f32,
     env: Env,
 ) -> (LaidBlock, (f32, f32, f32)) {
-    let base = cx.base;
     let mut out = Out::default();
     cx.text.clear();
     cx.chars = 0;
@@ -146,13 +145,8 @@ pub(crate) fn lay_split(
     cx.memo.take_touched();
     cx.raw = None;
     cx.cell = None;
-    let para = Block::Paragraph(Default::default());
-    let (_, upper_bottom) = margins(upper, base, false);
-    let (para_top, para_bottom) = margins(&para, base, false);
-    let (lower_top, _) = margins(lower, base, false);
     let mut y = cx.block(upper, 0.0, 0.0, width, env, &mut out).height;
-    y += upper_bottom.max(para_top);
-    let line_h = (base * 1.5).round();
+    let line_h = cx.source_blank_height();
     let mut h = line_h;
     let mut x = 0.0;
     if let Some(p) = preedit {
@@ -170,9 +164,9 @@ pub(crate) fn lay_split(
             })
             .fold(0.0, f32::max);
     }
-    let caret_h = base * 1.4;
+    let caret_h = cx.base * 1.4;
     let slot = (x, y + (line_h - caret_h) / 2.0, caret_h);
-    y += h + para_bottom.max(lower_top);
+    y += h;
     y += cx.block(lower, 0.0, y, width, env, &mut out).height;
     let mut laid = LaidBlock::new(y, out.items, out.anchors, cx.text.as_str().into(), cx.chars, cx.memo.take_touched());
     laid.scrolls = out.scrolls;

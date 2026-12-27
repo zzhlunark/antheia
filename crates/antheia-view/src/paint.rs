@@ -31,7 +31,6 @@ pub fn paint_block(
     for &i in items {
         match &block.items[i as usize] {
             Item::Text { x, baseline, text, font, faux, size, color: c, span } => {
-                let f = Fonts::font(*font, *faux, *size);
                 let mut pen = origin.0 + x;
                 let base = origin.1 + baseline;
                 let ink = color(*c);
@@ -39,6 +38,7 @@ pub fn paint_block(
                     if matches!(ch, '\n' | '\r') {
                         continue;
                     }
+                    let f = Fonts::font_for_char(*font, *faux, *size, ch);
                     let adv = span.as_ref().and_then(|sp| sp.advances.get(k).copied()).unwrap_or_else(|| frame.advance(f, ch));
                     if !ch.is_whitespace() {
                         frame.glyph(f, (pen, base), ch, ink, clip);

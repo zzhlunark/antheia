@@ -143,6 +143,65 @@ fn enter_with_content_below_keeps_view_layout_stable() {
 }
 
 #[test]
+fn one_enter_in_the_middle_of_a_paragraph_adds_one_row_in_each_editable_mode() {
+    let cases = [
+        ("standalone", "", ""),
+        ("with preceding instruction", "把光标放在甲乙和丙丁之间。\n", ""),
+        ("with following source line", "", "\n下一行原文。"),
+        ("with following blank row", "", "\n\n后续段落。"),
+        (
+            "manual fixture",
+            "## 第二轮 回车、退格与撤销\n把光标放在甲乙和丙丁之间，按一次 Enter。\n",
+            "\n\n下一段保留在这里。",
+        ),
+    ];
+
+    for source in [false, true] {
+        for (name, prefix, suffix) in cases {
+            let text = format!("{prefix}甲乙丙丁{suffix}");
+            let expected = format!("{prefix}甲乙\n丙丁{suffix}");
+            let before_caret = prefix.len() + "甲乙".len();
+            let expected_caret = before_caret + 1;
+            let mut harness = Harness::with_buffers(&text, 3);
+            harness.app.editor.set_source_mode(source);
+            harness.app.editor.select_range(before_caret..before_caret);
+            harness.frame();
+
+            harness.press_enter();
+
+            let editor = &harness.app.editor;
+            assert_eq!(editor.text(), expected, "{name}, source={source}: one key inserts one LF");
+            assert_eq!(editor.engine.buffer().selection().head, expected_caret, "{name}, source={source}: caret follows the inserted LF");
+            let laid = editor.engine.laid().expect("layout after one Enter");
+            assert_eq!(laid.key.source, source, "the view uses the selected mode");
+            let first = laid.point_of(prefix.len()).expect("first line position");
+            let second = laid.point_of(expected_caret).expect("second line position");
+            let row_advance = second.1 - first.1;
+            let expected_advance = if source { ((editor.base * 0.92).round() * 1.65).round() } else { editor.base * 1.5 };
+            assert!((row_advance - expected_advance).abs() < 0.1, "{name}, source={source}: adjacent rows advance {expected_advance}px, got {row_advance}px");
+            assert!((first.0 - second.0).abs() < 0.01, "{name}, source={source}: the new line starts at the same left edge");
+            let point = editor.engine.caret_point().expect("caret after Enter");
+            let height = laid.height;
+            let tops = laid.tops.clone();
+            let ranges = laid.ranges.clone();
+
+            harness.paint_matches_full_repaint();
+            for _ in 0..3 {
+                harness.frame();
+                let editor = &harness.app.editor;
+                let settled = editor.engine.laid().expect("settled layout");
+                assert_eq!(editor.text(), expected, "{name}, source={source}: stable frames preserve the source");
+                assert_eq!(editor.engine.buffer().selection().head, expected_caret);
+                assert_eq!(editor.engine.caret_point(), Some(point));
+                assert_eq!(settled.height, height);
+                assert_eq!(settled.tops, tops);
+                assert_eq!(settled.ranges, ranges);
+            }
+        }
+    }
+}
+
+#[test]
 fn focused_enter_delete_and_history_frames_match_full_repaint() {
     let text = format!("{}---\n\n\n下文\n\n{}", "前文\n\n".repeat(12), "后文\n\n".repeat(18));
     let caret = text.find("下文").unwrap() - 1;
@@ -203,6 +262,40 @@ fn editor_tracks_pointer_motion_within_its_custom_area() {
 
     assert!(!harness.ctx.hover_changed());
     assert!(harness.ctx.pointer_moved());
+}
+
+#[test]
+fn clicking_before_the_first_heading_character_places_the_caret_before_the_hashes() {
+    let text = "前文\n# 标题";
+    let mut harness = Harness::new(text);
+    harness.app.editor.select_range(0..0);
+    harness.frame();
+    let heading_start = "前文\n".len();
+    let first_character = heading_start + "# ".len();
+    let laid = harness.app.editor.engine.laid().expect("标题已排版");
+    assert!(
+        laid.blocks.iter().all(|(_, block)| {
+            block.items.iter().all(|item| {
+                !matches!(item, antheia_engine::typeset::Item::Text { text, .. } if text.contains('#'))
+            })
+        }),
+        "未触碰的标题标记应保持隐藏"
+    );
+
+    let (x, y, height) = harness
+        .app
+        .editor
+        .engine
+        .laid()
+        .and_then(|laid| laid.point_of(first_character))
+        .expect("标题第一个字可定位");
+    let (origin_x, origin_y) = harness.app.editor.origin;
+    harness.ctx.input.pointer = Some((origin_x + x + 1.0, origin_y + y + height * 0.5));
+    harness.ctx.input.pressed = true;
+    harness.ctx.input.down = true;
+    harness.frame();
+
+    assert_eq!(harness.app.editor.engine.buffer().selection().head, heading_start);
 }
 
 #[test]

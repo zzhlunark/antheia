@@ -16,26 +16,27 @@ pub struct CpuiMeasure<'a> {
 
 impl Measure for CpuiMeasure<'_> {
     fn metrics(&self, kind: FontKind, size: f32) -> Metrics {
-        let m = self.fonts.metrics(Fonts::font(kind, Faux::default(), size));
-        Metrics { ascent: m.ascent, descent: m.descent, cell: m.cell, x_height: m.x_height, cap_height: m.cap_height }
+        Fonts::metrics(self.fonts, kind, size)
     }
 
     fn measure_faux(&mut self, kind: FontKind, faux: Faux, size: f32, text: &str) -> f32 {
-        let font = Fonts::font(kind, faux, size);
-        text.chars().filter(|c| !matches!(c, '\n' | '\r')).map(|c| self.fonts.advance(font, c)).sum()
+        text.chars()
+            .filter(|c| !matches!(c, '\n' | '\r'))
+            .map(|c| self.fonts.advance(Fonts::font_for_char(kind, faux, size, c), c))
+            .sum()
     }
 
     fn advance_faux(&mut self, kind: FontKind, faux: Faux, size: f32, c: char) -> f32 {
         if matches!(c, '\n' | '\r') {
             return 0.0;
         }
-        self.fonts.advance(Fonts::font(kind, faux, size), c)
+        self.fonts.advance(Fonts::font_for_char(kind, faux, size, c), c)
     }
 
     fn ink(&mut self, kind: FontKind, faux: Faux, size: f32, c: char) -> Option<(f32, f32)> {
         if c.is_whitespace() {
             return None;
         }
-        self.fonts.ink(Fonts::font(kind, faux, size), c)
+        self.fonts.ink(Fonts::font_for_char(kind, faux, size, c), c)
     }
 }

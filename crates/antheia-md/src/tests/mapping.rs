@@ -430,7 +430,7 @@ fn extra_blank_lines_become_empty_paragraphs() {
         .filter(|(b, _)| matches!(b, Block::Paragraph(i) if i.text.is_empty()))
         .map(|(_, &l)| l)
         .collect();
-    // 文首的两个空行，「乙」之后第一个空行以外的两个；文末的换行不算。
+    // 文首的两个空行；「乙」之后分隔所需的一行以外的两个；文末的换行不算。
     assert_eq!(empty, [0, 1, 6, 7]);
     assert!(md.lines.is_sorted());
     assert!(md.leaves.is_sorted_by_key(|l| l.range.start));

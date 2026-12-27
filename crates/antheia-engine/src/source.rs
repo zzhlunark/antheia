@@ -72,6 +72,9 @@ pub(crate) fn lay_out_source(input: &LayoutInput<'_>, measure: &mut dyn Measure,
         preedit: false,
         line_numbers: false,
         tall: key.tall,
+        source_line_of: None,
+        source_blank_at: None,
+        source_start: 0,
         repeat: 0,
         toggles: HashMap::new(),
         bleed: (0.0, 0.0),
@@ -101,7 +104,20 @@ pub(crate) fn lay_out_source(input: &LayoutInput<'_>, measure: &mut dyn Measure,
         blocks.push((hash, laid));
     }
     cx.memo.sweep(blocks.iter().map(|(_, b)| &*b.memo));
-    Laid { key, blocks, tops, starts, chars, ranges, height: y, live: None, upstream: None, phantom: None, phantom_preedit: None }
+    Laid {
+        key,
+        blocks,
+        tops,
+        starts,
+        chars,
+        ranges,
+        height: y,
+        live: None,
+        upstream: None,
+        phantom: None,
+        phantom_preedit: None,
+        blank_rows: Vec::new(),
+    }
 }
 
 #[cfg(test)]

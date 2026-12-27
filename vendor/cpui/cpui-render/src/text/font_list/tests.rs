@@ -10,6 +10,8 @@ fn families_are_sorted_and_deduplicated_ignoring_how_names_are_written() {
         name: name.to_owned(),
         aliases: Vec::new(),
         monospaced: false,
+        faces: Vec::new(),
+        variable_weight: None,
         file: FontFile::first("a.ttf"),
     };
     let names: Vec<String> = sorted(vec![
@@ -120,11 +122,71 @@ fn a_family_found_by_its_name_uses_its_regular_face() {
 }
 
 #[test]
+fn scanning_collects_and_deduplicates_static_faces() {
+    use crate::text::test_font::{Names, named};
+    let dir = std::env::temp_dir().join(format!("cpui-scan-faces-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |file: &str, style: &str, weight: u16, italic: bool| {
+        let names = Names {
+            family: "Cpui Faces",
+            subfamily: style,
+            typographic_family: Some("Cpui Faces"),
+            typographic_subfamily: Some(style),
+        };
+        let path = dir.join(file);
+        std::fs::write(&path, named(&names, weight, italic)).unwrap();
+        path
+    };
+    let paths = [
+        write("regular.ttf", "Regular", 400, false),
+        write("medium.ttf", "Medium", 500, false),
+        write("italic.ttf", "Italic", 400, true),
+        write("regular-copy.ttf", "Regular", 400, false),
+    ];
+    let families = scan(paths.iter());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(families.len(), 1);
+    assert_eq!(
+        families[0].faces,
+        [
+            FontFace { name: "Regular".into(), weight: 400, italic: false },
+            FontFace { name: "Italic".into(), weight: 400, italic: true },
+            FontFace { name: "Medium".into(), weight: 500, italic: false },
+        ]
+    );
+    assert_eq!(families[0].variable_weight, None);
+}
+
+#[test]
+fn variable_font_reports_its_weight_axis_range() {
+    use crate::text::test_font::variable_weight_font;
+    let dir = std::env::temp_dir().join(format!("cpui-scan-variable-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("variable.ttf");
+    std::fs::write(&path, variable_weight_font("Cpui Variable", 100, 400, 900)).unwrap();
+    let families = scan([path].iter());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(families.len(), 1);
+    assert_eq!(
+        families[0].variable_weight,
+        Some(FontWeightRange {
+            min: 100,
+            default: 400,
+            max: 900,
+        })
+    );
+}
+
+#[test]
 fn a_family_is_found_by_a_localized_name_or_its_postscript_name() {
     let family = FontFamily {
         name: "Microsoft YaHei".into(),
         aliases: vec!["微软雅黑".into(), "MicrosoftYaHei".into()],
         monospaced: false,
+        faces: Vec::new(),
+        variable_weight: None,
         file: FontFile::first("a.ttf"),
     };
     for name in [

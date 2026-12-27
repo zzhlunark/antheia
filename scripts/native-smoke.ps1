@@ -144,14 +144,6 @@ try {
         $draw.Dispose()
         $image.Dispose()
     }
-    function Cycle-Mode {
-        Ensure-Focus 'mode change'
-        # 视图模式按钮已从标题栏移进第二栏（两栏布局重做），不能再用
-        # 「右上一角」的坐标去点 —— 那个位置现在是窗口控制按钮。
-        # Ctrl+E 是同一个 toggle_view 动作的键盘入口，与布局解耦。
-        [System.Windows.Forms.SendKeys]::SendWait('^e')
-        Start-Sleep -Milliseconds 250
-    }
     if ($Blocks) {
         # 块渲染检查只向本进程窗口发送消息，不模拟全局快捷键。
         Start-Sleep -Milliseconds 1800
@@ -170,15 +162,14 @@ try {
         return
     }
     Capture 'initial.png'
-    Cycle-Mode
-    Cycle-Mode
+    # 依次进入源码、分栏和阅读视图，使用命令表中的默认快捷键。
+    Send-Key '^/'
+    Send-Key '^+/'
+    Send-Key '^+r'
     Start-Sleep -Milliseconds 1600
     Capture 'read-desktop.png'
-    Cycle-Mode
-    # 三次循环后视图停在**阅读模式**。替换是「改文档」的动作，阅读模式
-    # 下 open_search 会把 replace 关掉（is_editable 守卫 —— 编辑器的正确
-    # 行为），查找/替换测试前显式回编辑视图。
-    Send-Key '^1'
+    # 再次切换当前阅读模式会返回编辑视图，以便测试查找和替换。
+    Send-Key '^+r'
     Send-Key '^f'
     Send-Text 'paragraph'
     Start-Sleep -Milliseconds 400
@@ -219,8 +210,6 @@ try {
     $saved = Get-Content -LiteralPath $fixture -Raw
     if ($saved -notmatch '- item\r?\n- next') { throw 'Smart list continuation failed.' }
     Capture 'list-saved.png'
-    $app.Refresh()
-    Write-Output "SMOKE_OK pid=$($app.Id) rss_mb=$([Math]::Round($app.WorkingSet64 / 1MB, 1)) artifacts=$smokeRoot"
     # Ctrl+W 关掉最后一个标签的**设计行为**是"换成一张白纸"（tabs.rs
     # close_tab 的注释；main.rs 也写着"新窗口永远是白纸"），进程不退。
     # 早先这里等进程退出 —— 那是白纸语义引入之前的旧预期。
@@ -229,6 +218,7 @@ try {
     $app.Refresh()
     if ($app.HasExited) { throw 'Closing the last tab should show a blank tab, not exit.' }
     Capture 'after-last-close.png'
+    Write-Output "SMOKE_OK pid=$($app.Id) rss_mb=$([Math]::Round($app.WorkingSet64 / 1MB, 1)) artifacts=$smokeRoot"
 } finally {
     if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
     try {

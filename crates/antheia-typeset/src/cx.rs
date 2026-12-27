@@ -98,6 +98,12 @@ pub struct Cx<'a, 'f> {
     pub line_numbers: bool,
     /// mermaid 图的高度上限（逻辑像素），不限时为无穷大。
     pub tall: f32,
+    /// 编辑视图源文位置到行号的映射。
+    pub source_line_of: Option<&'a dyn Fn(usize) -> usize>,
+    /// 编辑视图中按行号查询空行的源文落点，引用空行落在外框之后。
+    pub source_blank_at: Option<&'a dyn Fn(usize) -> Option<usize>>,
+    /// 当前顶层块在整篇源文中的起点。
+    pub source_start: usize,
     /// 当前顶层块是文中第几个内容相同的块（从 0 起），见 `Cx::toggle_id`。
     pub repeat: u32,
     /// 当前顶层块中各开合标识出现的次数，见 `Cx::toggle_id`。
@@ -106,6 +112,27 @@ pub struct Cx<'a, 'f> {
     ///
     /// 列宽不受影响，只决定表格摆在哪里、超出多少才横向滚动；左侧只用于不缩进的表格。
     pub bleed: (f32, f32),
+}
+
+impl Cx<'_, '_> {
+    pub(crate) fn blank_sources_between(&self, previous: Option<usize>, next: Option<usize>) -> Vec<usize> {
+        let (Some(line_of), Some(blank_at), Some(previous), Some(next)) =
+            (self.source_line_of, self.source_blank_at, previous, next)
+        else {
+            return Vec::new();
+        };
+        let previous = line_of(self.source_start + previous);
+        let next = line_of(self.source_start + next);
+        (previous + 1..next)
+            .filter_map(|line| blank_at(line))
+            .filter_map(|at| at.checked_sub(self.source_start))
+            .collect()
+    }
+
+    /// 源码模式和编辑视图空行共用的行高（逻辑像素）。
+    pub fn source_blank_height(&self) -> f32 {
+        ((self.base * 0.92).round() * 1.65).round()
+    }
 }
 
 /// 解析之后的改动：解析结果中的原文位置换算为当前文字中的位置（字节偏移）。

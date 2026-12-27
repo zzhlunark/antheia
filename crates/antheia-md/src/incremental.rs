@@ -275,7 +275,7 @@ impl Markdown {
                 line_of_byte(end) > line_of_byte(end.saturating_sub(1))
             });
             let leading_blank_is_empty = old_start == 0
-                || gap_before.matches('\n').count() > 1
+                || (gap_before.matches('\n').count() > 1 && !previous_ends_with_newline)
                 || previous_ends_with_newline;
             local = local.with_blank_lines_inner(&window, leading_blank_is_empty, end < body);
         }

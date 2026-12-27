@@ -75,6 +75,35 @@ mod auto_update_setting_tests {
 }
 
 #[cfg(test)]
+mod font_setting_tests {
+    use super::Settings;
+
+    #[test]
+    fn older_settings_keep_existing_fonts_and_default_new_font_roles() {
+        let old = r#"{"autosave":true,"sidebar":true,"sidebar_tab":"outline","view_mode":"edit","font_size":16.0,"font_family":"Georgia","ui_font":"Arial","mono_font":"Consolas","recent":[]}"#;
+        let loaded: Settings = serde_json::from_str(old).unwrap();
+
+        assert_eq!(loaded.font_family, "Georgia");
+        assert_eq!(loaded.ui_font, "Arial");
+        assert_eq!(loaded.mono_font, "Consolas");
+        assert!(loaded.english_font.is_empty());
+        assert!(loaded.math_font.is_empty());
+        assert!(loaded.script_font.is_empty());
+        assert_eq!(
+            [
+                loaded.prose_weight,
+                loaded.english_weight,
+                loaded.mono_weight,
+                loaded.math_weight,
+                loaded.ui_weight,
+                loaded.script_weight,
+            ],
+            [400; 6]
+        );
+    }
+}
+
+#[cfg(test)]
 mod recent_view_mode_tests {
     use super::RecentFile;
 

@@ -34,7 +34,7 @@ This document covers how to publish a new version and how users upgrade.
 
 When dependencies change, run `bash scripts/gen-notices.sh` first to update `THIRD-PARTY-NOTICES.html` (CI checks it). Compile `scripts/installer/antheia.iss` with Inno Setup. The installer puts it, `NOTICE` and `LICENSE` next to the exe. Upload the single-file `antheia-md.exe` and the installer to the GitHub Release for that version. GitHub exposes a SHA-256 digest for each asset. Paste this version's CHANGELOG entry into the description.
 
-After changing the application icon, regenerate `antheia.res` with `llvm-rc antheia.rc` in `crates/antheia-app/windows/`.
+The Windows application icon comes from `crates/antheia-app/assets/logo.png`. After changing it, run `py -3 scripts/installer/gen-app-icon.py` from the repository root to update `scripts/installer/assets/antheia-app.ico` for the installer and `crates/antheia-app/windows/antheia-icon.ico` for the executable resources. Then run `llvm-rc antheia.rc` in `crates/antheia-app/windows/` to regenerate `antheia.res`. Return to the repository root and run `cargo build -p antheia-app --release`, then recompile `scripts/installer/antheia.iss` with Inno Setup.
 
 On Linux x86_64, run the following commands to build all four packages. The CI checks package contents and launches all four builds.
 

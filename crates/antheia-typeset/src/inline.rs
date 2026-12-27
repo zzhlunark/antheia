@@ -389,7 +389,11 @@ impl Cx<'_, '_> {
             let (mut ascent, mut descent) = (main.ascent, main.descent);
             let mut image_h: f32 = 0.0;
             let mut math_below: f32 = 0.0;
-            let mut line_h = para.size * para.line;
+            let mut line_h = if atoms.is_empty() {
+                self.source_blank_height()
+            } else {
+                para.size * para.line
+            };
             for atom in atoms {
                 match &atom.kind {
                     AtomKind::Image { h, .. } => image_h = image_h.max(*h),

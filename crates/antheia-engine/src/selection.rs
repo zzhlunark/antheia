@@ -129,6 +129,9 @@ impl Laid {
         let mut out: Vec<(f32, f32, usize, Option<usize>)> = Vec::new();
         for s in self.spans(0..self.blocks.len()) {
             let (y, h) = line_box(s.top + s.baseline, s.size);
+            let blank_source = (s.text.is_empty() && s.span.advances.is_empty())
+                .then(|| s.span.source.map(|source| self.ranges[s.block].start + source as usize))
+                .flatten();
             match out
                 .iter_mut()
                 .rev()
@@ -138,10 +141,28 @@ impl Laid {
                 Some(l) => {
                     l.0 = l.0.min(y);
                     l.1 = l.1.max(y + h);
+                    l.3 = blank_source.or(l.3);
                 }
-                None => out.push((y, y + h, s.block, None)),
+                None => out.push((y, y + h, s.block, blank_source)),
             }
         }
+        for row in &self.blank_rows {
+            let (top, bottom) = (row.y, row.y + row.height);
+            out.retain(|line| !(line.2 == row.block && (line.0 - top).abs() < row.height * 0.5));
+            out.push((top, bottom, row.block, Some(row.at)));
+        }
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut unique: Vec<(f32, f32, usize, Option<usize>)> = Vec::with_capacity(out.len());
+        for line in out {
+            if let Some(previous) = unique.last_mut()
+                && (previous.0 - line.0).abs() < (previous.1 - previous.0).min(line.1 - line.0) * 0.5
+            {
+                if line.3.is_some() { *previous = line; }
+            } else {
+                unique.push(line);
+            }
+        }
+        out = unique;
         // Blocks such as rules and display math have a source spot but no text span.
         for (block, (_, laid)) in self.blocks.iter().enumerate() {
             if self.spans(block..block + 1).next().is_some() {
@@ -151,7 +172,7 @@ impl Laid {
                 let antheia_typeset::Item::Spot { rect, at: (_, source) } = item else { continue };
                 let Some(range) = self.ranges.get(block) else { continue };
                 let Some(source) = range.start.checked_add(*source as usize) else { continue };
-                if !range.contains(&source) {
+                if !range.contains(&source) && !(range.is_empty() && source == range.start) {
                     continue;
                 }
                 let y = self.tops[block] + rect.y + rect.h * 0.5;

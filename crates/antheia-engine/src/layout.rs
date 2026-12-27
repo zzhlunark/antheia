@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use antheia_md::{Block, Markdown};
 use antheia_text::Buffer;
-use antheia_typeset::{Cx, Drift, Env, ImageSlot, LaidBlock, Measure, Memo, Out, Raw, margins, memo_key};
+use antheia_typeset::{Cx, Drift, Env, ImageSlot, LaidBlock, Measure, Memo, Out, Raw, memo_key};
 
 use crate::live::LiveLeaf;
 use crate::style::{Key, Theme};
@@ -39,6 +39,16 @@ pub struct Laid {
     pub phantom: Option<crate::phantom::PhantomSlot>,
     /// 排幽灵段落时的组字。
     pub phantom_preedit: Option<Arc<str>>,
+    /// 顶层块之间真实空行的源文起点、内容坐标、行高和归属块。
+    pub(crate) blank_rows: Vec<BlankRow>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BlankRow {
+    pub at: usize,
+    pub y: f32,
+    pub height: f32,
+    pub block: usize,
 }
 
 /// 选区底色与光标的行框：基线之上 1.05 倍字号，高 1.4 倍字号。
@@ -91,6 +101,27 @@ pub(crate) fn lay_out(
     }));
     let token = |kind| (theme.token)(kind);
     let image_path = |url: &str| crate::images::image_path(doc_path, url);
+    let source_line_of = |at: usize| buffer.line_of(at);
+    let source_blank_at = |line: usize| {
+        let range = buffer.line_range(line);
+        let text = buffer.slice(range.clone());
+        let text = text.trim();
+        let at = if text.is_empty() {
+            range.start
+        } else {
+            let mut text = text;
+            while let Some(rest) = text.strip_prefix('>') {
+                text = rest.trim_start_matches([' ', '\t']);
+            }
+            if !text.is_empty() {
+                return None;
+            }
+            range.end
+        };
+        let result = (!parsed.leaves.iter().any(|leaf| !leaf.prose && leaf.range.start < range.start && range.start < leaf.range.end))
+            .then_some(at);
+        result
+    };
     let toggled = HashSet::new();
     let colors = theme.colors();
     let mut cx = Cx {
@@ -113,14 +144,34 @@ pub(crate) fn lay_out(
         preedit: false,
         line_numbers: key.numbers,
         tall: key.tall,
+        source_line_of: Some(&source_line_of),
+        source_blank_at: Some(&source_blank_at),
+        source_start: 0,
         repeat: 0,
         toggles: HashMap::new(),
         bleed: key.bleed,
     };
     let env = Env { color: colors.text, depth: 0 };
     let n = parsed.blocks.len();
-    let (mut blocks, mut tops, mut starts) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
-    let (mut y, mut below, mut chars) = (0.0f32, None::<f32>, 0usize);
+    let mut blocks: Vec<(u64, Arc<LaidBlock>)> = Vec::with_capacity(n);
+    let (mut tops, mut starts) = (Vec::with_capacity(n), Vec::with_capacity(n));
+    let (mut y, mut chars) = (0.0f32, 0usize);
+    let mut blank_rows = Vec::new();
+    let mut previous_line = None::<usize>;
+    let mut previous_block: Option<usize> = None;
+    let blank_height = cx.source_blank_height();
+    let append_blank_rows = |lines: Range<usize>, block: usize, laid: &LaidBlock, y: &mut f32, rows: &mut Vec<BlankRow>| {
+        for at in lines.filter_map(source_blank_at) {
+            let already_laid = laid.items.iter().any(|item| {
+                matches!(item, antheia_typeset::Item::Text { text, span: Some(span), .. }
+                    if text.is_empty() && span.source.is_some_and(|source| parsed.ranges[block].start + source as usize == at))
+            });
+            if !already_laid {
+                rows.push(BlankRow { at, y: *y, height: blank_height, block });
+                *y += blank_height;
+            }
+        }
+    };
     for (i, (block, &hash)) in parsed.blocks.iter().zip(&parsed.hashes).enumerate() {
         let raw = raw.as_ref().filter(|r| r.block == i);
         // 按原文显示的块换一个键：光标离开后同样的内容要重新按排版显示。
@@ -129,6 +180,7 @@ pub(crate) fn lay_out(
             None => hash,
         };
         let range = &parsed.ranges[i];
+        cx.source_start = range.start;
         let cut = phantom.filter(|&p| range.start < p && p < range.end).and_then(|p| {
             let text = buffer.slice(range.clone()).into_owned();
             crate::phantom::split(block, &text, p - range.start).map(|halves| (p, halves))
@@ -145,14 +197,25 @@ pub(crate) fn lay_out(
         let hash = if cut.is_some() { memo_key(|h| (hash, "phantom").hash(h)) } else { hash };
         starts.push(chars);
         chars += laid.chars;
-        let (margin_top, margin_bottom) = margins(block, key.base, false);
-        if let Some(below) = below {
-            y += below.max(margin_top);
+        if let (Some(previous_line), Some(previous_block)) = (previous_line, previous_block) {
+            append_blank_rows(previous_line + 1..parsed.lines[i], previous_block,
+                &blocks[previous_block].1, &mut y, &mut blank_rows);
         }
         tops.push(y);
         y += laid.height;
-        below = Some(margin_bottom);
+        let last_line = if range.is_empty() { parsed.lines[i] } else { buffer.line_of(range.end - 1) };
+        previous_line = Some(
+            (parsed.lines[i]..=last_line)
+                .rev()
+                .find(|&line| !buffer.slice(buffer.line_range(line)).trim().is_empty())
+                .unwrap_or(last_line),
+        );
         blocks.push((hash, laid));
+        previous_block = Some(i);
+    }
+    if let (Some(previous_line), Some(previous_block)) = (previous_line, previous_block) {
+        append_blank_rows(previous_line + 1..buffer.line_count(), previous_block,
+            &blocks[previous_block].1, &mut y, &mut blank_rows);
     }
     cx.memo.sweep(blocks.iter().map(|(_, b)| &*b.memo));
     let wanted = std::mem::take(&mut cx.wanted);
@@ -162,7 +225,12 @@ pub(crate) fn lay_out(
     {
         *r = l.range.clone();
     }
-    let phantom = slot.map(|(i, at, x, y, h)| crate::phantom::PhantomSlot { at, x, y: tops[i] + y, h });
+    let phantom = slot.map(|(i, at, x, y, h)| crate::phantom::PhantomSlot {
+        at,
+        x,
+        y: tops[i] + y,
+        h,
+    });
     let laid = Laid {
         key,
         blocks,
@@ -175,6 +243,7 @@ pub(crate) fn lay_out(
         upstream: None,
         phantom,
         phantom_preedit: slot.and(preedit),
+        blank_rows,
     };
     (laid, wanted)
 }

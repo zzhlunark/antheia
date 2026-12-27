@@ -26,7 +26,7 @@ Tokens are defined in `antheia-theme`. Interface code refers to them and never w
 
 **Sizes.** Regular controls are 30 high, small controls and list rows 26; interface text is 13, secondary text 12.
 
-**Fonts.** The program ships no fonts. The interface, body text and code each have a list of fonts commonly installed on each platform; the one the user picks in settings goes first, and missing characters fall through to the next. The script wordmark on the welcome page and in "About" is a prepared image, so it does not depend on any font.
+**Fonts.** The program ships no fonts. Body text, English, code, math and the interface can each use a locally installed font, with missing characters covered by the font fallback chain. The appearance settings show a weight picker when the system finds multiple weights. Variable fonts expose an adjustable weight range, and layout uses the same requested weight as rendering. Serif, sans-serif and math fonts all come from local installations. Settings also store separate script-font and weight selections. The script wordmark on the welcome page and in "About" is a prepared image, so it does not depend on any font.
 
 **Icons.** Lucide line icons, single color, following the text color. Every icon comes from the icon table in `shell/look.rs`.
 

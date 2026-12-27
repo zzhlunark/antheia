@@ -160,6 +160,8 @@ pub(super) fn exact_font(name: &str) -> Option<FontFile> {
 
 #[cfg(target_vendor = "apple")]
 pub(super) use apple::families as apple_families;
+#[cfg(target_vendor = "apple")]
+pub(super) use apple::font_paths as apple_font_paths;
 
 /// The face found in a family, and the style it actually has.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -308,7 +310,6 @@ pub(super) fn by_file_name(index: &[(String, PathBuf)], name: &str) -> Option<Fo
 }
 
 /// Whether `path` names a TrueType or OpenType font or collection.
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(super) fn is_font_file(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
         ["ttf", "otf", "ttc", "otc"].iter().any(|known| e.eq_ignore_ascii_case(known))
@@ -392,10 +393,13 @@ pub(crate) fn apple_font_for_char(c: char) -> Option<FontFile> {
 // `unsafe` is confined to this module's CoreText calls.
 #[allow(unsafe_code)]
 mod apple {
+    use std::path::PathBuf;
+
     use objc2_core_foundation::{CFArray, CFRange, CFRetained, CFString, CFURL};
     use objc2_core_text::{
-        CTFont, CTFontDescriptor, CTFontManagerCopyAvailableFontFamilyNames, CTFontSymbolicTraits,
-        kCTFontNameAttribute, kCTFontURLAttribute,
+        CTFont, CTFontDescriptor, CTFontManagerCopyAvailableFontFamilyNames,
+        CTFontManagerCopyAvailableFontURLs, CTFontSymbolicTraits, kCTFontNameAttribute,
+        kCTFontURLAttribute,
     };
 
     use super::{FaceMatch, FontFile};
@@ -450,6 +454,19 @@ mod apple {
         let names: CFRetained<CFArray<CFString>> =
             unsafe { CFRetained::cast_unchecked(CTFontManagerCopyAvailableFontFamilyNames()) };
         names.iter().map(|name| name.to_string()).collect()
+    }
+
+    /// Returns paths of installed font files, including every face in collections.
+    pub(in crate::text) fn font_paths() -> Vec<PathBuf> {
+        // SAFETY: no preconditions; the function returns a retained array documented to contain
+        // only CFURLs, so it may be used as CFArray<CFURL>.
+        let urls: CFRetained<CFArray<CFURL>> = unsafe {
+            CFRetained::cast_unchecked(CTFontManagerCopyAvailableFontURLs())
+        };
+        urls.iter()
+            .filter_map(CFURL::to_file_path)
+            .filter(|path| super::is_font_file(path))
+            .collect()
     }
 
     pub(super) fn resolve(name: &str) -> Option<FontFile> {

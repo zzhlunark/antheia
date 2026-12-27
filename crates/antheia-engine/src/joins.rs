@@ -1,5 +1,4 @@
-//! 退格 / 删除一次就合回上一行（下一行）：段落之间的空行、引用里的续行与分隔行、空的列表项。
-//! 这些情况原样逐字删要按好几次，中间还会露出一个「被吞掉」的状态。
+//! 退格 / 删除时，对引用续行、空列表项和段落间空行的合行例外集中处理。
 
 use antheia_text::{Edit, EditKind, Selection, Transaction};
 
@@ -78,7 +77,7 @@ impl Engine {
 
     /// 只在可编辑预览的正文里合行；源码模式、代码块、公式里照常逐字删。
     fn prose_here(&self) -> bool {
-        self.live && self.live_leaf().is_none_or(|l| l.prose)
+        self.live && !self.source && self.live_leaf().is_none_or(|l| l.prose)
     }
 
     fn join(&mut self, range: std::ops::Range<usize>, caret: usize) -> bool {
@@ -125,14 +124,6 @@ impl Engine {
             };
             let end = self.buffer().line_range(target).end;
             return self.join(end..ls + q.len(), end);
-        }
-        // 段落之间的空行：行首退格直接和上一段合起来。
-        if before.is_empty() && l >= 2 && prev.trim().is_empty() {
-            let up = self.line_text_at(l - 2);
-            if !up.trim().is_empty() && !quote_blank(&up) && !hard(&up) && !hard(&cur) {
-                let end = self.buffer().line_range(l - 2).end;
-                return self.join(end..ls, end);
-            }
         }
         false
     }

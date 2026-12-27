@@ -25,9 +25,11 @@ fn main() {
     let scroll: f32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let fonts = Fonts {
         prose: vec!["Noto Sans CJK SC".into(), "DejaVu Sans".into()],
+        english: vec!["DejaVu Sans".into()],
         mono: vec!["DejaVu Sans Mono".into()],
         math: vec![],
         ui: vec![],
+        ..Fonts::default()
     };
     let mut target = Offscreen::with_fonts(1000.0, 800.0, 1.0, &fonts.font_set()).expect("离屏目标");
     let mut ctx = Context::new(Theme::light());

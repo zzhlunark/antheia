@@ -91,7 +91,7 @@ fn run(text: &str, keys: &str) -> String {
 
 #[test]
 fn one_key_joins_back() {
-    assert_eq!(run("# 你好|世界", "E"), "# 你好\n\n|世界");
+    assert_eq!(run("# 你好|世界", "E"), "# 你好\n|世界");
     assert_eq!(run("# 你好|世界", "E B"), "# 你好|世界");
     assert_eq!(run("# 你好|\n\n世界", "D"), "# 你好|世界");
     assert_eq!(run("段一|", "E B"), "段一|");
@@ -111,16 +111,6 @@ fn quote_enter_is_one_press() {
     assert_eq!(run("> 你好世界|", "E E"), "> 你好世界\n\n|");
     assert_eq!(run("> 你好世界|", "E B"), "> 你好世界|");
     assert_eq!(run("> 你好|世界", "E B"), "> 你好|世界");
-}
-
-#[test]
-fn quote_new_line_has_a_caret_spot() {
-    let t = "> 你好世界\n>\n> ";
-    let e = open(t, t.len());
-    let laid = e.laid().unwrap();
-    let (_, y0, _) = laid.point_of(2).unwrap();
-    let (_, y1, _) = laid.point_of(t.len()).unwrap();
-    assert!(y1 > y0, "引用里回车后的新行要有自己的位置");
 }
 
 #[test]
@@ -206,26 +196,88 @@ fn enter_after_rule_starts_a_paragraph_at_once() {
 
 #[test]
 fn enter_at_block_start_creates_a_visible_row() {
-    for (text, independent_blank) in [
-        ("---\n‸下文", true), ("***\n‸下文", true), ("___\n‸下文", true), ("- - -\n‸下文", true),
-        ("---\n\n‸下文", true), ("# 标题\n‸下文", true), ("> 引用\n# ‸下文", true),
-        ("![图](picture.png)\n# ‸下文", true), ("上文\n‸下文", false), ("‸下文", true),
+    for text in [
+        "---\n‸下文", "***\n‸下文", "___\n‸下文", "- - -\n‸下文",
+        "# 标题\n‸下文", "> 引用\n# ‸下文", "![图](picture.png)\n# ‸下文",
     ] {
         let mut e = at(text);
         for _ in 0..4 {
             let original_y = e.caret_point().unwrap().1;
             e.enter(false);
             relayout(&mut e);
-            let head = e.buffer().selection().head;
-            assert!(e.caret_point().unwrap().1 > original_y, "回车增加可见的一行：{text:?}");
-            let blank = e.buffer().line_of(head) - 1;
-            let blank_start = e.buffer().line_range(blank).start;
-            if independent_blank {
-                assert!(e.laid().unwrap().ranges.iter().any(|range| range.start == blank_start && range.is_empty()), "新增空行有独立的排版块：{text:?}");
-            }
+            assert!(e.caret_point().unwrap().1 > original_y, "Enter 应产生可见新行：{text:?}");
             assert_eq!(**e.parsed(), crate::parse::full(e.buffer()), "局部解析与全文一致：{text:?}");
         }
     }
+}
+
+#[test]
+fn paragraph_enter_inserts_one_newline_without_a_blank_source_row() {
+    for (text, expected) in [
+        ("上文|下文", "上文\n|下文"),
+        ("上文|", "上文\n|"),
+        ("上文|\n下文", "上文\n|\n下文"),
+        ("上文\n|下文", "上文\n\n|下文"),
+        ("甲乙|丙丁", "甲乙\n|丙丁"),
+    ] {
+        assert_eq!(run(text, "E"), expected, "{text:?}");
+    }
+}
+
+#[test]
+fn enter_between_words_adds_one_source_newline_and_one_visual_row() {
+    let text = "甲乙丙丁";
+    let mut engine = open(text, "甲乙".len());
+
+    engine.enter(false);
+    relayout(&mut engine);
+
+    assert_eq!(engine.buffer().text(), "甲乙\n丙丁");
+    assert_eq!(engine.buffer().selection().head, "甲乙\n".len());
+    let first = engine.laid().unwrap().point_of("甲".len()).unwrap().1;
+    let second = engine.laid().unwrap().point_of("甲乙\n".len()).unwrap().1;
+    assert!(second > first, "回车后的文字换到下一行");
+    assert!(second - first < 16.0 * 1.75, "相邻软换行保持正常行距");
+}
+
+#[test]
+fn paragraph_start_enter_keeps_the_existing_block_boundary() {
+    for (text, at, entered, entered_caret, typed) in [
+        (
+            "上文\n\n下文",
+            "上文\n\n".len(),
+            "上文\n\n\n下文",
+            "上文\n\n\n".len(),
+            "上文\n\n新段\n\n下文",
+        ),
+        (
+            "上文\n# 标题",
+            "上文\n# ".len(),
+            "上文\n\n# 标题",
+            "上文\n\n".len(),
+            "上文\n\n新段\n\n# 标题",
+        ),
+    ] {
+        let mut engine = open(text, at);
+        engine.enter(false);
+        assert_eq!(engine.buffer().text(), entered, "{text:?}");
+        assert_eq!(engine.buffer().selection().head, entered_caret, "{text:?}");
+        engine.insert_text("新段");
+        assert_eq!(engine.buffer().text(), typed, "打字后仍是不同段：{text:?}");
+        assert_eq!(engine.parsed().blocks.len(), 3, "前段、新段、原块：{text:?}");
+    }
+}
+
+#[test]
+fn continuation_line_start_enter_splits_inline_paragraph_with_one_lf() {
+    let text = "上文\n下文";
+    let mut engine = open(text, "上文\n".len());
+
+    engine.enter(false);
+
+    assert_eq!(engine.buffer().text(), "上文\n\n下文");
+    assert_eq!(engine.buffer().selection().head, "上文\n".len() + 1);
+    assert_eq!(engine.parsed().blocks.len(), 2);
 }
 
 #[test]
@@ -240,25 +292,30 @@ fn enter_at_block_start_in_source_mode_adds_only_the_literal_newline() {
 }
 
 #[test]
-fn backspace_removes_the_row_added_before_a_block() {
-    for prefix in ["---", "# 标题", "```\n代码\n```"] {
-        let text = format!("{prefix}\n下文");
-        let at = prefix.len() + 1;
-        let mut e = open(&text, at);
-
+fn source_enter_inserts_one_newline_and_moves_to_the_next_row() {
+    for (text, caret, expected, expected_caret) in [
+        ("中文abcdef", "中文abc".len(), "中文abc\ndef", "中文abc\n".len()),
+        ("中文abc\ndef", "中文abc".len(), "中文abc\n\ndef", "中文abc\n".len()),
+        ("中文abc", "中文abc".len(), "中文abc\n", "中文abc\n".len()),
+        ("甲乙丙丁", "甲乙".len(), "甲乙\n丙丁", "甲乙\n".len()),
+    ] {
+        let mut e = open(text, caret);
+        e.source = true;
         e.enter(false);
-        assert_eq!(e.buffer().text(), format!("{prefix}\n\n\n下文"));
-        assert_eq!(e.buffer().selection().head, at + 2);
-
-        e.backspace();
-        assert_eq!(e.buffer().text(), text);
-        assert_eq!(e.buffer().selection().head, at);
-        assert_eq!(e.history().undo_len(), 2, "回车与退格各是一个事务");
-        e.undo();
-        assert_eq!(e.buffer().text(), format!("{prefix}\n\n\n下文"));
-        e.redo();
-        assert_eq!(e.buffer().text(), text);
+        assert_eq!(e.buffer().text(), expected);
+        assert_eq!(e.buffer().selection().head, expected_caret);
     }
+}
+
+#[test]
+fn source_enter_replacing_selection_inserts_one_newline() {
+    let text = "甲乙丙丁";
+    let mut e = open(text, "甲".len());
+    e.source = true;
+    e.set_selection(text::Selection::new("甲".len(), "甲乙丙".len()));
+    e.enter(false);
+    assert_eq!(e.buffer().text(), "甲\n丁");
+    assert_eq!(e.buffer().selection().head, "甲\n".len());
 }
 
 #[test]
@@ -266,10 +323,32 @@ fn typing_after_enter_at_paragraph_start_stays_separate() {
     let mut e = open("上文\n下文", "上文\n".len());
     e.enter(false);
     e.insert_text("新段");
-    assert_eq!(e.buffer().text(), "上文\n\n新段\n\n下文");
+    assert_eq!(e.buffer().text(), "上文\n\n新段\n下文");
+    assert_eq!(e.parsed().blocks.len(), 2);
+    assert_eq!(e.buffer().selection().head, "上文\n\n新段".len());
     e.undo();
     e.undo();
     assert_eq!(e.buffer().text(), "上文\n下文");
+}
+
+#[test]
+fn undoing_the_first_word_after_enter_keeps_the_pending_row() {
+    let mut e = open("上文\n下文", "上文\n".len());
+    e.enter(false);
+    e.insert_text("新段");
+    e.undo();
+    e.insert_text("再");
+    assert_eq!(e.buffer().text(), "上文\n\n再\n下文");
+}
+
+#[test]
+fn typing_on_a_new_row_reuses_an_existing_blank_line_above() {
+    let mut e = open("上文\n\n下文", "上文\n\n".len());
+    e.enter(false);
+    e.insert_text("新段");
+
+    assert_eq!(e.buffer().text(), "上文\n\n新段\n\n下文");
+    assert_eq!(e.parsed().blocks.len(), 3);
 }
 
 #[test]
@@ -319,9 +398,9 @@ fn shift_enter_keeps_rendered_lines_together() {
 
 #[test]
 fn removing_an_existing_blank_row_preserves_paragraph_and_heading_behavior() {
-    assert_eq!(run("---\n\n\n|下文", "B"), "---\n|下文");
+    assert_eq!(run("---\n\n\n|下文", "B"), "---\n\n|下文");
     assert_eq!(run("上文\n\n\n|下文", "B"), "上文\n\n|下文");
-    assert_eq!(run("上文\n\n|下文", "B"), "上文|下文");
+    assert_eq!(run("上文\n\n|下文", "B"), "上文\n|下文");
     assert_eq!(run("---\n\n\n# |标题", "B"), "---\n\n\n|标题");
 }
 
@@ -333,7 +412,7 @@ fn enter_after_fenced_block_matches_full_parse() {
         e.enter(false);
         relayout(&mut e);
         let point = e.caret_point().unwrap();
-        assert!(point.1 > positions.last().unwrap().1);
+        assert!(point.1 > positions.last().unwrap().1, "每次回车都在源码行高处产生新位置");
         assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
         positions.push(point);
     }

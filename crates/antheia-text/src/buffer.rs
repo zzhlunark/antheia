@@ -111,6 +111,8 @@ impl Buffer {
             before,
             after: self.selection,
             kind,
+            before_state: 0,
+            after_state: 0,
         });
         Ok(Some(applied))
     }

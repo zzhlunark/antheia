@@ -41,7 +41,9 @@ pub use scale::scale_rgba;
 pub use text::antialias::{DesktopAntialias, DesktopTextSettings, SubpixelOrder, TextAntialias};
 pub use text::feature::{FontFeature, FontFeatures};
 pub use text::font::{FontKind, FontSet, FontStack, FontWeights};
-pub use text::font_list::{FontFamily, installed_fonts, refresh_installed_fonts};
+pub use text::font_list::{
+    FontFace, FontFamily, FontWeightRange, installed_fonts, refresh_installed_fonts,
+};
 pub use text::font_path::{FontError, FontSpec};
 pub use text::generic::GenericFamily;
 /// Where a tab ends, for text layout that places a line in pieces.

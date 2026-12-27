@@ -53,11 +53,20 @@ fn armed_block_disarms_on_other_keys() {
 
 #[test]
 fn paragraph_never_merges_into_table() {
-    let mut e = at(&format!("{TABLE}\n‸\n下文"));
+    let text = format!("{TABLE}\n\n下文");
+    let mut e = at(&format!("{TABLE}\n\n‸下文"));
     bs(&mut e);
+    assert_eq!(e.buffer().text(), text);
+    assert_eq!(e.parsed().blocks.len(), 2, "{:?}", e.parsed().blocks);
+    assert!(matches!(e.parsed().blocks[0], antheia_md::Block::Table(..)));
+    assert!(matches!(e.parsed().blocks[1], antheia_md::Block::Paragraph(..)));
+    assert!(e.doomed_rows().is_some_and(|(_, rows)| rows == (0..2)));
+
     bs(&mut e);
-    let t = e.buffer().text();
-    assert!(t.ends_with("\n\n下文") || !t.contains('|'), "{t:?}");
+    assert_eq!(shown(&e), "‸下文");
+    assert_eq!(e.parsed().blocks.len(), 1);
+    assert!(matches!(e.parsed().blocks[0], antheia_md::Block::Paragraph(..)));
+    assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
 }
 
 #[test]
@@ -139,7 +148,9 @@ fn horizontal_rule_is_an_independent_keyboard_line() {
 
     let mut upward = at("上文\n\n---\n\n下文‸");
     upward.move_vertical(false, false, None);
-    assert_eq!(upward.buffer().line_of(upward.buffer().selection().head), upward.buffer().line_of(start), "从下文也能向上到达分隔线");
+    assert_eq!(upward.buffer().line_of(upward.buffer().selection().head), upward.buffer().line_of(start) + 1, "从下文先到分隔线后的真实空行");
+    upward.move_vertical(false, false, None);
+    assert_eq!(upward.buffer().line_of(upward.buffer().selection().head), upward.buffer().line_of(start), "再向上到达分隔线");
 
     let mut e = at("上文‸\n\n---\n\n下文");
     let rule_line = e.buffer().line_of(start);

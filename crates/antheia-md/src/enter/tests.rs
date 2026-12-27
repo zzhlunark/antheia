@@ -32,6 +32,12 @@ fn paragraphs_split() {
 }
 
 #[test]
+fn paragraph_enter_at_line_end_keeps_paragraph_split() {
+    assert_eq!(press("一段|"), "一段\n\n|");
+    assert_eq!(press("一段|\n下文"), "一段\n\n|下文");
+}
+
+#[test]
 fn lists_continue_and_end() {
     assert_eq!(press("- 一|"), "- 一\n- |");
     assert_eq!(press("* 一|二"), "* 一\n* |二");
@@ -311,7 +317,7 @@ fn enter_at_the_start_of_a_line_adds_an_empty_line_above() {
     assert_eq!(press("|段落"), "\n|段落");
     // 段落的续行开头：分成两段。
     assert_eq!(press("甲\n|乙"), "甲\n\n|乙");
-    // 段落末尾、其后是空行：新的空行之后不多出空行。
+    // 段落末尾不再添加源文没有的空行。
     assert_eq!(press("甲|\n\n乙"), "甲\n\n|\n乙");
 }
 

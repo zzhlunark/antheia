@@ -234,7 +234,7 @@ impl Cx<'_, '_> {
         }
     }
 
-    /// 排版光标所在的分隔线：原文（`---`）以次要色写在左侧，分隔线从原文之后画到右边缘。
+    /// 排版光标所在的分隔线：原文（`---`）以次要色叠在横贯可用宽度的线条上。
     ///
     /// 高度与排版后的分隔线相同，原文的一行在分隔线上下的外边距中垂直居中：光标移入、移出
     /// 分隔线时其下方的内容不移动，修改原文时仍可看出这是一条分隔线。
@@ -264,6 +264,11 @@ impl Cx<'_, '_> {
         let mut state = winc_syntax::LineState::default();
         let source = u32::try_from(leaf.start).unwrap_or(0);
         let piece = self.code_piece(line, source, "markdown", language, &mut state, row);
+        out.items.push(Item::Fill {
+            rect: Rect::new(x, y + h * 0.5 - rule_height(self.base) * 0.5, width, rule_height(self.base)),
+            color: self.colors.border,
+            radius: 0.0,
+        });
         let first = out.items.len();
         self.paste(
             &piece,
@@ -272,20 +277,10 @@ impl Cx<'_, '_> {
             source,
             &mut out.items,
         );
-        let mut right = x;
         for item in &mut out.items[first..] {
-            right = right.max(item.span_x().1);
             if let Item::Text { color, .. } = item {
                 *color = self.colors.muted;
             }
-        }
-        let gap = (self.base * 0.6).round();
-        if right + gap < x + width {
-            out.items.push(Item::Fill {
-                rect: Rect::new(right + gap, y, x + width - right - gap, h),
-                color: self.colors.border,
-                radius: 0.0,
-            });
         }
         flow
     }

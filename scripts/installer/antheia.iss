@@ -16,6 +16,7 @@
 #define MyAppPublisher "zzhlunark"
 #define MyAppExeName "antheia-md.exe"
 #define MyAppProgId "Antheia.MD"
+#define PreviousAppProgId "Antheia.Markdown"
 
 [Setup]
 AppId={{0B7F1D2A-6A6C-4E23-BD52-C401B67E8A31}
@@ -48,25 +49,35 @@ Source: "..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia-md"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia-md"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
 Name: "associate"; Description: "将 .md 文件关联到 Antheia-MD（推荐）"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Registry]
+; 文件关联若选择 Applications\antheia-md.exe，资源管理器会从该项读取 .md 图标。
+Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
+Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""
+
 ; ── ProgID：本应用的文档类型 ──
 ; 图标用**单独的 markdown-doc.ico**（不是 exe 的图标）——
 ; 应用一个图标、文档另一个，与 Typora 同款。
 Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia-MD Markdown 文档"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
 Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
-
+; 文件关联若使用此前版本登记的 Antheia.Markdown，也提供对应文档图标。
+Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia-MD Markdown 文档"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
+Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 ; ── 把 ProgID 挂到 .md 扩展名的「打开方式」候选里 ──
 ; 不写 UserChoice（系统哈希保护，改了会被拒绝）；用户在资源管理器
 ; 「打开方式 → 始终使用」里选一次即成为默认。
 Root: HKCU; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "{#PreviousAppProgId}"; ValueData: ""; Flags: uninsdeletevalue
 ; 友好提示名（资源管理器类型列显示）
 Root: HKCU; Subkey: "Software\Classes\.md"; ValueType: string; ValueName: ""; ValueData: "{#MyAppProgId}"; Flags: uninsdeletevalue
 
@@ -75,3 +86,19 @@ Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: no
 
 [UninstallRun]
 ; 无 —— 用户数据（%APPDATA%\Antheia-MD）保留，不静默删
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  OldShortcut: string;
+  OldFolder: string;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    OldFolder := ExpandConstant('{userprograms}\{#MyAppName}');
+    OldShortcut := OldFolder + '\{#MyAppName}.lnk';
+    if FileExists(OldShortcut) then
+      DeleteFile(OldShortcut);
+    RemoveDir(OldFolder);
+  end;
+end;

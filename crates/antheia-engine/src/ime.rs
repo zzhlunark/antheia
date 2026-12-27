@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use antheia_text::{Edit, EditKind, Selection, Transaction};
 
 use crate::{Engine, Typing};
+use crate::engine::PendingParagraph;
 
 /// 结束后还能被上屏文字替换的时间窗：远短于人的两次按键间隔。
 const ENDED_WINDOW: Duration = Duration::from_millis(60);
@@ -35,6 +36,8 @@ struct Ended {
 pub struct Ime {
     marked: Option<Range<usize>>,
     ended: Option<Ended>,
+    pending_before: Option<PendingParagraph>,
+    pending_state: Option<u64>,
 }
 
 impl Ime {
@@ -71,6 +74,22 @@ impl Ime {
         // 新的组字开始：上一段组字已按原样留在正文里。
         self.ended = None;
         // 在幽灵段落上开始组字：先让它变成真的段落，组字就在这个新段落里。
+        if range.is_none() && self.marked.is_none() {
+            self.pending_before = engine.pending_paragraph;
+            self.pending_state = self.pending_before.map(|_| engine.history().state_id());
+        }
+        if text.is_empty() && self.marked.is_some() && self.pending_before.is_some() {
+            let pending = self.pending_before.take();
+            let state = self.pending_state.take();
+            if let Some(state) = state {
+                let _ = engine.undo_to_history_state(state);
+            }
+            self.marked = None;
+            if let Some(pending) = pending {
+                engine.restore_ime_transient(Selection::caret(pending.caret), Some(pending));
+            }
+            return;
+        }
         if range.is_none() && self.marked.is_none()
             && let Some(new) = engine.type_into_phantom(text)
         {
@@ -80,7 +99,8 @@ impl Ime {
             }
             return;
         }
-        if range.is_none() && self.marked.is_none()
+        if range.is_none()
+            && self.marked.is_none()
             && let Some(new) = engine.insert_pending_paragraph(text, text.len())
         {
             self.marked = Some(new.clone());
@@ -106,8 +126,14 @@ impl Ime {
         match range.or(marked).or(ended) {
             Some(r) => {
                 Self::replace(engine, r, text, EditKind::Other);
+                self.pending_before = None;
+                self.pending_state = None;
             }
-            None => engine.type_text(text, typing),
+            None => {
+                engine.type_text(text, typing);
+                self.pending_before = None;
+                self.pending_state = None;
+            }
         }
     }
 

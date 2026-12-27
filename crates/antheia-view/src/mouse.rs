@@ -186,7 +186,7 @@ impl DocEditor {
             }
             _ => {}
         }
-        let at = if shift { at } else { self.past_heading_marks(at) };
+        let at = if shift { at } else { self.heading_prefix_start(at) };
         let sel = self.engine.buffer().selection();
         let anchor = if shift { sel.anchor } else { at };
         self.engine.set_selection(Selection::new(anchor, at));
@@ -263,21 +263,21 @@ impl DocEditor {
         false
     }
 
-    /// 点在标题的 `#` 标记上：光标放到标题文字开头。
-    fn past_heading_marks(&self, at: usize) -> usize {
-        if !self.engine.live {
+    /// 单击标题行首时，光标停在 Markdown 标记之前。
+    fn heading_prefix_start(&self, at: usize) -> usize {
+        if !self.engine.live || self.engine.source {
             return at;
         }
-        let b = self.engine.buffer();
-        let line = b.line_range(b.line_of(at));
-        let text = b.slice(line.clone()).into_owned();
+        let buffer = self.engine.buffer();
+        let line = buffer.line_range(buffer.line_of(at));
+        let text = buffer.slice(line.clone()).into_owned();
         let body = text.trim_start_matches(' ');
-        let hashes = body.bytes().take_while(|&b| b == b'#').count();
+        let hashes = body.bytes().take_while(|&byte| byte == b'#').count();
         if !(1..=6).contains(&hashes) || !body[hashes..].starts_with(' ') {
             return at;
         }
         let marks = line.start + text.len() - body.len() + hashes + 1;
-        if at < marks { marks.min(line.end) } else { at }
+        if at <= marks { line.start } else { at }
     }
 
     /// 窗口坐标处的原文位置。

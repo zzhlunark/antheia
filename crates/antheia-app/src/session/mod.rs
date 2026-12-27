@@ -52,6 +52,28 @@ pub struct Settings {
     pub ui_font: String,
     #[serde(default)]
     pub mono_font: String,
+    /// 英文文字专用字体。空串表示沿用正文。
+    #[serde(default)]
+    pub english_font: String,
+    /// 公式字体。空串表示使用系统数学字体。
+    #[serde(default)]
+    pub math_font: String,
+    /// 摘抄卡片的花体字体。
+    #[serde(default)]
+    pub script_font: String,
+    /// 各类文字字重，取值为 100–900。
+    #[serde(default = "default_font_weight")]
+    pub prose_weight: u16,
+    #[serde(default = "default_font_weight")]
+    pub english_weight: u16,
+    #[serde(default = "default_font_weight")]
+    pub mono_weight: u16,
+    #[serde(default = "default_font_weight")]
+    pub math_weight: u16,
+    #[serde(default = "default_font_weight")]
+    pub ui_weight: u16,
+    #[serde(default = "default_font_weight")]
+    pub script_weight: u16,
     /// 改过的快捷键：命令名 → 组合键（空串为清除），见 `shell::keymap`。
     #[serde(default)]
     pub keys: std::collections::BTreeMap<String, String>,
@@ -168,6 +190,10 @@ fn default_autosave_ms() -> u64 {
     1200
 }
 
+fn default_font_weight() -> u16 {
+    400
+}
+
 /// 侧栏初始宽度。与 `editor::SIDEBAR_W` 同值 —— editor 那边是源，
 /// 这里只为了让 `serde` 缺省字段时不需要反向依赖 editor 模块。
 fn default_sidebar_w() -> f32 {
@@ -197,6 +223,15 @@ impl Default for Settings {
             font_family: String::new(),
             ui_font: String::new(),
             mono_font: String::new(),
+            english_font: String::new(),
+            math_font: String::new(),
+            script_font: String::new(),
+            prose_weight: default_font_weight(),
+            english_weight: default_font_weight(),
+            mono_weight: default_font_weight(),
+            math_weight: default_font_weight(),
+            ui_weight: default_font_weight(),
+            script_weight: default_font_weight(),
             keys: Default::default(),
             dark_theme: true,
             typewriter: false,

@@ -1,20 +1,18 @@
-//! 块之间多出的空行：可编辑的预览中每一行显示为一个空段落，占一行高度，光标可以停在上面。
+//! 源文中的空行：连续空行多出来的每一行都是一个可停留、占一行高度的空段落。
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use super::{Block, Inline, LeafRange, Markdown};
 
 impl Markdown {
-    /// 在块之间多出的空行处各插入一个空段落，`source` 是解析所用的原文。
-    ///
-    /// 块之间的第一个空行只是分隔，不插入；其后连续的空行、文首的空行各插入一个。块的范围
-    /// 末尾的空行（列表之后）不算在块里。空段落的范围是该行开头的空范围。
+    /// 在连续空行中分隔所需空行之后的各行处插入空段落，`source` 是解析所用的原文。
+    /// 独立空行由布局计算高度，额外空行用空段落保留落点。
     pub fn with_blank_lines(self, source: &str) -> Self {
         self.with_blank_lines_inner(source, true, false)
     }
 
     /// [`Self::with_blank_lines`] 的内部实现：`leading_blank_is_empty` 为真时切片首行的空白是
-    /// 独立空段落，否则它是块间分隔。`has_following_block` 为真时，忽略末尾的虚空行。
+    /// 独立空段落，否则它属于切片之前的块。`has_following_block` 为真时，忽略末尾的虚空行。
     pub(super) fn with_blank_lines_inner(
         mut self,
         source: &str,

@@ -26,7 +26,7 @@ impl Engine {
         }
         let line = self.buffer().line_of(pending.start);
         let prefix = if pending.start > 0 && line > 0 && !self.line_text_at(line - 1).trim().is_empty() { "\n" } else { "" };
-        let body = format!("{prefix}{text}\n\n");
+        let body = format!("{prefix}{text}{}", pending.trailing);
         let tx = Transaction::single(Edit::replace(pending.start..pending.start + pending.inserted_len, body))
             .with_selection(Selection::caret(pending.start + prefix.len() + caret_offset.min(text.len())));
         self.apply(tx, EditKind::Type)?;
@@ -65,27 +65,31 @@ impl Engine {
         if text.is_empty() && self.cut_table_selection(range.clone()) {
             return;
         }
-        self.pending_paragraph = None;
         let caret = range.start + text.len();
         let tx = Transaction::single(Edit::replace(range, text)).with_selection(Selection::caret(caret));
         self.apply(tx, EditKind::Type);
     }
 
-    /// 回车：正文里续列表、空项退一层；`shift` 为段内换行。
+    /// 回车：正文里续列表、空项退一层；Shift+Enter 为段内换行。
     pub fn enter(&mut self, shift: bool) {
-        // 幽灵段落上再按回车：它本来就是空段落，不再多出什么。
         if self.phantom.is_some_and(|p| self.buffer().selection().head == p) {
             return;
         }
-        self.pending_paragraph = None;
-        let sel = self.buffer().selection();
-        if !sel.is_empty() {
+        let selection = self.buffer().selection();
+        if !selection.is_empty() {
             self.insert_text("");
         }
+
         let at = self.buffer().selection().head;
-        let (ls, le) = self.line_bounds(at);
-        let before = self.buffer().slice(ls..at).into_owned();
-        let after = self.buffer().slice(at..le).into_owned();
+        let (line_start, line_end) = self.line_bounds(at);
+        let before = self.buffer().slice(line_start..at).into_owned();
+        let after = self.buffer().slice(at..line_end).into_owned();
+        let leaf = self.live_leaf();
+        let paragraph = !self.source
+            && leaf.as_ref().is_some_and(|leaf| {
+                matches!(self.parsed().blocks[leaf.block], antheia_md::Block::Paragraph(..) | antheia_md::Block::Heading(..))
+            });
+
         if shift {
             if self.source {
                 return self.insert_plain("\n");
@@ -93,73 +97,82 @@ impl Engine {
             if self.table_line_break() {
                 return;
             }
-            // 列表项的第一段不能是空的：记号后面还没有字时，段内换行会把这一项提前结束。
             let framed = crate::stops::frame_len(&before);
-            if framed > 0 && framed == before.len() && crate::joins::list_item(before.trim_start_matches(['>', ' ', '\t'])) && !self.source {
+            if framed > 0 && framed == before.len() && crate::joins::list_item(before.trim_start_matches(['>', ' ', '\t'])) {
                 return;
             }
-            let text = enter::line_break(&before);
-            return self.insert_plain(&text);
+            return self.insert_plain(&enter::line_break(&before));
         }
         if self.table_step(antheia_md::cells::Step::Down) {
             return;
         }
-        // 分隔线行尾回车：和段落一样直接另起一段，不用再按一次。
-        let rule_leaf = || self.live_leaf().is_some_and(|l| self.buffer().slice(l.leaf).trim() == before.trim());
-        if after.is_empty() && !self.source && is_rule(&before) && rule_leaf() {
-            // 下面已有空行就借用它，和段落末尾回车一样只多出一行。
-            let line = self.buffer().line_of(at);
-            let blank_next = line + 1 < self.buffer().line_count()
-                && self.buffer().slice(self.buffer().line_range(line + 1)).trim().is_empty();
-            let text = if blank_next { "\n" } else { "\n\n" };
-            let tx = Transaction::single(Edit::insert(at, text)).with_selection(Selection::caret(at + 2));
-            self.apply(tx, EditKind::Other);
-            return;
-        }
-        let leaf = self.live_leaf();
-        let prose = leaf.as_ref().is_none_or(|l| l.prose);
-        if !prose {
-            return self.insert_plain("\n");
-        }
+
         let line = self.buffer().line_of(at);
         let next = (line + 1 < self.buffer().line_count())
             .then(|| self.buffer().slice(self.buffer().line_range(line + 1)).into_owned());
-        let above: Vec<String> =
-            (0..line).rev().take(200).map(|l| self.buffer().slice(self.buffer().line_range(l)).into_owned()).collect();
-        // 在列表中间的空项上回车：这一项删掉，列表在这里断开，光标落到断口的幽灵段落上
-        // （见 `phantom`），原文里不留占位。
+        let above: Vec<String> = (0..line).rev().take(200).map(|row| self.line_text_at(row)).collect();
+        let rule = leaf.as_ref().is_some_and(|leaf| !leaf.prose && matches!(self.parsed().blocks[leaf.block], antheia_md::Block::Rule(_)));
+        if !self.source && rule && after.is_empty() {
+            let next_is_blank = next.as_deref().is_some_and(|text| text.trim().is_empty());
+            let text = if at < self.buffer().len() && next_is_blank { "\n" } else { "\n\n" };
+            let caret = at + 2;
+            let tx = Transaction::single(Edit::insert(at, text)).with_selection(Selection::caret(caret));
+            self.apply(tx, EditKind::Other);
+            return;
+        }
+        if !self.source && before.is_empty() && at == line_start && line > 0 {
+            let previous_start = self.buffer().line_range(line - 1).start;
+            let previous_block = self.parsed().ranges.iter().rposition(|range| range.start <= previous_start && previous_start < range.end);
+            if previous_block.is_some_and(|index| {
+                self.parsed().ranges[index].end <= at && matches!(
+                    self.parsed().blocks[index],
+                    antheia_md::Block::Rule(_) | antheia_md::Block::Code { .. } | antheia_md::Block::Math(..) | antheia_md::Block::Table(..)
+                )
+            }) {
+                self.start_paragraph(at, at, "\n\n");
+                return;
+            }
+        }
+        if leaf.as_ref().is_some_and(|leaf| !leaf.prose) {
+            return self.insert_plain("\n");
+        }
+
         let split = !before.starts_with([' ', '\t', '>'])
             && crate::joins::bare_item(&format!("{before}{after}"))
             && next.as_deref().is_some_and(crate::joins::list_item);
         if split {
-            return self.split_list_at(ls..le);
+            return self.split_list_at(line_start..line_end);
         }
-        let mut edit = enter::enter(&before, &after, next.as_deref(), above.iter().map(String::as_str));
-        let paragraph_at_line_start = !self.source && before.is_empty() && !after.trim().is_empty()
-            && leaf.as_ref().is_some_and(|leaf| matches!(self.parsed().blocks[leaf.block], antheia_md::Block::Paragraph(..) | antheia_md::Block::Heading(..)));
-        if paragraph_at_line_start && edit.before == 0 && edit.after == 0 && edit.text == "\n" {
-            let start = at;
-            let inserted_len = 2;
-            let caret = start + inserted_len;
-            let tx = Transaction::single(Edit::insert(start, "\n\n")).with_selection(Selection::caret(caret));
-            if self.apply(tx, EditKind::Other).is_some() {
-                self.pending_paragraph = Some(crate::engine::PendingParagraph { start, caret, inserted_len, original_caret: at });
-            }
-            return;
-        }
-        self.pending_paragraph = None;
-        // 紧邻上一块的行首没有分隔空行；直接加一个换行只补了 Markdown 分隔，画面不会多一行。
-        // 保留行首回车跟随下文的行为，同时为新空段落补上分隔。段内续行不属于块起点，照常拆段。
-        let new_line_above = edit.before == before.len() && edit.after == 0 && edit.text == format!("\n{before}");
-        let adjacent_block = !self.source && ls > 0
-            && leaf.as_ref().is_some_and(|leaf| self.parsed().ranges[leaf.block].start == ls)
-            && !self.line_text_at(line - 1).trim().is_empty();
-        if new_line_above && adjacent_block {
-            edit.text.insert(0, '\n');
-        }
-        self.apply_rule(at, edit);
-    }
 
+        if paragraph {
+            let first_content = leaf.as_ref().is_some_and(|leaf| at == leaf.leaf.start);
+            let heading_prefix = leaf.as_ref().is_some_and(|leaf| matches!(self.parsed().blocks[leaf.block], antheia_md::Block::Heading(..)))
+                && before.trim_start_matches('#').trim().is_empty() && before.starts_with('#');
+            if first_content || heading_prefix || before.is_empty() && !after.is_empty() {
+                let trailing = if first_content || heading_prefix { "\n\n" } else { "\n" };
+                self.start_paragraph(line_start, at, trailing);
+                return;
+            }
+            if at < self.buffer().len() && self.buffer().slice(at..at + 1) == "\n" {
+                let tx = Transaction::single(Edit::replace(at..at + 1, "\n\n"))
+                    .with_selection(Selection::caret(at + 1));
+                self.apply(tx, EditKind::Other);
+                return;
+            }
+            return self.insert_plain("\n");
+        }
+
+        if !self.source && self.buffer().slice(self.buffer().line_range(line)).trim().is_empty() {
+            return self.insert_plain("\n");
+        }
+
+        let edit = enter::enter(&before, &after, next.as_deref(), above.iter().map(String::as_str));
+        if self.source && edit.text == "\n\n" {
+            self.insert_plain("\n");
+        } else {
+            self.apply_rule(at, edit);
+        }
+    }
     /// 退格：光标紧跟块标记时去掉标记，否则删前一个字符（或选区）。
     pub fn backspace(&mut self) {
         let sel = self.buffer().selection();
@@ -167,38 +180,34 @@ impl Engine {
             return self.delete_range(sel.range());
         }
         if let Some(pending) = self.pending_paragraph.filter(|p| p.caret == sel.head) {
-            let tx = Transaction::single(Edit::delete(pending.start..pending.start + pending.inserted_len))
-                .with_selection(Selection::caret(pending.original_caret));
+            let end = (pending.start + pending.inserted_len).min(self.buffer().len());
+            let tx = Transaction::single(Edit::delete(pending.start..end))
+                .with_selection(Selection::caret(pending.original_caret.min(self.buffer().len())));
             self.apply(tx, EditKind::Delete);
             return;
         }
-        // 紧邻独立块时，一个可见空行对应两个额外换行；退格一次删除它们，保留块边界。
-        let at = sel.head;
-        let line = self.buffer().line_of(at);
-        let remove_blank_row = self.live && !self.source && line >= 3
-            && at == self.buffer().line_range(line).start
-            && self.line_text_at(line - 1).is_empty()
-            && self.line_text_at(line - 2).is_empty()
-            && !self.line_text_at(line - 3).trim().is_empty()
-            && self.live_leaf().is_some_and(|leaf| {
-                let parsed = self.parsed();
-                let previous_line = line - 3;
-                let previous_start = self.buffer().line_range(previous_line).start;
-                let previous = parsed.ranges[..leaf.block]
-                    .partition_point(|range| range.start <= previous_start)
-                    .checked_sub(1);
-                leaf.prose && leaf.range.start == at && previous.is_some_and(|index| {
-                    let range = &parsed.ranges[index];
-                    !range.is_empty()
-                        && self.buffer().line_of(range.end - 1) == previous_line
-                        && matches!(parsed.blocks[index], antheia_md::Block::Rule(_) | antheia_md::Block::Heading(..) | antheia_md::Block::Code { .. })
-                })
-            });
-        if remove_blank_row {
-            return self.delete_keeping_lists(at - 2..at, at - 2);
-        }
-        if self.backspace_phantom() || self.wall_backspace() || self.table_guard(false) {
+        if self.backspace_phantom() || self.delete_blank_line_break(false) {
             return;
+        }
+        if self.wall_backspace() || self.table_guard(false) {
+            return;
+        }
+        let at = sel.head;
+        if self.live && !self.source {
+            let buffer = self.buffer();
+            let line_no = buffer.line_of(at);
+            let line = buffer.line_range(line_no);
+            let previous_is_blank = line_no > 0 && self.line_text_at(line_no - 1).trim().is_empty();
+            let paragraph = self.live_leaf().is_none_or(|leaf| leaf.prose);
+            if at == line.start && previous_is_blank && paragraph {
+                let newline = line.start - 1..line.start;
+                self.apply(
+                    Transaction::single(Edit::delete(newline.clone()))
+                        .with_selection(Selection::caret(newline.start)),
+                    EditKind::Delete,
+                );
+                return;
+            }
         }
         if at > 0 && self.empty_to_phantom(self.buffer().prev_char(at)..at) {
             return;
@@ -257,7 +266,7 @@ impl Engine {
             return self.delete_range(sel.range());
         }
         let next = self.buffer().next_char(sel.head);
-        if self.delete_phantom() || next > sel.head && self.empty_to_phantom(sel.head..next) {
+        if self.delete_phantom() || self.delete_blank_line_break(true) || next > sel.head && self.empty_to_phantom(sel.head..next) {
             return;
         }
         if self.wall_delete() || self.table_guard(true) || self.join_forward(sel.head) || self.delete_across_atoms(true) {
@@ -352,6 +361,17 @@ impl Engine {
         self.set_selection(Selection::new(0, len));
     }
 
+    /// 块首回车先插入可见新行，首字输入时再补齐段落分隔。
+    fn start_paragraph(&mut self, start: usize, original_caret: usize, trailing: &'static str) {
+        let caret = start + 1;
+        let tx = Transaction::single(Edit::insert(start, "\n")).with_selection(Selection::caret(caret));
+        if self.apply(tx, EditKind::Other).is_some() {
+            self.pending_paragraph = Some(crate::engine::PendingParagraph {
+                start, caret, inserted_len: 1, original_caret, trailing,
+            });
+        }
+    }
+
     fn insert_plain(&mut self, text: &str) {
         let at = self.buffer().selection().head;
         let tx = Transaction::single(Edit::insert(at, text)).with_selection(Selection::caret(at + text.len()));
@@ -363,6 +383,34 @@ impl Engine {
             return;
         }
         self.delete_keeping_lists(range.clone(), range.start);
+    }
+
+    /// 真实空白行优先逐行删除，不触发相邻结构块的两步删除。
+    fn delete_blank_line_break(&mut self, forward: bool) -> bool {
+        if !self.live || self.source {
+            return false;
+        }
+        let b = self.buffer();
+        let at = b.selection().head;
+        let line = b.line_range(b.line_of(at));
+        if !b.slice(line.clone()).trim().is_empty() || !self.is_stop(at) {
+            return false;
+        }
+        if self.parsed().leaves.iter().any(|leaf| {
+            !leaf.prose && leaf.range.start <= line.start && line.start < leaf.range.end
+        }) {
+            return false;
+        }
+        let range = if forward && at == line.end && at < b.len() {
+            at..at + 1
+        } else if !forward && at == line.start && at > 0 {
+            at - 1..at
+        } else {
+            return false;
+        };
+        let caret = range.start;
+        self.apply(Transaction::single(Edit::delete(range)).with_selection(Selection::caret(caret)), EditKind::Delete);
+        true
     }
 
     /// 删掉 `range`，光标落到 `caret`；合行后下面的列表不被段落吞掉（见 `keep_list_apart`）。

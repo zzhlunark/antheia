@@ -62,11 +62,14 @@ impl Cx<'_, '_> {
     ) -> Flow {
         let mut top = y;
         let mut first_baseline = None;
+        let mut previous_source = None;
         let mut below: Option<f32> = None;
         for block in blocks {
-            let (margin_top, margin_bottom) = margins(block, self.base, env.depth > 0);
+            let (margin_top, margin_bottom) = if self.source_line_of.is_some() { (0.0, 0.0) } else { margins(block, self.base, env.depth > 0) };
             if let Some(below) = below {
                 top += below.max(margin_top);
+                let blanks = self.blank_sources_between(previous_source, block_source_start(block));
+                top += self.blank_lines(&blanks, x, top, width, out);
             }
             let laid = self.block(block, x, top, width, env, out);
             if first_baseline.is_none() {
@@ -74,6 +77,7 @@ impl Cx<'_, '_> {
             }
             top += laid.height;
             below = Some(margin_bottom);
+            previous_source = block_source_end(block);
         }
         Flow {
             height: top - y,
@@ -136,6 +140,11 @@ impl Cx<'_, '_> {
                 .extend(inline.ids.iter().map(|id| (id.clone(), y)));
         }
         let flow = match block {
+            Block::Paragraph(inline) if inline.is_blank() => {
+                let source = inline.source_of(0).unwrap_or(inline.source);
+                let height = self.blank_lines(&[source], x, y, width, out);
+                Flow { height, first_baseline: None }
+            }
             Block::Paragraph(inline) => self.flow(inline, x, y, width, para, &mut out.items),
             Block::Heading(level, inline) => self.heading(*level, inline, x, y, width, env, out),
             Block::Code { lang, text, map } => {
@@ -329,7 +338,11 @@ impl Cx<'_, '_> {
         let mut first_baseline = None;
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
-                top += base * LIST_GAP;
+                if self.source_line_of.is_none() { top += base * LIST_GAP; }
+                let previous = items[..i].iter().rev().find_map(|item| item.blocks.iter().rev().find_map(block_source_end));
+                let next = item.blocks.iter().find_map(block_source_start);
+                let blanks = self.blank_sources_between(previous, next);
+                top += self.blank_lines(&blanks, content_x, top, room, out);
             }
             // 记号之后没有空格的空项：记号按文字排在列表的左边缘，不画圆点和序号。
             let (item_x, item_room) = if item.bare {
@@ -376,30 +389,57 @@ impl Cx<'_, '_> {
         }
     }
 
-    /// 为光标所在的空行排一行，返回排出的总高度；`blanks` 是段落之后直到光标所在行的各空行
-    /// （原文起点，相对顶层块）。
-    ///
-    /// 光标所在的行高度等于正文的行高，之前的空行合计占一个段落间距：该行的位置与在此输入
-    /// 文字后新段落的位置相同，输入第一个字时内容不移动。
+    /// 按源码行高排出各个空行，返回总高度。参数中的位置是各行相对顶层块的源文起点。
     pub(crate) fn blank_lines(&mut self, blanks: &[usize], x: f32, y: f32, width: f32, out: &mut Out) -> f32 {
-        let size = self.base;
-        let m = self.frame.metrics(FontKind::Prose, size);
+        let size = (self.base * 0.92).round();
+        let m = self.frame.metrics(FontKind::Mono, size);
         let row = Row {
             room: width.max(size),
             size,
-            line_h: (size * 1.5).round(),
+            line_h: self.source_blank_height(),
             ascent: m.ascent,
             descent: m.descent,
         };
         let language = winc_syntax::find("markdown");
         let mut state = winc_syntax::LineState::default();
-        let Some((&source, before)) = blanks.split_last() else {
-            return 0.0;
-        };
-        let gap = if before.is_empty() { 0.0 } else { size };
-        let source = u32::try_from(source).unwrap_or(0);
-        let piece = self.code_piece("", source, "markdown", language, &mut state, row);
-        self.paste(&piece, x, y + gap, source, &mut out.items);
-        gap + piece.height
+        let mut height = 0.0;
+        for &source in blanks {
+            let source = u32::try_from(source).unwrap_or(u32::MAX);
+            let piece = self.code_piece("", source, "markdown", language, &mut state, row);
+            self.paste(&piece, x, y + height, source, &mut out.items);
+            height += piece.height;
+        }
+        height
     }
 }
+
+fn block_source_start(block: &Block) -> Option<usize> {
+    match block {
+        Block::Paragraph(inline) | Block::Heading(_, inline) => inline.source_of(0).or(Some(inline.source)),
+        Block::Code { map, .. } => map.source(0),
+        Block::Math(_, source) => Some(*source),
+        Block::Rule(Some(source)) => Some(*source),
+        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => blocks.iter().find_map(block_source_start),
+        Block::List(_, items) => items.iter().find_map(|item| item.blocks.iter().find_map(block_source_start)),
+        Block::Table(_, rows, _) => rows.iter().flatten().find_map(|cell| cell.source_of(0)),
+        Block::Details { summary, blocks, .. } => summary.source_of(0).or_else(|| blocks.iter().find_map(block_source_start)),
+        Block::Rule(None) => None,
+    }
+}
+
+fn block_source_end(block: &Block) -> Option<usize> {
+    match block {
+        Block::Paragraph(inline) | Block::Heading(_, inline) => inline.source_of(inline.text.len().saturating_sub(1)).or(Some(inline.source)),
+        Block::Code { text, map, .. } => map.source(text.len()),
+        Block::Math(text, source) => Some(source.saturating_add(text.len())),
+        Block::Rule(Some(source)) => Some(*source),
+        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => blocks.iter().rev().find_map(block_source_end),
+        Block::List(_, items) => items.iter().rev().find_map(|item| item.blocks.iter().rev().find_map(block_source_end)),
+        Block::Table(_, rows, _) => rows.iter().rev().flat_map(|row| row.iter().rev()).find_map(|cell| cell.source_of(cell.text.len().saturating_sub(1))),
+        Block::Details { summary, blocks, .. } => blocks.iter().rev().find_map(block_source_end).or_else(|| summary.source_of(summary.text.len().saturating_sub(1))),
+        Block::Rule(None) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -54,7 +54,7 @@
 
 依赖有变化时先运行 `bash scripts/gen-notices.sh` 更新 `THIRD-PARTY-NOTICES.html`（CI 会核对）。用 Inno Setup 编译 `scripts/installer/antheia.iss`，安装包会把它与 `NOTICE`、`LICENSE` 放在 exe 旁边。把单文件版 `antheia-md.exe` 和安装包上传到对应版本的 GitHub Release，GitHub 会为每个资产提供 SHA-256 摘要，说明里贴上 CHANGELOG 中这一版的内容。
 
-更换应用图标后，在 `crates/antheia-app/windows/` 下用 `llvm-rc antheia.rc` 重新生成 `antheia.res`。
+Windows 应用图标的源图是 `crates/antheia-app/assets/logo.png`。修改后，在仓库根目录运行 `py -3 scripts/installer/gen-app-icon.py`，更新安装包使用的 `scripts/installer/assets/antheia-app.ico` 和可执行文件资源使用的 `crates/antheia-app/windows/antheia-icon.ico`。接着在 `crates/antheia-app/windows/` 下运行 `llvm-rc antheia.rc`，重新生成 `antheia.res`。回到仓库根目录运行 `cargo build -p antheia-app --release`，最后用 Inno Setup 重新编译 `scripts/installer/antheia.iss`。
 
 macOS 上安装 Xcode Command Line Tools 后，运行以下命令生成包含 Intel 与 Apple Silicon 架构的应用包、DMG 和 ZIP。输出目录中的 `logs` 保存构建与架构检查结果。
 

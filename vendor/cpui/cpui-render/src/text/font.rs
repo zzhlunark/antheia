@@ -22,7 +22,6 @@ use face::REGULAR;
 pub(crate) use face::actual_style;
 use face::is_color_emoji;
 pub(crate) use face::{Face, built_in, glyph, has_char, load, postscript_name, select};
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(crate) use face::{family, font_count, fonts, name, names};
 
 /// A kind of font.

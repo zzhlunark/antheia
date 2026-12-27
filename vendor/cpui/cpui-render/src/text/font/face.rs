@@ -244,7 +244,6 @@ pub(crate) fn name(font: &Font, id: NameId) -> Option<String> {
 }
 
 /// Every name `id` of `font`, in each language it is given in.
-#[cfg(any(not(target_vendor = "apple"), test))]
 pub(crate) fn names(font: &Font, id: NameId) -> Vec<String> {
     let Some(name) = font.names().get(id) else {
         return Vec::new();

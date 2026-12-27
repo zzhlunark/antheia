@@ -176,7 +176,7 @@ impl Workbench {
                     acts.push(Act::Changed);
                 }
                 use super::settings_about::Face;
-                for face in [Face::Prose, Face::Mono, Face::Ui] {
+                for face in [Face::Prose, Face::English, Face::Mono, Face::Math, Face::Script, Face::Ui] {
                     if self.font_row(ui, face) {
                         acts.push(Act::Font);
                     }
