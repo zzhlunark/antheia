@@ -11,7 +11,11 @@ pub fn stops(text: &str) -> Vec<Range<usize>> {
     let mut start = 0;
     for line in text.split('\n') {
         if !is_delimiter(line) && !line.trim().is_empty() {
-            out.extend(cells(line).into_iter().map(|c| start + c.content.start..start + c.content.end));
+            out.extend(
+                cells(line)
+                    .into_iter()
+                    .map(|c| start + c.content.start..start + c.content.end),
+            );
         }
         start += line.len() + 1;
     }
@@ -32,32 +36,50 @@ pub enum Move {
 /// 光标在 `caret` 处向前（`forward`）或向后走一个字符。
 pub fn step(text: &str, caret: usize, forward: bool) -> Move {
     let stops = stops(text);
-    let here = stops.iter().position(|s| s.start <= caret && caret <= s.end);
+    let here = stops
+        .iter()
+        .position(|s| s.start <= caret && caret <= s.end);
     let Some(i) = here else {
         // 光标在 `|` 或空白里：先落到最近的格子。
         return if forward {
-            stops.iter().find(|s| s.start >= caret).map_or(Move::After, |s| Move::To(s.start))
+            stops
+                .iter()
+                .find(|s| s.start >= caret)
+                .map_or(Move::After, |s| Move::To(s.start))
         } else {
-            stops.iter().rev().find(|s| s.end <= caret).map_or(Move::Before, |s| Move::To(s.end))
+            stops
+                .iter()
+                .rev()
+                .find(|s| s.end <= caret)
+                .map_or(Move::Before, |s| Move::To(s.end))
         };
     };
     let s = &stops[i];
     if forward {
         if caret < s.end {
-            let next = text[caret..].chars().next().map_or(caret, |c| caret + c.len_utf8());
+            let next = text[caret..]
+                .chars()
+                .next()
+                .map_or(caret, |c| caret + c.len_utf8());
             Move::To(next.min(s.end))
         } else {
             stops.get(i + 1).map_or(Move::After, |n| Move::To(n.start))
         }
     } else if caret > s.start {
-        let prev = text[..caret].chars().next_back().map_or(caret, |c| caret - c.len_utf8());
+        let prev = text[..caret]
+            .chars()
+            .next_back()
+            .map_or(caret, |c| caret - c.len_utf8());
         Move::To(prev.max(s.start))
     } else {
-        i.checked_sub(1).map_or(Move::Before, |p| Move::To(stops[p].end))
+        i.checked_sub(1)
+            .map_or(Move::Before, |p| Move::To(stops[p].end))
     }
 }
 
 /// `caret` 所在格子的内容范围（Home / End、双击、退格的边界）。
 pub fn cell_at(text: &str, caret: usize) -> Option<Range<usize>> {
-    stops(text).into_iter().find(|s| s.start <= caret && caret <= s.end)
+    stops(text)
+        .into_iter()
+        .find(|s| s.start <= caret && caret <= s.end)
 }

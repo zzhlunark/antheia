@@ -2139,7 +2139,10 @@ impl Style {
         let s = self.shadow?;
         let offset = (self.shadow_offset_x, s.offset);
         let spread = self.shadow_spread;
-        (s.blur >= 0.0 && [s.blur, offset.0, offset.1, spread].into_iter().all(f32::is_finite))
+        (s.blur >= 0.0
+            && [s.blur, offset.0, offset.1, spread]
+                .into_iter()
+                .all(f32::is_finite))
             .then_some(BoxShadow {
                 blur: s.blur,
                 offset,
@@ -2261,7 +2264,10 @@ impl Style {
         invalid: bool,
     ) -> Style {
         if !invalid {
-            let border = theme.border.mix(theme.border_strong, hover).mix(theme.accent, focus);
+            let border = theme
+                .border
+                .mix(theme.border_strong, hover)
+                .mix(theme.accent, focus);
             return self.border(1, border).focus_ring(theme, ring);
         }
         let style = self.border(1, theme.danger);

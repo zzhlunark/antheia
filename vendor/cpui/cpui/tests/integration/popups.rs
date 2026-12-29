@@ -75,7 +75,10 @@ impl App for Configured {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().p(self.pad)).children(|ui| {
             let r = ui.button("保存").response();
-            let tip = ui.tooltip_with(&r, "保存到磁盘").side(self.side).align(self.align);
+            let tip = ui
+                .tooltip_with(&r, "保存到磁盘")
+                .side(self.side)
+                .align(self.align);
             if self.content {
                 tip.children(|ui| {
                     ui.text("保存");
@@ -96,7 +99,8 @@ impl App for Pair {
                 let first = ui.button("保存").response();
                 ui.tooltip(&first, "保存到磁盘");
                 let second = ui.button("关闭").response();
-                ui.tooltip_with(&second, "关闭窗口").delay(Duration::from_millis(600));
+                ui.tooltip_with(&second, "关闭窗口")
+                    .delay(Duration::from_millis(600));
             });
         });
     }
@@ -106,7 +110,9 @@ impl App for Pair {
 fn tooltips_wait_before_appearing() {
     let mut harness = large(Tip::default());
     let out = harness.hover(Role::Button, "保存");
-    let wake = out.wake.expect("asks for a frame at the time the tooltip is due");
+    let wake = out
+        .wake
+        .expect("asks for a frame at the time the tooltip is due");
     assert!(wake > harness.now());
     harness.advance(ms(48));
     assert!(tip_rect(&harness).is_none(), "not before the delay");
@@ -176,10 +182,13 @@ fn a_tooltip_can_keep_its_label_anchor_when_a_switch_has_focus() {
                     (label, control, input)
                 });
             self.row_clicks += u32::from(row.clicked());
-            ui.tooltip_with(&label, HELP).focus_trigger(&control).side(Side::Top);
+            ui.tooltip_with(&label, HELP)
+                .focus_trigger(&control)
+                .side(Side::Top);
             // Use another anchor for the editable control, so each tip has one clear owner.
             let input_label = ui.text("Name help").absolute().top(48).left(176).response();
-            ui.tooltip_with(&input_label, "Your display name").focus_trigger(&input);
+            ui.tooltip_with(&input_label, "Your display name")
+                .focus_trigger(&input);
         }
     }
 
@@ -562,7 +571,8 @@ struct Modal {
 
 impl App for Modal {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).w_fill().h_fill()).children(|ui| {
+        ui.container(Style::column().p(20).w_fill().h_fill())
+            .children(|ui| {
             let b = ui.button("底层按钮").response();
             self.base = b.rect();
             self.base_clicks += u32::from(b.clicked());
@@ -724,8 +734,10 @@ fn a_dialog_viewport_tracks_layout_and_expires_when_closed() {
             self.nested = None;
             self.view = None;
             let open = ui.is_dialog_open("downloads");
-            self.returned =
-                ui.dialog("downloads").title("Downloads").children_with_viewport(|ui, view| {
+            self.returned = ui
+                .dialog("downloads")
+                .title("Downloads")
+                .children_with_viewport(|ui, view| {
                     self.awaiting_layout |= open && view.is_none();
                     self.view = view;
                     let first = ui.button("First").response();
@@ -805,7 +817,11 @@ impl App for Placed {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().p(self.pad)).children(|ui| {
             let r = ui.button("Open").response();
-            ui.popover(&r).side(self.side).align(self.align).w(200).children(|ui| {
+            ui.popover(&r)
+                .side(self.side)
+                .align(self.align)
+                .w(200)
+                .children(|ui| {
                 ui.button("Inside").w_fill();
             });
         });
@@ -914,9 +930,11 @@ fn a_right_click_on_text_opens_its_edit_menu_unless_the_app_gives_one() {
             let list = ui.list(1).h(40).show(|ui, _| {
                 ui.text_input(&mut self.body);
             });
-            ui.context_menu(&list).children(|ui| ui.menu_item("List").clicked());
+            ui.context_menu(&list)
+                .children(|ui| ui.menu_item("List").clicked());
             let title = ui.text_input(&mut self.title).response();
-            ui.context_menu(&title).children(|ui| ui.menu_item("Rename").clicked());
+            ui.context_menu(&title)
+                .children(|ui| ui.menu_item("Rename").clicked());
             ui.text("From a label").selectable();
         }
     }
@@ -928,7 +946,9 @@ fn a_right_click_on_text_opens_its_edit_menu_unless_the_app_gives_one() {
     let menu = |harness: &mut Harness<Notes>, on: &Element| {
         harness.secondary_click_at(on.center());
         let items = harness.all(Role::MenuItem);
-        let names = items.iter().map(|item| item.name().unwrap_or_default().to_owned());
+        let names = items
+            .iter()
+            .map(|item| item.name().unwrap_or_default().to_owned());
         names.collect::<Vec<_>>()
     };
     let choose =

@@ -15,7 +15,7 @@ const SEP_H: f32 = 9.0;
 const PAD: f32 = 4.0;
 
 #[derive(Clone, Copy)]
-enum Row {
+pub(crate) enum Row {
     Cmd(Cmd),
     File(FileAct),
     Group(&'static str, &'static str, &'static [Cmd]),
@@ -23,10 +23,41 @@ enum Row {
 }
 
 const FORMAT: &[Cmd] = &[Bold, Italic, Strike, Code, Highlight, InsertLink];
-const PARAGRAPH: &[Cmd] = &[Heading1, Heading2, Heading3, Paragraph, Quote, BulletList, NumberedList, TaskList, Indent, Outdent];
-const INSERT: &[Cmd] = &[InsertTable, InsertImage, InsertCodeBlock, InsertMath, HorizontalRule];
-const TABLE: &[Cmd] = &[RowAbove, RowBelow, ColumnLeft, ColumnRight, DeleteRow, DeleteColumn];
-const IMAGE: &[Cmd] = &[CropImage, Image25, Image50, Image75, Image100, ImageOriginal];
+const PARAGRAPH: &[Cmd] = &[
+    Heading1,
+    Heading2,
+    Heading3,
+    Paragraph,
+    Quote,
+    BulletList,
+    NumberedList,
+    TaskList,
+    Indent,
+    Outdent,
+];
+const INSERT: &[Cmd] = &[
+    InsertTable,
+    InsertImage,
+    InsertCodeBlock,
+    InsertMath,
+    HorizontalRule,
+];
+const TABLE: &[Cmd] = &[
+    RowAbove,
+    RowBelow,
+    ColumnLeft,
+    ColumnRight,
+    DeleteRow,
+    DeleteColumn,
+];
+const IMAGE: &[Cmd] = &[
+    CropImage,
+    Image25,
+    Image50,
+    Image75,
+    Image100,
+    ImageOriginal,
+];
 
 /// 打开着的菜单。
 #[derive(Clone)]
@@ -40,6 +71,9 @@ pub(crate) struct Menu {
     pending: Option<(Option<usize>, std::time::Instant)>,
 }
 
+/// 关闭前的菜单与它的各行，淡出时照着画。
+pub(crate) type MenuGhost = (Menu, Vec<Row>);
+
 enum Picked {
     Cmd(Cmd),
     File(FileAct),
@@ -47,17 +81,32 @@ enum Picked {
 
 impl Workbench {
     pub(crate) fn open_menu(&mut self, at: (f32, f32)) {
-        self.menu = Some(Menu { at, open: None, file: None, fresh: true, pending: None });
+        self.menu = Some(Menu {
+            at,
+            open: None,
+            file: None,
+            fresh: true,
+            pending: None,
+        });
     }
 
     pub(crate) fn open_file_menu(&mut self, file: PathBuf, at: (f32, f32)) {
-        self.menu = Some(Menu { at, open: None, file: Some(file), fresh: true, pending: None });
+        self.menu = Some(Menu {
+            at,
+            open: None,
+            file: Some(file),
+            fresh: true,
+            pending: None,
+        });
     }
 
     fn menu_rows(&self, m: &Menu) -> Vec<Row> {
         use antheia_engine::Spot;
         if m.file.is_some() {
-            return FileAct::ALL.iter().map(|a| a.map_or(Row::Sep, Row::File)).collect();
+            return FileAct::ALL
+                .iter()
+                .map(|a| a.map_or(Row::Sep, Row::File))
+                .collect();
         }
         let e = self.editor();
         let (spot, sel) = (e.spot(), e.has_selection());
@@ -73,7 +122,13 @@ impl Workbench {
         match spot {
             Spot::Table => {
                 if sel {
-                    rows.extend([Row::Cmd(Bold), Row::Cmd(Italic), Row::Cmd(Code), Row::Cmd(InsertLink), Row::Sep]);
+                    rows.extend([
+                        Row::Cmd(Bold),
+                        Row::Cmd(Italic),
+                        Row::Cmd(Code),
+                        Row::Cmd(InsertLink),
+                        Row::Sep,
+                    ]);
                 }
                 rows.extend(TABLE.iter().map(|&c| Row::Cmd(c)));
                 rows.push(Row::Sep);
@@ -81,9 +136,15 @@ impl Workbench {
             }
             Spot::Block => {}
             Spot::Prose if sel => {
-                rows.extend([Row::Cmd(Bold), Row::Cmd(Italic), Row::Cmd(Highlight), Row::Cmd(InsertLink)]);
+                rows.extend([
+                    Row::Cmd(Bold),
+                    Row::Cmd(Italic),
+                    Row::Cmd(Highlight),
+                    Row::Cmd(InsertLink),
+                ]);
                 rows.push(Row::Group("更多格式", "strikethrough", FORMAT));
                 rows.push(Row::Group("段落", "heading-1", PARAGRAPH));
+                rows.push(Row::Cmd(QuoteCard));
             }
             Spot::Prose => {
                 rows.push(Row::Group("段落", "heading-1", PARAGRAPH));
@@ -99,14 +160,23 @@ impl Workbench {
     }
 
     pub(crate) fn menu_panel(&mut self, ui: &mut Ui<'_>) {
-        let Some(m) = self.menu.clone() else { return };
-        let t = self.theme.clone();
+        let open_now = self.menu.is_some();
+        if let Some(m) = self.menu.clone() {
         let rows = self.menu_rows(&m);
+            self.ghosts.menu = Some((m, rows));
+        }
+        let Some((m, rows)) = self.ghosts.menu.clone() else {
+            return;
+        };
+        let t = self.theme.clone();
         let width = rows_width(&rows);
-        let k = super::controls::appear(ui, "menu-in");
         // 贴着指针，放不下就往左 / 往上翻，不出窗口。
         let (ww, wh) = ui.window_size();
-        let height = PAD * 2.0 + rows.iter().map(|r| if matches!(r, Row::Sep) { SEP_H } else { ROW_H }).sum::<f32>();
+        let height = PAD * 2.0
+            + rows
+                .iter()
+                .map(|r| if matches!(r, Row::Sep) { SEP_H } else { ROW_H })
+                .sum::<f32>();
         let mut m = m;
         if m.at.0 + width > ww - 6.0 {
             m.at.0 = (m.at.0 - width).max(6.0);
@@ -115,20 +185,36 @@ impl Workbench {
             m.at.1 = (m.at.1 - height).max(6.0);
         }
         // 二级菜单按它自己的内容定宽，右边放不下就开到左边。
-        let sub_width = rows.iter().filter_map(|r| if let Row::Group(_, _, c) = r { Some(cmds_width(c)) } else { None }).fold(0.0, f32::max);
-        let sub_x = if m.at.0 + width + sub_width > ww - 6.0 { m.at.0 - sub_width + 2.0 } else { m.at.0 + width - 2.0 };
+        let sub_width = rows
+            .iter()
+            .filter_map(|r| {
+                if let Row::Group(_, _, c) = r {
+                    Some(cmds_width(c))
+                } else {
+                    None
+                }
+            })
+            .fold(0.0, f32::max);
+        let sub_x = if m.at.0 + width + sub_width > ww - 6.0 {
+            m.at.0 - sub_width + 2.0
+        } else {
+            m.at.0 + width - 2.0
+        };
         let mut picked = None;
         let mut open = m.open;
         let mut want: Option<Option<usize>> = None;
         let mut sub_at = None;
         let mut inside = false;
-        // 遮罩：菜单外按下（左键或右键）就关。
-        let (_, scrim) = ui.overlay(Place::Fill).fill().children_with_response(|_| {});
         // 往上翻开的菜单从下往上浮，往下开的从上往下落；二级菜单从它展开的一侧滑出来。
-        let up = m.at.1 < self.menu.as_ref().map_or(m.at.1, |o| o.at.1);
+        let up = m.at.1 < self.ghosts.menu.as_ref().map_or(m.at.1, |o| o.0.at.1);
         let dy = if up { -1.0 } else { 1.0 } * antheia_theme::motion::ENTER_SHIFT;
         let left = sub_x < m.at.0;
-        let panel = |ui: &mut Ui<'_>, at: (f32, f32), w: f32, k: f32, slide: (f32, f32), f: &mut dyn FnMut(&mut Ui<'_>)| {
+        let panel = |ui: &mut Ui<'_>,
+                     at: (f32, f32),
+                     w: f32,
+                     k: f32,
+                     slide: (f32, f32),
+                     f: &mut dyn FnMut(&mut Ui<'_>)| {
             let (_, r) = ui
                 .overlay(Place::At(at.0, at.1))
                 .w(w)
@@ -143,6 +229,13 @@ impl Workbench {
                 .children_with_response(|ui| f(ui));
             super::controls::over(ui, &r)
         };
+        let mut inside_sub = false;
+        let shown = super::fade::fade(ui, "menu-in", open_now, |ui, k| {
+            // 遮罩：菜单外按下（左键或右键）就关。
+            let (_, scrim) = ui
+                .overlay(Place::Fill)
+                .fill()
+                .children_with_response(|_| {});
         inside |= panel(ui, m.at, width, k, (0.0, -dy), &mut |ui| {
             let mut y = PAD;
             for (i, row) in rows.iter().enumerate() {
@@ -155,7 +248,8 @@ impl Workbench {
                     }
                     Row::Cmd(cmd) => {
                         let (name, key) = (cmd.info().0, super::keymap::label(cmd));
-                        let r = item(ui, &t, cmd.icon(), short(name), &key, false, false, false);
+                            let r =
+                                item(ui, &t, cmd.icon(), short(name), &key, false, false, false);
                         if r.hovered() {
                             want = Some(None);
                         }
@@ -166,7 +260,8 @@ impl Workbench {
                     }
                     Row::File(act) => {
                         let (name, ic, key) = act.info();
-                        let r = item(ui, &t, ic, name, key, false, false, act == FileAct::Delete);
+                            let r =
+                                item(ui, &t, ic, name, key, false, false, act == FileAct::Delete);
                         if r.clicked() {
                             picked = Some(Picked::File(act));
                         }
@@ -187,22 +282,31 @@ impl Workbench {
                 }
             }
         });
-        let mut inside_sub = false;
         if let Some((y, cmds)) = sub_at {
             let sub_h = PAD * 2.0 + ROW_H * cmds.len() as f32;
             let sub_y = (m.at.1 + y - PAD).min(wh - sub_h - 6.0).max(6.0);
             let ks = super::controls::appear(ui, ("submenu", y as i32));
             let sx = if left { 1.0 } else { -1.0 } * antheia_theme::motion::ENTER_SHIFT * 1.5;
             let w = cmds_width(cmds);
-            inside_sub = panel(ui, (sub_x, sub_y), w, ks, (sx, 0.0), &mut |ui| {
+                inside_sub = panel(ui, (sub_x, sub_y), w, ks.min(k), (sx, 0.0), &mut |ui| {
                 for &c in cmds {
                     let (name, key) = (c.info().0, super::keymap::label(c));
-                    if item(ui, &t, c.icon(), short(name), &key, false, false, false).clicked() {
+                        if item(ui, &t, c.icon(), short(name), &key, false, false, false).clicked()
+                        {
                         picked = Some(Picked::Cmd(c));
                     }
                 }
             });
             inside |= inside_sub;
+        }
+            scrim
+        });
+        let Some(scrim) = shown else {
+            self.ghosts.menu = None;
+            return;
+        };
+        if !open_now {
+            return;
         }
         // 指针停在二级菜单上：不换；停在别的项上够久：换。
         let pending = match want.filter(|w| *w != open && !inside_sub) {
@@ -229,7 +333,8 @@ impl Workbench {
             menu.pending = pending;
             menu.fresh = false;
         }
-        let pressed_outside = !m.fresh && !inside && (scrim.clicked() || ui.input().secondary || ui.input().pressed);
+        let pressed_outside =
+            !m.fresh && !inside && (scrim.clicked() || ui.input().secondary || ui.input().pressed);
         match picked {
             Some(Picked::Cmd(cmd)) => {
                 self.menu = None;
@@ -249,18 +354,27 @@ impl Workbench {
 /// 菜单里不用重复所在的地方：在表格上右键，「表格：」就不写了；括号里的用法说明也留给命令
 /// 面板。
 fn short(name: &str) -> &str {
-    let name = ["表格：", "图片：", "图片"].iter().find_map(|p| name.strip_prefix(p)).unwrap_or(name);
+    let name = ["表格：", "图片：", "图片"]
+        .iter()
+        .find_map(|p| name.strip_prefix(p))
+        .unwrap_or(name);
     name.split('（').next().unwrap_or(name)
 }
 
 /// 估一行字的宽度：汉字、全角符号按字号，其余按字号的六成。宁宽勿窄，免得折行。
 fn text_w(s: &str, size: f32) -> f32 {
-    s.chars().map(|c| if c.len_utf8() >= 3 { size } else { size * 0.6 }).sum()
+    s.chars()
+        .map(|c| if c.len_utf8() >= 3 { size } else { size * 0.6 })
+        .sum()
 }
 
 /// 一行要多宽：边距、图标、名称、快捷键、二级菜单的箭头。
 fn row_w(name: &str, key: &str, sub: bool) -> f32 {
-    let key_w = if key.is_empty() { 0.0 } else { 24.0 + text_w(key, 11.5) };
+    let key_w = if key.is_empty() {
+        0.0
+    } else {
+        24.0 + text_w(key, 11.5)
+    };
     16.0 + 14.0 + 8.0 + text_w(short(name), 13.0) + key_w + if sub { 20.0 } else { 0.0 }
 }
 
@@ -282,12 +396,24 @@ fn rows_width(rows: &[Row]) -> f32 {
 }
 
 fn cmds_width(cmds: &[Cmd]) -> f32 {
-    fit(cmds.iter().map(|c| row_w(c.info().0, &super::keymap::label(*c), false)).fold(0.0, f32::max))
+    fit(cmds
+        .iter()
+        .map(|c| row_w(c.info().0, &super::keymap::label(*c), false))
+        .fold(0.0, f32::max))
 }
 
 /// 菜单的一行：图标、名称、快捷键，有二级菜单时右边一个箭头。
 #[allow(clippy::too_many_arguments)]
-fn item(ui: &mut Ui<'_>, t: &antheia_theme::Theme, ic: &str, name: &str, key: &str, sub: bool, open: bool, danger: bool) -> cpui::Response {
+fn item(
+    ui: &mut Ui<'_>,
+    t: &antheia_theme::Theme,
+    ic: &str,
+    name: &str,
+    key: &str,
+    sub: bool,
+    open: bool,
+    danger: bool,
+) -> cpui::Response {
     let h = hover(t);
     let color = if danger { rgb(t.danger) } else { rgb(t.text) };
     let (_, r) = ui
@@ -302,7 +428,11 @@ fn item(ui: &mut Ui<'_>, t: &antheia_theme::Theme, ic: &str, name: &str, key: &s
         .hover(move |s| s.bg(h))
         .children_with_response(|ui| {
             ui.glyph(icon(ic), 14.0, rgb(t.text_muted));
-            ui.text(name).text_size(13).text_color(color).w_fill().truncate();
+            ui.text(name)
+                .text_size(13)
+                .text_color(color)
+                .w_fill()
+                .truncate();
             ui.text(key).text_size(11.5).text_color(rgb(t.text_faint));
             if sub {
                 ui.glyph(icon("chevron-right"), 12.0, rgb(t.text_faint));

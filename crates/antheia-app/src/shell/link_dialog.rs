@@ -16,36 +16,64 @@ pub(crate) struct LinkDialog {
 
 fn looks_url(s: &str) -> bool {
     let s = s.trim();
-    !s.contains(char::is_whitespace) && ["http://", "https://", "mailto:", "www.", "#", "./", "../"].iter().any(|p| s.starts_with(p))
+    !s.contains(char::is_whitespace)
+        && ["http://", "https://", "mailto:", "www.", "#", "./", "../"]
+            .iter()
+            .any(|p| s.starts_with(p))
 }
 
 impl Workbench {
     pub(crate) fn open_link_dialog(&mut self) {
         let (range, picked) = self.editor().selected();
-        let clip = cpui::clipboard::text().filter(|c| looks_url(c)).map(|c| c.trim().to_string()).unwrap_or_default();
-        let (text, url) = if looks_url(&picked) { (String::new(), picked.trim().to_string()) } else { (picked, clip) };
+        let clip = cpui::clipboard::text()
+            .filter(|c| looks_url(c))
+            .map(|c| c.trim().to_string())
+            .unwrap_or_default();
+        let (text, url) = if looks_url(&picked) {
+            (String::new(), picked.trim().to_string())
+        } else {
+            (picked, clip)
+        };
         self.menu = None;
         self.link_dialog = Some(LinkDialog { range, text, url });
     }
 
     pub(crate) fn finish_link(&mut self, ok: bool) {
-        let Some(d) = self.link_dialog.take() else { return };
+        let Some(d) = self.link_dialog.take() else {
+            return;
+        };
         if ok && !d.url.trim().is_empty() {
             let url = d.url.trim();
-            let text = if d.text.trim().is_empty() { url } else { d.text.trim() };
+            let text = if d.text.trim().is_empty() {
+                url
+            } else {
+                d.text.trim()
+            };
             self.editor_mut().insert_link(d.range, text, url);
         }
         self.focus_editor();
     }
 
     pub(crate) fn link_dialog_panel(&mut self, ui: &mut Ui<'_>) {
-        let Some(d) = self.link_dialog.as_mut() else { return };
+        let open = self.link_dialog.is_some();
+        if let Some(d) = self.link_dialog.as_ref() {
+            self.ghosts.link = Some((d.text.clone(), d.url.clone()));
+        }
+        let Some((mut text, mut url)) = self.ghosts.link.clone() else {
+            return;
+        };
         let t = self.theme.clone();
-        let k = super::controls::appear(ui, "link-in");
-        let focus_url = !d.text.is_empty() && d.url.is_empty();
+        let focus_url = !text.is_empty() && url.is_empty();
         let mut done = None;
         let mut on_card = false;
-        let (_, scrim) = ui.overlay(Place::Fill).fill().items_center().pt(120).flex_col().bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k * 0.6)).children_with_response(|ui| {
+        let shown = super::fade::fade(ui, "link-in", open, |ui, k| {
+            ui.overlay(Place::Fill)
+                .fill()
+                .items_center()
+                .pt(120)
+                .flex_col()
+                .bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k * 0.6))
+                .children_with_response(|ui| {
             let (_, card) = ui
                 .column()
                 .w(380)
@@ -59,10 +87,19 @@ impl Workbench {
                 .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - k))
                 .children_with_response(|ui| {
                     ui.text("插入链接").text_size(14).text_color(rgb(t.text));
-                    field(ui, &t, "文字", &mut d.text, "显示的文字（可空，空则用地址）", !focus_url);
-                    field(ui, &t, "地址", &mut d.url, "https://", focus_url);
+                            field(
+                                ui,
+                                &t,
+                                "文字",
+                                &mut text,
+                                "显示的文字（可空，空则用地址）",
+                                open && !focus_url,
+                            );
+                            field(ui, &t, "地址", &mut url, "https://", open && focus_url);
                     ui.row().w_fill().pt(4).gap(8).children(|ui| {
-                        ui.text("Enter 插入 · Esc 取消").text_size(11.5).text_color(rgb(t.text_faint));
+                                ui.text("Enter 插入 · Esc 取消")
+                                    .text_size(11.5)
+                                    .text_color(rgb(t.text_faint));
                         ui.spacer();
                         if ui.button("取消").outline().clicked() {
                             done = Some(false);
@@ -73,7 +110,19 @@ impl Workbench {
                     });
                 });
             on_card = card.hovered();
+                })
+                .1
         });
+        let Some(scrim) = shown else {
+            self.ghosts.link = None;
+            return;
+        };
+        if !open {
+            return;
+        }
+        if let Some(d) = self.link_dialog.as_mut() {
+            (d.text, d.url) = (text, url);
+        }
         if done.is_none() && scrim.clicked() && !on_card {
             done = Some(false);
         }
@@ -83,12 +132,21 @@ impl Workbench {
     }
 }
 
-fn field(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str, value: &mut String, hint: &str, focus: bool) {
+fn field(
+    ui: &mut Ui<'_>,
+    t: &antheia_theme::Theme,
+    label: &str,
+    value: &mut String,
+    hint: &str,
+    focus: bool,
+) {
     ui.row().w_fill().gap(10).items_center().children(|ui| {
         ui.row().w(32).children(|ui| {
             ui.text(label).text_size(12.5).text_color(rgb(t.text_muted));
         });
         let input = ui.text_input(value).placeholder(hint).small().w_fill();
-        if focus { input.autofocus(); }
+        if focus {
+            input.autofocus();
+        }
     });
 }

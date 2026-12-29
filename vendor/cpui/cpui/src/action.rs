@@ -363,7 +363,9 @@ impl Keymap {
     }
 
     pub(crate) fn action(&self, shortcut: Shortcut) -> Option<ActionKey> {
-        (self.bindings.iter()).rfind(|(s, _)| *s == shortcut).map(|&(_, action)| action)
+        (self.bindings.iter())
+            .rfind(|(s, _)| *s == shortcut)
+            .map(|&(_, action)| action)
     }
 
     /// First key available on this platform.

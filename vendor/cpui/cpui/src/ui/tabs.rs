@@ -171,7 +171,15 @@ impl<V: PartialEq + Clone, T: Display> Widget for Tabs<'_, V, T> {
             response.changed |= changed;
         }
         let mut closing = None;
-        if focused && closes && ui.ctx.input.widget_keys().iter().any(|k| CLOSE_KEYS.contains(k)) {
+        if focused
+            && closes
+            && ui
+                .ctx
+                .input
+                .widget_keys()
+                .iter()
+                .any(|k| CLOSE_KEYS.contains(k))
+        {
             closing = current;
         }
         // The tabs lie over one mark, which slides to the selected tab.
@@ -336,14 +344,19 @@ pub(super) fn slide(
     if rect.w <= 0.0 {
         return None;
     }
-    let x = ui.ctx.animate_length(list, 2, rect.x - outer.x - pad + inset, REVEAL);
+    let x = ui
+        .ctx
+        .animate_length(list, 2, rect.x - outer.x - pad + inset, REVEAL);
     let w = ui.ctx.animate_length(list, 3, rect.w - 2.0 * inset, REVEAL);
     Some((x, w, rect.h))
 }
 
 /// The raised card that marks the selected item on a muted track.
 pub(super) fn card(t: &Theme) -> Style {
-    Style::default().bg(t.surface).rounded(t.radius_sm).shadow(4, 1, t.shadow)
+    Style::default()
+        .bg(t.surface)
+        .rounded(t.radius_sm)
+        .shadow(4, 1, t.shadow)
 }
 
 /// One tab. Its own fill or line shows only until the list's mark `slides`: in the first frame,
@@ -361,7 +374,9 @@ fn tab(
     let response = ui.respond(id);
     let t = ui.ctx.theme;
     let on = ui.ctx.animate(id, 0, if active { 1.0 } else { 0.0 });
-    let hover = ui.ctx.animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
+    let hover = ui
+        .ctx
+        .animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
     let mut style = Style::row().px(t.spacing * 1.5).center().gap(CLOSE_GAP);
     if line {
         // Equal padding above the line keeps the text centered.
@@ -377,7 +392,10 @@ fn tab(
     // A disabled tab keeps its place for the bar to show it, and takes no pointer.
     ui.widget(id, node, disabled);
     let mut pressed = false;
-    let color = t.muted_foreground.mix(t.foreground, hover).mix(t.foreground, on);
+    let color = t
+        .muted_foreground
+        .mix(t.foreground, hover)
+        .mix(t.foreground, on);
     let mut label = |ui: &mut Ui<'_>| {
         ui.text_leaf_range(text.clone(), t.font_size, color, false);
         if closable {

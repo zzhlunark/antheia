@@ -270,7 +270,9 @@ impl<'a, V: PartialEq> Segmented<'_, 'a, V> {
         let node = ui.open(if self.fill { style.w_fill() } else { style }, Content::Box);
         // Laid out as a widget, for where the card goes; it takes no input itself.
         ui.ctx.widgets.push((id, node));
-        let at = segments.was_selected.and_then(|item| slide(ui, id, item, INSET, 0.0));
+        let at = segments
+            .was_selected
+            .and_then(|item| slide(ui, id, item, INSET, 0.0));
         if let Some((x, w, h)) = at {
             ui.leaf(card(&t).w(w).h(h).offset(x, 0), (0.0, 0.0), Content::Box);
         }
@@ -299,7 +301,9 @@ impl<'a, V: PartialEq> Segmented<'_, 'a, V> {
         } = group;
         ui.ctx.tree.close();
         let frame = ui.ctx.frames;
-        ui.ctx.locals.insert(key, (segments as Box<dyn std::any::Any>, frame));
+        ui.ctx
+            .locals
+            .insert(key, (segments as Box<dyn std::any::Any>, frame));
         ui.ctx.tree.close();
         // The segments are its parts, so that a field names the whole.
         for access in &mut ui.ctx.access[items..] {
@@ -529,7 +533,9 @@ impl<V: PartialEq> Widget for SegmentedItem<'_, '_, V> {
         }
         // Until the card slides, before the first layout, the chosen segment draws it itself.
         if !slides && on > 0.0 {
-            style = style.bg(t.surface.alpha(on)).shadow(4, 1, t.shadow.alpha(t.shadow.a * on));
+            style = style
+                .bg(t.surface.alpha(on))
+                .shadow(4, 1, t.shadow.alpha(t.shadow.a * on));
         }
         let node = ui.open(style, Content::Box);
         if selected {
@@ -538,7 +544,9 @@ impl<V: PartialEq> Widget for SegmentedItem<'_, '_, V> {
         if !disabled {
             ui.ctx.widgets.push((id, node));
             // One Tab stop: the chosen segment, else the first, of those that can take focus.
-            let kept = segments.was_selected.filter(|id| segments.last.contains(id));
+            let kept = segments
+                .was_selected
+                .filter(|id| segments.last.contains(id));
             let stop = kept.or(segments.last.first().copied());
             let first = stop.is_none() && segments.items.is_empty();
             ui.focus_item(id, node, focused || stop == Some(id) || first);

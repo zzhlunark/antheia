@@ -98,10 +98,16 @@ fn diff_chunks(a: &[&str], b: &[&str]) -> Vec<Chunk> {
             continue;
         }
         let (start_i, start_j) = (i, j);
-        while i < n && (j >= m || f[idx(i, j)] == f[idx(i + 1, j)]) && !(i < n && j < m && a_mid[i] == b_mid[j]) {
+        while i < n
+            && (j >= m || f[idx(i, j)] == f[idx(i + 1, j)])
+            && !(i < n && j < m && a_mid[i] == b_mid[j])
+        {
             i += 1;
         }
-        while j < m && (i >= n || f[idx(i, j)] == f[idx(i, j + 1)]) && !(i < n && j < m && a_mid[i] == b_mid[j]) {
+        while j < m
+            && (i >= n || f[idx(i, j)] == f[idx(i, j + 1)])
+            && !(i < n && j < m && a_mid[i] == b_mid[j])
+        {
             j += 1;
         }
         chunks.push(Chunk {
@@ -230,13 +236,7 @@ fn unified_regions(ours: &[Chunk], theirs: &[Chunk]) -> Vec<(usize, usize)> {
 /// 从 side 侧的视角重建 base 的 `[lo..hi)`：区域内被 side 改掉的段取
 /// side 的行，没动的取 base 原行。`chunks` 必须已按 `a_lo` 排序且
 /// 全部落在 `[lo..hi)` 内（`unified_regions` 保证了这点）。
-fn reconstruct(
-    b: &[&str],
-    s: &[&str],
-    chunks: &[Chunk],
-    lo: usize,
-    hi: usize,
-) -> Vec<String> {
+fn reconstruct(b: &[&str], s: &[&str], chunks: &[Chunk], lo: usize, hi: usize) -> Vec<String> {
     let inside: Vec<Chunk> = chunks
         .iter()
         .copied()
@@ -305,7 +305,9 @@ mod tests {
     fn same_line_changed_differently_conflicts() {
         let r = diff3("a\nb\nc\n", "a\n本地\nc\n", "a\n外部\nc\n");
         assert_eq!(r.conflicts, 1);
-        assert!(r.text.contains("<<<<<<< 本文档（未保存的修改）\n本地\n=======\n外部\n>>>>>>> 磁盘上的版本\n"));
+        assert!(r.text.contains(
+            "<<<<<<< 本文档（未保存的修改）\n本地\n=======\n外部\n>>>>>>> 磁盘上的版本\n"
+        ));
         // 冲突之外的行保持原样
         assert!(r.text.starts_with("a\n") && r.text.ends_with("c\n"));
     }

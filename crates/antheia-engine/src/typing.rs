@@ -17,7 +17,18 @@ pub struct Typing {
 }
 
 /// 选区包裹用的成对符号。
-const WRAP: &[(char, char)] = &[('(', ')'), ('[', ']'), ('{', '}'), ('"', '"'), ('`', '`'), ('“', '”'), ('‘', '’'), ('《', '》'), ('（', '）'), ('【', '】')];
+const WRAP: &[(char, char)] = &[
+    ('(', ')'),
+    ('[', ']'),
+    ('{', '}'),
+    ('"', '"'),
+    ('`', '`'),
+    ('“', '”'),
+    ('‘', '’'),
+    ('《', '》'),
+    ('（', '）'),
+    ('【', '】'),
+];
 
 impl Engine {
     fn char_before(&self, at: usize) -> Option<char> {
@@ -27,7 +38,9 @@ impl Engine {
     }
 
     fn char_after(&self, at: usize) -> Option<char> {
-        let end = self.buffer().floor_boundary((at + 4).min(self.buffer().len()));
+        let end = self
+            .buffer()
+            .floor_boundary((at + 4).min(self.buffer().len()));
         self.buffer().slice(at..end).chars().next()
     }
 
@@ -37,10 +50,18 @@ impl Engine {
             return;
         }
         let mut chars = text.chars();
-        let (Some(c), None) = (chars.next(), chars.next()) else { return self.insert_text(text) };
+        let (Some(c), None) = (chars.next(), chars.next()) else {
+            return self.insert_text(text);
+        };
         let sel = self.buffer().selection();
-        if self.pending_paragraph.is_some_and(|p| !self.source && sel.is_empty() && sel.head == p.caret) {
-            if opts.auto_pair && let Some(pair) = auto_pair::pairing(c, self.char_after(sel.head), false) && !self.in_word_for_quote(c, sel.head) {
+        if self
+            .pending_paragraph
+            .is_some_and(|p| !self.source && sel.is_empty() && sel.head == p.caret)
+        {
+            if opts.auto_pair
+                && let Some(pair) = auto_pair::pairing(c, self.char_after(sel.head), false)
+                && !self.in_word_for_quote(c, sel.head)
+            {
                 self.insert_pending_paragraph(&pair.insert, pair.caret);
             } else {
                 self.insert_pending_paragraph(text, text.len());
@@ -55,7 +76,8 @@ impl Engine {
             && sel.is_empty()
             && let Some(at) = self.space_outside(sel.head)
         {
-            let tx = Transaction::single(Edit::insert(at, text)).with_selection(Selection::caret(at + text.len()));
+            let tx = Transaction::single(Edit::insert(at, text))
+                .with_selection(Selection::caret(at + text.len()));
             self.apply(tx, EditKind::Type);
             return;
         }
@@ -66,8 +88,12 @@ impl Engine {
             {
                 let r = sel.range();
                 let inner = self.buffer().slice(r.clone()).into_owned();
-                let tx = Transaction::single(Edit::replace(r.clone(), format!("{c}{inner}{close}")))
-                    .with_selection(Selection::new(r.start + c.len_utf8(), r.start + c.len_utf8() + inner.len()));
+                let tx =
+                    Transaction::single(Edit::replace(r.clone(), format!("{c}{inner}{close}")))
+                        .with_selection(Selection::new(
+                            r.start + c.len_utf8(),
+                            r.start + c.len_utf8() + inner.len(),
+                        ));
                 self.apply(tx, EditKind::Other);
                 return;
             }
@@ -80,10 +106,16 @@ impl Engine {
                     Run::Plain => (Edit::insert(at, c.to_string()), at + c.len_utf8()),
                     Run::Collapse => {
                         let line = self.buffer().line_range(self.buffer().line_of(at));
-                        (Edit::replace(at..line.end, c.to_string()), at + c.len_utf8())
+                        (
+                            Edit::replace(at..line.end, c.to_string()),
+                            at + c.len_utf8(),
+                        )
                     }
                 };
-                self.apply(Transaction::single(edit).with_selection(Selection::caret(caret)), EditKind::Type);
+                self.apply(
+                    Transaction::single(edit).with_selection(Selection::caret(caret)),
+                    EditKind::Type,
+                );
                 return;
             }
             if sel.is_empty() && auto_pair::should_skip_closing(c, next) {
@@ -93,7 +125,8 @@ impl Engine {
             if let Some(p) = auto_pair::pairing(c, next, !sel.is_empty())
                 && !self.in_word_for_quote(c, at)
             {
-                let tx = Transaction::single(Edit::insert(at, p.insert)).with_selection(Selection::caret(at + p.caret));
+                let tx = Transaction::single(Edit::insert(at, p.insert))
+                    .with_selection(Selection::caret(at + p.caret));
                 if self.insert_pending_paragraph(&p.insert, p.caret).is_some() {
                     return;
                 }
@@ -105,9 +138,14 @@ impl Engine {
             let line = self.buffer().line_range(self.buffer().line_of(at));
             let before = self.buffer().slice(line.start..at).into_owned();
             if let Some(r) = smart_punct::replacement(c, &before) {
-                let from = before.char_indices().rev().nth(r.back - 1).map_or(at, |(i, _)| line.start + i);
+                let from = before
+                    .char_indices()
+                    .rev()
+                    .nth(r.back - 1)
+                    .map_or(at, |(i, _)| line.start + i);
                 let with = r.with.to_string();
-                let tx = Transaction::single(Edit::replace(from..at, with.clone())).with_selection(Selection::caret(from + with.len()));
+                let tx = Transaction::single(Edit::replace(from..at, with.clone()))
+                    .with_selection(Selection::caret(from + with.len()));
                 self.apply(tx, EditKind::Type);
                 return;
             }
@@ -157,13 +195,17 @@ impl Engine {
         if !sel.is_empty() {
             return false;
         }
-        let (Some(a), Some(b)) = (self.char_before(sel.head), self.char_after(sel.head)) else { return false };
-        let paired = auto_pair::pairing(a, None, false).is_some_and(|p| p.insert.chars().nth(1) == Some(b) && p.insert.chars().count() == 2);
+        let (Some(a), Some(b)) = (self.char_before(sel.head), self.char_after(sel.head)) else {
+            return false;
+        };
+        let paired = auto_pair::pairing(a, None, false)
+            .is_some_and(|p| p.insert.chars().nth(1) == Some(b) && p.insert.chars().count() == 2);
         if !paired {
             return false;
         }
         let r = sel.head - a.len_utf8()..sel.head + b.len_utf8();
-        let tx = Transaction::single(Edit::replace(r.clone(), "")).with_selection(Selection::caret(r.start));
+        let tx = Transaction::single(Edit::replace(r.clone(), ""))
+            .with_selection(Selection::caret(r.start));
         self.apply(tx, EditKind::Other);
         true
     }

@@ -23,7 +23,9 @@ impl Engine {
             return false;
         }
         let at = self.buffer().selection().head;
-        let Some(leaf) = self.table_at(at) else { return false };
+        let Some(leaf) = self.table_at(at) else {
+            return false;
+        };
         let table = self.buffer().slice(leaf.range.clone()).into_owned();
         let mut lines: Vec<String> = table.split('\n').map(str::to_owned).collect();
         // 光标所在行与列。
@@ -39,9 +41,16 @@ impl Engine {
         if is_delimiter(&lines[row]) {
             return false;
         }
-        let col = cells(&lines[row]).iter().position(|c| rel - start <= c.segment.end).unwrap_or(0);
+        let col = cells(&lines[row])
+            .iter()
+            .position(|c| rel - start <= c.segment.end)
+            .unwrap_or(0);
         let width = cells(&lines[0]).len();
-        let data: Vec<Vec<&str>> = text.trim_end_matches(['\n', '\r']).lines().map(|l| l.trim_end_matches('\r').split('\t').collect()).collect();
+        let data: Vec<Vec<&str>> = text
+            .trim_end_matches(['\n', '\r'])
+            .lines()
+            .map(|l| l.trim_end_matches('\r').split('\t').collect())
+            .collect();
         let mut line = row;
         let mut last = (row, col);
         for values in &data {
@@ -70,7 +79,8 @@ impl Engine {
             before + cs.get(last.1).map_or(0, |c| c.content.end)
         };
         let base = leaf.range.start;
-        let tx = Transaction::single(Edit::replace(leaf.range, new)).with_selection(Selection::caret(base + caret));
+        let tx = Transaction::single(Edit::replace(leaf.range, new))
+            .with_selection(Selection::caret(base + caret));
         self.apply(tx, EditKind::Other);
         true
     }
@@ -88,7 +98,9 @@ impl Engine {
             return None;
         }
         let range = sel.range();
-        let table = self.table_at(range.start).or_else(|| self.table_at(range.end))?;
+        let table = self
+            .table_at(range.start)
+            .or_else(|| self.table_at(range.end))?;
         let block = table.range.clone();
         let text = self.buffer().slice(block.clone()).into_owned();
         let body = text.trim_end_matches(['\n', '\r']);
@@ -105,7 +117,9 @@ impl Engine {
     pub(crate) fn cut_table_selection(&mut self, range: std::ops::Range<usize>) -> bool {
         use antheia_md::table_cut::{Cut, cut};
         let leaf = |at| self.table_at(at);
-        let Some(table) = leaf(range.start).or_else(|| leaf(range.end)) else { return false };
+        let Some(table) = leaf(range.start).or_else(|| leaf(range.end)) else {
+            return false;
+        };
         let block = table.range.clone();
         let text = self.buffer().slice(block.clone()).into_owned();
         let body = text.trim_end_matches(['\n', '\r']);
@@ -128,7 +142,11 @@ impl Engine {
         if range.start < span.start {
             edits.push(Edit::delete(range.start..span.start));
         }
-        let caret = if range.start < span.start { caret - (span.start - range.start) } else { caret };
+        let caret = if range.start < span.start {
+            caret - (span.start - range.start)
+        } else {
+            caret
+        };
         // 整表删除时已经带走了表格后的换行，伸出去的部分从那之后算起，免得两段重叠。
         let tail = edit.range.end.max(span.end);
         edits.push(edit);

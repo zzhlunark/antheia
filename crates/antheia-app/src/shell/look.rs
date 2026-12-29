@@ -27,7 +27,11 @@ pub(crate) fn hover(t: &Theme) -> Color {
 /// 由应用主题生成 cpui 主题：控件的颜色、圆角、尺寸都按我们的令牌来。
 pub(crate) fn ui_theme(t: &Theme, base_font: f32) -> cpui::Theme {
     let dark = t.bg.is_dark();
-    let mut u = if dark { cpui::Theme::dark() } else { cpui::Theme::light() };
+    let mut u = if dark {
+        cpui::Theme::dark()
+    } else {
+        cpui::Theme::light()
+    };
     u.background = rgb(t.bg);
     u.foreground = rgb(t.text);
     u.surface = rgb(t.surface);
@@ -60,7 +64,11 @@ pub(crate) fn ui_theme(t: &Theme, base_font: f32) -> cpui::Theme {
     u.control_height = 30.0;
     u.row_height = 26.0;
     // cpui 自带的过渡（悬停底色、按下、焦点）用 MICRO；其余动效都显式取令牌。
-    u.motion = if antheia_theme::motion::reduced() { 0.0 } else { antheia_theme::motion::MICRO.as_secs_f32() };
+    u.motion = if antheia_theme::motion::reduced() {
+        0.0
+    } else {
+        antheia_theme::motion::MICRO.as_secs_f32()
+    };
     let _ = base_font;
     u
 }
@@ -114,6 +122,10 @@ pub(crate) fn icon(name: &str) -> IconName {
         "link" => I::Link,
         "superscript" => I::Sigma,
         "quote" => I::Quote,
+        "quote-card" => I::QuoteCard,
+        "align-left" => I::AlignLeft,
+        "align-center" => I::AlignCenter,
+        "align-right" => I::AlignRight,
         "list" => I::List,
         "list-ordered" => I::ListOrdered,
         "arrow-up-to-line" => I::ArrowUp,

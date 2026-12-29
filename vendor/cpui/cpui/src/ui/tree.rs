@@ -523,7 +523,8 @@ impl<T> TreeUi<'_, '_, T> {
     fn flush(&mut self) {
         let h = std::mem::take(&mut self.skipped);
         if h > 0.0 {
-            self.ui.leaf(Style::default().w_fill().h(h), (0.0, 0.0), Content::Box);
+            self.ui
+                .leaf(Style::default().w_fill().h(h), (0.0, 0.0), Content::Box);
         }
     }
 }
@@ -878,8 +879,11 @@ impl<'a, T: PartialEq + Hash> TreeItem<'_, '_, 'a, T> {
             ui.nested(id, |ui| {
                 // A line down from each open ancestor's arrow.
                 for _ in 0..tree.depth {
-                    let guide =
-                        Style::row().w(INDENT).self_stretch().items_stretch().pl(ARROW / 2.0);
+                    let guide = Style::row()
+                        .w(INDENT)
+                        .self_stretch()
+                        .items_stretch()
+                        .pl(ARROW / 2.0);
                     ui.open(guide, Content::Box);
                     ui.leaf(
                         Style::default().w(1).bg(t.border),

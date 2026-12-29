@@ -8,27 +8,35 @@ use super::controls::{icon_button, vsep};
 use super::look::rgb;
 use super::view_mode::ViewMode;
 
-const TOOLS: &[Cmd] = &[Bold, Italic, Strike, Code, Highlight, InsertLink];
+const TOOLS: &[Cmd] = &[Bold, Italic, Strike, Code, Highlight, InsertLink, QuoteCard];
 const H: f32 = 34.0;
 
 impl Workbench {
     pub(crate) fn selection_bar(&mut self, ui: &mut Ui<'_>) {
-        if self.mode != ViewMode::Edit || self.menu.is_some() || self.palette.is_some() || self.confirm.is_some() || self.link_dialog.is_some() {
+        if self.mode != ViewMode::Edit
+            || self.menu.is_some()
+            || self.palette.is_some()
+            || self.confirm.is_some()
+            || self.link_dialog.is_some()
+            || self.card.is_some()
+        {
             return;
         }
         let e = self.editor();
         if e.spot() == antheia_engine::Spot::Block {
             return;
         }
-        let Some(((x, top), (_, bottom))) = e.selection_box() else { return };
+        let Some(((x, top), (_, bottom))) = e.selection_box() else {
+            return;
+        };
         let t = self.theme.clone();
         let above = top - H - 8.0;
         let y = if above < 90.0 { bottom + 8.0 } else { above };
         let k = super::controls::appear(ui, "selbar-in");
         let mut run = None;
         let mut more = None;
-        // 浮条约 220 宽：贴着选区起点，别出右边界。
-        let x = x.min(ui.window_size().0 - 230.0).max(8.0);
+        // 浮条约 250 宽：贴着选区起点，别出右边界。
+        let x = x.min(ui.window_size().0 - 260.0).max(8.0);
         ui.overlay(Place::At(x, y + 4.0 * (1.0 - k)))
             .flex_row()
             .h(H)
@@ -42,7 +50,8 @@ impl Workbench {
             .opacity(k)
             .children(|ui| {
                 for &cmd in TOOLS {
-                    if icon_button(ui, &t, cmd.icon(), &cmd.label_with_key(), 26.0, false).clicked() {
+                    if icon_button(ui, &t, cmd.icon(), &cmd.label_with_key(), 26.0, false).clicked()
+                    {
                         run = Some(cmd);
                     }
                 }

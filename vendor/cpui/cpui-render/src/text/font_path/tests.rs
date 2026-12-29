@@ -44,7 +44,9 @@ fn check_tells_a_missing_font_from_one_that_cannot_be_drawn() {
 #[cfg(target_os = "macos")]
 #[test]
 fn coretext_finds_the_system_monospace_font() {
-    let found = FontSpec::Name("Menlo".into()).resolve().expect("Menlo ships with macOS");
+    let found = FontSpec::Name("Menlo".into())
+        .resolve()
+        .expect("Menlo ships with macOS");
     assert!(found.path.to_string_lossy().contains("Menlo"));
     // A family name gives the regular face; a PostScript name picks the face in a collection.
     assert_eq!(found.postscript.as_deref(), Some("Menlo-Regular"));
@@ -64,7 +66,9 @@ fn coretext_does_not_report_a_substitute_as_a_hit() {
 #[cfg(target_os = "macos")]
 #[test]
 fn coretext_accepts_localized_family_names() {
-    let found = FontSpec::Name("苹方-简".into()).resolve().expect("PingFang ships with macOS");
+    let found = FontSpec::Name("苹方-简".into())
+        .resolve()
+        .expect("PingFang ships with macOS");
     assert_eq!(found.postscript.as_deref(), Some("PingFangSC-Regular"));
 }
 
@@ -140,8 +144,9 @@ mod fontconfig {
             return;
         };
         for family in [test_fonts::LITERAL, test_fonts::OPTION] {
-            let found =
-                FontSpec::Name(family.into()).resolve().unwrap_or_else(|| panic!("{family:?}"));
+            let found = FontSpec::Name(family.into())
+                .resolve()
+                .unwrap_or_else(|| panic!("{family:?}"));
             assert_eq!(found.path, isolated.regular(family), "{family:?}");
         }
     }

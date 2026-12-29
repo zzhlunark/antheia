@@ -98,7 +98,11 @@ fn hovering_opens_a_submenu_and_moving_to_another_row_switches() {
         "a disabled submenu does not open"
     );
     // The arrow is at the end of the row.
-    let row = harness.get(Role::MenuItem, "Open Recent").node.bounds().unwrap();
+    let row = harness
+        .get(Role::MenuItem, "Open Recent")
+        .node
+        .bounds()
+        .unwrap();
     hover_at(
         &mut harness,
         (row.x1 as f32 - 13.0, (row.y0 + row.y1) as f32 / 2.0),

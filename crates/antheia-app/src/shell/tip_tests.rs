@@ -8,7 +8,14 @@ const MS: Duration = Duration::from_millis(1);
 
 /// 测试用的一帧：默认指针静止在 (1, 1)。
 fn at(t0: Instant, ms: u64, hover: Option<u32>) -> Sense<u32> {
-    Sense { now: t0 + MS * ms as u32, hover, pointer: Some((1.0, 1.0)), press: false, blocked: false, typed: false }
+    Sense {
+        now: t0 + MS * ms as u32,
+        hover,
+        pointer: Some((1.0, 1.0)),
+        press: false,
+        blocked: false,
+        typed: false,
+    }
 }
 
 fn shown(t: &Tips<u32>) -> Option<u32> {

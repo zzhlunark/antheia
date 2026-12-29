@@ -29,10 +29,20 @@ pub fn wordmark(rgb: [u8; 3], px: u32) -> Option<Bitmap> {
     if let Some((.., b)) = cache.iter().find(|(c, h, _)| *c == rgb && *h == px) {
         return Some(b.clone());
     }
-    let mask = MASK.get_or_init(|| image::load_from_memory(WORDMARK).ok().map(|i| i.to_luma8())).as_ref()?;
+    let mask = MASK
+        .get_or_init(|| image::load_from_memory(WORDMARK).ok().map(|i| i.to_luma8()))
+        .as_ref()?;
     let w = (px as f32 * mask.width() as f32 / mask.height() as f32).round() as u32;
-    let small = image::imageops::resize(mask, w.max(1), px.max(1), image::imageops::FilterType::Lanczos3);
-    let rgba: Vec<u8> = small.pixels().flat_map(|p| [rgb[0], rgb[1], rgb[2], p.0[0]]).collect();
+    let small = image::imageops::resize(
+        mask,
+        w.max(1),
+        px.max(1),
+        image::imageops::FilterType::Lanczos3,
+    );
+    let rgba: Vec<u8> = small
+        .pixels()
+        .flat_map(|p| [rgb[0], rgb[1], rgb[2], p.0[0]])
+        .collect();
     let bitmap = Bitmap::from_rgba(small.width(), small.height(), rgba)?;
     if cache.len() >= 4 {
         cache.remove(0);

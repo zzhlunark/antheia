@@ -42,7 +42,12 @@ impl Notes {
                     let options = Options::new("Notes").size(420, 320);
                     ui.open_window(Notes::note_window(id), options);
                 }
-                if ui.button("Settings").icon(IconName::Settings).outline().clicked() {
+                if ui
+                    .button("Settings")
+                    .icon(IconName::Settings)
+                    .outline()
+                    .clicked()
+                {
                     let options = Options::new("Settings").size(360, 260).resizable(false);
                     ui.open_window(Window::named("settings"), options);
                 }
@@ -50,7 +55,8 @@ impl Notes {
             let open = (self.notes.iter())
                 .filter(|note| ui.is_window_open(Notes::note_window(note.id)))
                 .count();
-            ui.text(format_args!("{} notes, {open} open", self.notes.len())).muted();
+            ui.text(format_args!("{} notes, {open} open", self.notes.len()))
+                .muted();
             for note in &self.notes {
                 ui.key(note.id, |ui| {
                     ui.card().children(|ui| {
@@ -75,7 +81,9 @@ impl Notes {
         ui.set_title(&note.title);
         ui.column().fill().p(16).gap(10).children(|ui| {
             ui.text_input(&mut note.title).placeholder("Title");
-            ui.text_input(&mut note.body).placeholder("Body").multiline(8);
+            ui.text_input(&mut note.body)
+                .placeholder("Body")
+                .multiline(8);
             ui.row().w_fill().justify_end().children(|ui| {
                 if ui.button("Done").primary().clicked() {
                     ui.close_window();
@@ -101,7 +109,12 @@ impl Notes {
                 }
             });
         });
-        ui.row().w_fill().px(20).pb(20).justify_end().children(|ui| {
+        ui.row()
+            .w_fill()
+            .px(20)
+            .pb(20)
+            .justify_end()
+            .children(|ui| {
             if ui.button("Done").primary().clicked() {
                 ui.close_window();
             }

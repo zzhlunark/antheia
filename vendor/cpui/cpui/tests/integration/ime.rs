@@ -28,10 +28,14 @@ struct Notes {
 
 impl App for Notes {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(320)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(320))
+            .children(|ui| {
             let (drawn, caret) = (&mut self.drawn, self.caret);
             let editor = ui.canvas(280, 24).ime().aria_label("Note").paint(|p| {
-                *drawn = p.ime().map(|ime| ime.preedit().to_owned()).unwrap_or_default();
+                    *drawn = p
+                        .ime()
+                        .map(|ime| ime.preedit().to_owned())
+                        .unwrap_or_default();
                 if caret {
                     p.ime_caret(Rect::new(40.0, 2.0, 1.0, 20.0));
                 }
@@ -42,7 +46,11 @@ impl App for Notes {
             if ui.key_pressed_on(&editor, Key::Backspace) {
                 self.note.pop();
             }
-            let doc = ui.custom_area(DOC, 280, 24).ime().aria_label("Doc").response();
+                let doc = ui
+                    .custom_area(DOC, 280, 24)
+                    .ime()
+                    .aria_label("Doc")
+                    .response();
             self.composed.clear();
             if let Some(ime) = ui.ime_on(&doc) {
                 self.doc.push_str(ime.text());
@@ -156,7 +164,10 @@ fn text_and_editing_keys_reach_only_the_focused_widget() {
     );
     let area = out.ime_area.unwrap();
     assert!(
-        harness.only(Role::TextInput).rect().contains(area.x, area.y),
+        harness
+            .only(Role::TextInput)
+            .rect()
+            .contains(area.x, area.y),
         "{area:?}"
     );
     harness.type_text("c");

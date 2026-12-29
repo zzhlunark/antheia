@@ -96,7 +96,13 @@ fn bold_toggles_like_a_word_processor() {
 
 #[test]
 fn toggling_twice_restores_the_line() {
-    for (line, sel) in [("他说“你好”。", 6..18), ("a **b** c d", 0..11), ("一二三四五", 3..9), ("- 列表**项**目", 2..18), ("> 引用~~删~~", 2..15)] {
+    for (line, sel) in [
+        ("他说“你好”。", 6..18),
+        ("a **b** c d", 0..11),
+        ("一二三四五", 3..9),
+        ("- 列表**项**目", 2..18),
+        ("> 引用~~删~~", 2..15),
+    ] {
         for mark in ["**", "*", "~~"] {
             // 选区里本来一半有一半没有的，按两次会变成全没有，不在这里比。
             if line.contains(mark) {
@@ -110,7 +116,11 @@ fn toggling_twice_restores_the_line() {
             let mut twice = once.clone();
             twice.replace_range(u.range.clone(), &u.text);
             let plain = |s: &str| styled_plain(s);
-            assert_eq!(plain(&twice), plain(line), "{line:?} {mark} → {once:?} → {twice:?}");
+            assert_eq!(
+                plain(&twice),
+                plain(line),
+                "{line:?} {mark} → {once:?} → {twice:?}"
+            );
         }
     }
 }

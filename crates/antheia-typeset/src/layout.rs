@@ -65,7 +65,11 @@ impl Cx<'_, '_> {
         let mut previous_source = None;
         let mut below: Option<f32> = None;
         for block in blocks {
-            let (margin_top, margin_bottom) = if self.source_line_of.is_some() { (0.0, 0.0) } else { margins(block, self.base, env.depth > 0) };
+            let (margin_top, margin_bottom) = if self.source_line_of.is_some() {
+                (0.0, 0.0)
+            } else {
+                margins(block, self.base, env.depth > 0)
+            };
             if let Some(below) = below {
                 top += below.max(margin_top);
                 let blanks = self.blank_sources_between(previous_source, block_source_start(block));
@@ -143,7 +147,10 @@ impl Cx<'_, '_> {
             Block::Paragraph(inline) if inline.is_blank() => {
                 let source = inline.source_of(0).unwrap_or(inline.source);
                 let height = self.blank_lines(&[source], x, y, width, out);
-                Flow { height, first_baseline: None }
+                Flow {
+                    height,
+                    first_baseline: None,
+                }
             }
             Block::Paragraph(inline) => self.flow(inline, x, y, width, para, &mut out.items),
             Block::Heading(level, inline) => self.heading(*level, inline, x, y, width, env, out),
@@ -155,7 +162,10 @@ impl Cx<'_, '_> {
                     // 点图就进入编辑：光标移到图的源码开头。
                     Some(flow) => {
                         if let Some(source) = map.source(0).and_then(|s| u32::try_from(s).ok()) {
-                            out.items.push(Item::Spot { rect: Rect::new(x, y, width, flow.height), at: (self.chars, source) });
+                            out.items.push(Item::Spot {
+                                rect: Rect::new(x, y, width, flow.height),
+                                at: (self.chars, source),
+                            });
                         }
                         flow
                     }
@@ -177,22 +187,27 @@ impl Cx<'_, '_> {
             ),
             Block::Math(tex, source) => self.math_block(tex, *source, x, y, width, env, out),
             Block::Rule(at) => {
-                let h = rule_height(base);
-                out.items.push(Item::Fill {
-                    rect: Rect::new(x, y, width, h),
-                    color: self.colors.border,
-                    radius: 0.0,
-                });
-                // 分隔线上没有文字：点击分隔线及其上下各半个外边距时，光标移到它的原文处。
+                let line = rule_line(base);
+                crate::rule_items(
+                    self.rule,
+                    base,
+                    x,
+                    y,
+                    width,
+                    self.colors.muted,
+                    self.colors.link,
+                    &mut out.items,
+                );
+                // 点击分隔线这一行及其上下各半个外边距时，光标移到它的原文处。
                 if let Some(at) = at.and_then(|a| u32::try_from(a).ok()) {
-                    let reach = base * 0.75;
+                    let reach = base * 0.4375;
                     out.items.push(Item::Spot {
-                        rect: Rect::new(x, y - reach, width, h + reach * 2.0),
+                        rect: Rect::new(x, y - reach, width, line + reach * 2.0),
                         at: (self.chars, at),
                     });
                 }
                 Flow {
-                    height: h,
+                    height: line,
                     first_baseline: None,
                 }
             }
@@ -338,8 +353,13 @@ impl Cx<'_, '_> {
         let mut first_baseline = None;
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
-                if self.source_line_of.is_none() { top += base * LIST_GAP; }
-                let previous = items[..i].iter().rev().find_map(|item| item.blocks.iter().rev().find_map(block_source_end));
+                if self.source_line_of.is_none() {
+                    top += base * LIST_GAP;
+                }
+                let previous = items[..i]
+                    .iter()
+                    .rev()
+                    .find_map(|item| item.blocks.iter().rev().find_map(block_source_end));
                 let next = item.blocks.iter().find_map(block_source_start);
                 let blanks = self.blank_sources_between(previous, next);
                 top += self.blank_lines(&blanks, content_x, top, room, out);
@@ -390,7 +410,14 @@ impl Cx<'_, '_> {
     }
 
     /// 按源码行高排出各个空行，返回总高度。参数中的位置是各行相对顶层块的源文起点。
-    pub(crate) fn blank_lines(&mut self, blanks: &[usize], x: f32, y: f32, width: f32, out: &mut Out) -> f32 {
+    pub(crate) fn blank_lines(
+        &mut self,
+        blanks: &[usize],
+        x: f32,
+        y: f32,
+        width: f32,
+        out: &mut Out,
+    ) -> f32 {
         let size = (self.base * 0.92).round();
         let m = self.frame.metrics(FontKind::Mono, size);
         let row = Row {
@@ -415,28 +442,55 @@ impl Cx<'_, '_> {
 
 fn block_source_start(block: &Block) -> Option<usize> {
     match block {
-        Block::Paragraph(inline) | Block::Heading(_, inline) => inline.source_of(0).or(Some(inline.source)),
+        Block::Paragraph(inline) | Block::Heading(_, inline) => {
+            inline.source_of(0).or(Some(inline.source))
+        }
         Block::Code { map, .. } => map.source(0),
         Block::Math(_, source) => Some(*source),
         Block::Rule(Some(source)) => Some(*source),
-        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => blocks.iter().find_map(block_source_start),
-        Block::List(_, items) => items.iter().find_map(|item| item.blocks.iter().find_map(block_source_start)),
+        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => {
+            blocks.iter().find_map(block_source_start)
+        }
+        Block::List(_, items) => items
+            .iter()
+            .find_map(|item| item.blocks.iter().find_map(block_source_start)),
         Block::Table(_, rows, _) => rows.iter().flatten().find_map(|cell| cell.source_of(0)),
-        Block::Details { summary, blocks, .. } => summary.source_of(0).or_else(|| blocks.iter().find_map(block_source_start)),
+        Block::Details {
+            summary, blocks, ..
+        } => summary
+            .source_of(0)
+            .or_else(|| blocks.iter().find_map(block_source_start)),
         Block::Rule(None) => None,
     }
 }
 
 fn block_source_end(block: &Block) -> Option<usize> {
     match block {
-        Block::Paragraph(inline) | Block::Heading(_, inline) => inline.source_of(inline.text.len().saturating_sub(1)).or(Some(inline.source)),
+        Block::Paragraph(inline) | Block::Heading(_, inline) => inline
+            .source_of(inline.text.len().saturating_sub(1))
+            .or(Some(inline.source)),
         Block::Code { text, map, .. } => map.source(text.len()),
         Block::Math(text, source) => Some(source.saturating_add(text.len())),
         Block::Rule(Some(source)) => Some(*source),
-        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => blocks.iter().rev().find_map(block_source_end),
-        Block::List(_, items) => items.iter().rev().find_map(|item| item.blocks.iter().rev().find_map(block_source_end)),
-        Block::Table(_, rows, _) => rows.iter().rev().flat_map(|row| row.iter().rev()).find_map(|cell| cell.source_of(cell.text.len().saturating_sub(1))),
-        Block::Details { summary, blocks, .. } => blocks.iter().rev().find_map(block_source_end).or_else(|| summary.source_of(summary.text.len().saturating_sub(1))),
+        Block::Quote(_, blocks) | Block::Footnote(_, blocks) => {
+            blocks.iter().rev().find_map(block_source_end)
+        }
+        Block::List(_, items) => items
+            .iter()
+            .rev()
+            .find_map(|item| item.blocks.iter().rev().find_map(block_source_end)),
+        Block::Table(_, rows, _) => rows
+            .iter()
+            .rev()
+            .flat_map(|row| row.iter().rev())
+            .find_map(|cell| cell.source_of(cell.text.len().saturating_sub(1))),
+        Block::Details {
+            summary, blocks, ..
+        } => blocks
+            .iter()
+            .rev()
+            .find_map(block_source_end)
+            .or_else(|| summary.source_of(summary.text.len().saturating_sub(1))),
         Block::Rule(None) => None,
     }
 }

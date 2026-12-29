@@ -9,14 +9,15 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
-use windows::core::BOOL;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumThreadWindows, HTCLIENT, HTMAXBUTTON, IsWindowVisible, IsZoomed, SW_MAXIMIZE, SW_RESTORE, ShowWindow, WM_MOUSEMOVE, WM_NCHITTEST,
-    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
+    EnumThreadWindows, HTCLIENT, HTMAXBUTTON, IsWindowVisible, IsZoomed, SW_MAXIMIZE, SW_RESTORE,
+    ShowWindow, WM_MOUSEMOVE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
+    WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
 };
+use windows::core::BOOL;
 
 /// 已挂上子类的窗口。
 static HWND_: AtomicIsize = AtomicIsize::new(0);
@@ -41,7 +42,11 @@ pub fn set_max_button(rect: (f32, f32, f32, f32), waker: Option<cpui::Waker>) {
     *WAKER.lock().unwrap() = waker;
     unsafe {
         let mut found = HWND::default();
-        let _ = EnumThreadWindows(GetCurrentThreadId(), Some(pick), LPARAM(&mut found as *mut HWND as isize));
+        let _ = EnumThreadWindows(
+            GetCurrentThreadId(),
+            Some(pick),
+            LPARAM(&mut found as *mut HWND as isize),
+        );
         if found == HWND::default() {
             return;
         }
@@ -71,7 +76,10 @@ fn set_hot(on: bool) {
 
 /// 屏幕坐标的点是否落在最大化按钮上。
 unsafe fn over_button(hwnd: HWND, lparam: LPARAM) -> bool {
-    let (x, y) = ((lparam.0 & 0xffff) as i16 as i32, ((lparam.0 >> 16) & 0xffff) as i16 as i32);
+    let (x, y) = (
+        (lparam.0 & 0xffff) as i16 as i32,
+        ((lparam.0 >> 16) & 0xffff) as i16 as i32,
+    );
     let mut p = POINT { x, y };
     unsafe {
         if !ScreenToClient(hwnd, &mut p).as_bool() {
@@ -79,12 +87,24 @@ unsafe fn over_button(hwnd: HWND, lparam: LPARAM) -> bool {
         }
         let scale = GetDpiForWindow(hwnd).max(96) as f32 / 96.0;
         let (l, t, r, b) = *BUTTON.lock().unwrap();
-        let r = RECT { left: (l * scale) as i32, top: (t * scale) as i32, right: (r * scale) as i32, bottom: (b * scale) as i32 };
+        let r = RECT {
+            left: (l * scale) as i32,
+            top: (t * scale) as i32,
+            right: (r * scale) as i32,
+            bottom: (b * scale) as i32,
+        };
         p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
     }
 }
 
-unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+unsafe extern "system" fn proc_(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
     unsafe {
         let is_max = wparam.0 == HTMAXBUTTON as usize;
         match msg {
@@ -106,7 +126,14 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             }
             WM_NCLBUTTONUP if is_max => {
                 if PRESSED.swap(false, Ordering::Relaxed) {
-                    let _ = ShowWindow(hwnd, if IsZoomed(hwnd).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
+                    let _ = ShowWindow(
+                        hwnd,
+                        if IsZoomed(hwnd).as_bool() {
+                            SW_RESTORE
+                        } else {
+                            SW_MAXIMIZE
+                        },
+                    );
                 }
                 return LRESULT(0);
             }

@@ -11,7 +11,11 @@ fn caret_never_enters_list_markers() {
     e.enter(false);
     let p = e.phantom().unwrap();
     e.move_horizontal(true, Step::Char, false);
-    assert_eq!(e.buffer().selection().head, p + 4, "从断口往右直接到下一项的字前");
+    assert_eq!(
+        e.buffer().selection().head,
+        p + 4,
+        "从断口往右直接到下一项的字前"
+    );
     // 往左回到行首外框时落到上一行末尾。
     e.move_horizontal(false, Step::Char, false);
     assert_eq!(e.buffer().selection().head, p - 1);
@@ -43,7 +47,11 @@ fn emptying_the_paragraph_between_lists_goes_back_to_phantom() {
     e.enter(false);
     e.enter(false);
     e.insert_text("中");
-    assert!(e.buffer().text().contains("\n\n中\n\n16. c"), "{:?}", e.buffer().text());
+    assert!(
+        e.buffer().text().contains("\n\n中\n\n16. c"),
+        "{:?}",
+        e.buffer().text()
+    );
     e.backspace();
     relayout(&mut e);
     assert_eq!(e.buffer().text(), t, "删空之后原文回到原样，不留空行");
@@ -69,7 +77,10 @@ fn shows_list_number(e: &Engine) -> bool {
             typeset::Item::Text { text, .. } => {
                 let t = text.trim();
                 let d = t.bytes().take_while(u8::is_ascii_digit).count();
-                d > 0 && matches!(t.as_bytes().get(d), Some(b'.' | b')')) && t.as_bytes().get(d + 1) == Some(&b' ') && t.get(..d + 2).is_some_and(|p| !plain.contains(p))
+                d > 0
+                    && matches!(t.as_bytes().get(d), Some(b'.' | b')'))
+                    && t.as_bytes().get(d + 1) == Some(&b' ')
+                    && t.get(..d + 2).is_some_and(|p| !plain.contains(p))
             }
             _ => false,
         })
@@ -86,8 +97,14 @@ fn random_keys_keep_invariants() {
         "10. 十\n11. 十一\n\n中间\n\n12. 十二",
     ];
     // 平时跑固定的种子；ANTHEIA_FUZZ_SEED 换种子、ANTHEIA_FUZZ_ROUNDS 加轮数，用来多找问题。
-    let mut seed = std::env::var("ANTHEIA_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x9E37_79B9_7F4A_7C15u64);
-    let rounds = std::env::var("ANTHEIA_FUZZ_ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(300);
+    let mut seed = std::env::var("ANTHEIA_FUZZ_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0x9E37_79B9_7F4A_7C15u64);
+    let rounds = std::env::var("ANTHEIA_FUZZ_ROUNDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(300);
     let mut rand = |n: u64| {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -97,7 +114,10 @@ fn random_keys_keep_invariants() {
     for doc in docs {
         for round in 0..rounds {
             let start = rand(doc.len() as u64 + 1) as usize;
-            let start = (0..=start).rev().find(|&i| doc.is_char_boundary(i)).unwrap();
+            let start = (0..=start)
+                .rev()
+                .find(|&i| doc.is_char_boundary(i))
+                .unwrap();
             let mut e = open(doc, start);
             let mut log = Vec::new();
             for _ in 0..60 {
@@ -106,15 +126,25 @@ fn random_keys_keep_invariants() {
                 step(&mut e, k);
                 relayout(&mut e);
                 let head = e.buffer().selection().head;
-                assert!(e.is_stop(head), "光标不在落点上：{doc:?} 第 {round} 轮 {log:?} 文本 {:?} 光标 {head}", e.buffer().text());
+                assert!(
+                    e.is_stop(head),
+                    "光标不在落点上：{doc:?} 第 {round} 轮 {log:?} 文本 {:?} 光标 {head}",
+                    e.buffer().text()
+                );
                 if shows_list_number(&e) {
                     dump(&e);
-                    panic!("露出了列表序号：{doc:?} 起点 {start} {log:?} {:?}", e.buffer().text());
+                    panic!(
+                        "露出了列表序号：{doc:?} 起点 {start} {log:?} {:?}",
+                        e.buffer().text()
+                    );
                 }
                 assert!(!e.buffer().text().contains("<strong>"), "{log:?}");
                 if shows_quote_marker(&e) {
                     dump(&e);
-                    panic!("露出了引用标记：{doc:?} 起点 {start} {log:?} {:?}", e.buffer().text());
+                    panic!(
+                        "露出了引用标记：{doc:?} 起点 {start} {log:?} {:?}",
+                        e.buffer().text()
+                    );
                 }
             }
             while e.undo().is_some() {}
@@ -122,7 +152,6 @@ fn random_keys_keep_invariants() {
         }
     }
 }
-
 
 /// 排出来的字里有没有以 `> ` 开头的（引用标记只画成竖条）。
 fn shows_quote_marker(e: &Engine) -> bool {
@@ -137,11 +166,24 @@ fn shows_quote_marker(e: &Engine) -> bool {
 /// 出错时打出排好的每段字，方便看。
 fn dump(e: &Engine) {
     let laid = e.laid().unwrap();
-    eprintln!("{:?} 光标 {:?} 实时块 {:?}", e.buffer().text(), e.buffer().selection(), e.live_leaf().map(|l| l.leaf));
+    eprintln!(
+        "{:?} 光标 {:?} 实时块 {:?}",
+        e.buffer().text(),
+        e.buffer().selection(),
+        e.live_leaf().map(|l| l.leaf)
+    );
     for (i, (_, b)) in laid.blocks.iter().enumerate() {
         for it in &b.items {
-            if let typeset::Item::Text { x, baseline, text, .. } = it {
-                eprintln!("  y{} x{} {:?}", (laid.tops[i] + baseline) as i32, *x as i32, text);
+            if let typeset::Item::Text {
+                x, baseline, text, ..
+            } = it
+            {
+                eprintln!(
+                    "  y{} x{} {:?}",
+                    (laid.tops[i] + baseline) as i32,
+                    *x as i32,
+                    text
+                );
             }
         }
     }
@@ -179,7 +221,11 @@ fn replay(doc: &str, start: usize, keys: &[u64]) {
     for &k in keys {
         step(&mut e, k);
         relayout(&mut e);
-        eprintln!("{k:>2} {:?} @{}", e.buffer().text(), e.buffer().selection().head);
+        eprintln!(
+            "{k:>2} {:?} @{}",
+            e.buffer().text(),
+            e.buffer().selection().head
+        );
     }
 }
 
@@ -193,8 +239,14 @@ fn random_keys_never_panic() {
         "- a\n- b\n\n> 引用\n\n```\ncode\n```\n\n---\n\n尾",
         "",
     ];
-    let mut seed = std::env::var("ANTHEIA_FUZZ_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x2545_F491_4F6C_DD1Du64);
-    let rounds = std::env::var("ANTHEIA_FUZZ_ROUNDS").ok().and_then(|s| s.parse().ok()).unwrap_or(200);
+    let mut seed = std::env::var("ANTHEIA_FUZZ_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0x2545_F491_4F6C_DD1Du64);
+    let rounds = std::env::var("ANTHEIA_FUZZ_ROUNDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200);
     let mut rand = |n: u64| {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -204,7 +256,10 @@ fn random_keys_never_panic() {
     for doc in docs {
         for _ in 0..rounds {
             let start = rand(doc.len() as u64 + 1) as usize;
-            let start = (0..=start).rev().find(|&i| doc.is_char_boundary(i)).unwrap();
+            let start = (0..=start)
+                .rev()
+                .find(|&i| doc.is_char_boundary(i))
+                .unwrap();
             let mut e = open(doc, start);
             for _ in 0..40 {
                 match rand(24) {
@@ -228,4 +283,3 @@ fn random_keys_never_panic() {
         }
     }
 }
-

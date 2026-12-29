@@ -34,7 +34,12 @@ const DEAD: f32 = 10.0;
 
 impl AutoScroll {
     pub fn new(x: f32, y: f32) -> Self {
-        AutoScroll { origin: (x, y), y, held: false, last: Instant::now() }
+        AutoScroll {
+            origin: (x, y),
+            y,
+            held: false,
+            last: Instant::now(),
+        }
     }
 
     /// 指针移动。按着中键拖出一段后记为「按住模式」。
@@ -56,15 +61,35 @@ impl AutoScroll {
     }
 
     /// 起点处的标记：一个圆，上下各一个小三角，中心一个点。
-    pub fn paint(&self, frame: &mut Frame<'_>, palette: &Palette, bg: antheia_engine::typeset::Color, clip: Rect) {
+    pub fn paint(
+        &self,
+        frame: &mut Frame<'_>,
+        palette: &Palette,
+        bg: antheia_engine::typeset::Color,
+        clip: Rect,
+    ) {
         let (x, y) = self.origin;
         let r = 13.0;
-        frame.rect_clipped(Rect::new(x - r, y - r, r * 2.0, r * 2.0), r, color(bg.alpha(0.92)), clip);
-        frame.stroke(&[cpui::Stroke::Circle(x, y, r - 0.5)], 1.0, color(palette.scrollbar.alpha(0.8)), clip);
+        frame.rect_clipped(
+            Rect::new(x - r, y - r, r * 2.0, r * 2.0),
+            r,
+            color(bg.alpha(0.92)),
+            clip,
+        );
+        frame.stroke(
+            &[cpui::Stroke::Circle(x, y, r - 0.5)],
+            1.0,
+            color(palette.scrollbar.alpha(0.8)),
+            clip,
+        );
         let ink = color(palette.scrollbar.alpha(0.95));
         frame.rect_clipped(Rect::new(x - 1.5, y - 1.5, 3.0, 3.0), 1.5, ink, clip);
         for up in [true, false] {
-            let (tip, base) = if up { (y - 8.0, y - 4.0) } else { (y + 8.0, y + 4.0) };
+            let (tip, base) = if up {
+                (y - 8.0, y - 4.0)
+            } else {
+                (y + 8.0, y + 4.0)
+            };
             frame.polygon(&[(x, tip), (x + 3.5, base), (x - 3.5, base)], ink, clip);
         }
     }

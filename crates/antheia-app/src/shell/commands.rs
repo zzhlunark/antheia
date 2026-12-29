@@ -11,6 +11,7 @@ use super::{Side, Workbench};
 pub(crate) enum Cmd {
     New,
     Open,
+    OpenFolder,
     Save,
     SaveAs,
     CloseTab,
@@ -78,6 +79,7 @@ pub(crate) enum Cmd {
     CropImage,
     Indent,
     Outdent,
+    QuoteCard,
 }
 
 use Cmd::*;
@@ -85,12 +87,76 @@ use Cmd::*;
 impl Cmd {
     /// 命令面板里列出的全部命令。
     pub const ALL: &'static [Cmd] = &[
-        New, Open, Save, SaveAs, CloseTab, NextTab, PrevTab, Find, Replace, ToggleSidebar, Outline, Files, ToggleTheme,
-        ExportHtml, ExportPdf, Bold, Italic, Code, Strike, Highlight, Heading1, Heading2, Heading3, Paragraph, Undo, Redo,
-        Cut, Copy, Paste, PastePlain, SelectAll, ZoomIn, ZoomOut, ZoomReset, ViewEdit, ViewSource, ViewSplit, ViewRead,
-        Settings, InsertTable, InsertImage, InsertLink, InsertCodeBlock, InsertMath, Quote,
-        BulletList, NumberedList, TaskList, RowAbove, RowBelow, ColumnLeft, ColumnRight, DeleteRow, DeleteColumn, OpenRecent,
-        HorizontalRule, Image25, Image50, Image75, Image100, ImageOriginal, CropImage, Indent, Outdent, Stats, History, NewWindow, CheckUpdate,
+        New,
+        Open,
+        OpenFolder,
+        Save,
+        SaveAs,
+        CloseTab,
+        NextTab,
+        PrevTab,
+        Find,
+        Replace,
+        ToggleSidebar,
+        Outline,
+        Files,
+        ToggleTheme,
+        ExportHtml,
+        ExportPdf,
+        Bold,
+        Italic,
+        Code,
+        Strike,
+        Highlight,
+        Heading1,
+        Heading2,
+        Heading3,
+        Paragraph,
+        Undo,
+        Redo,
+        Cut,
+        Copy,
+        Paste,
+        PastePlain,
+        SelectAll,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        ViewEdit,
+        ViewSource,
+        ViewSplit,
+        ViewRead,
+        Settings,
+        InsertTable,
+        InsertImage,
+        InsertLink,
+        InsertCodeBlock,
+        InsertMath,
+        Quote,
+        BulletList,
+        NumberedList,
+        TaskList,
+        RowAbove,
+        RowBelow,
+        ColumnLeft,
+        ColumnRight,
+        DeleteRow,
+        DeleteColumn,
+        OpenRecent,
+        HorizontalRule,
+        Image25,
+        Image50,
+        Image75,
+        Image100,
+        ImageOriginal,
+        CropImage,
+        Indent,
+        Outdent,
+        Stats,
+        History,
+        NewWindow,
+        CheckUpdate,
+        QuoteCard,
     ];
 
     /// 名称与快捷键。
@@ -98,6 +164,7 @@ impl Cmd {
         match self {
             New => ("新建", "Ctrl+N"),
             Open => ("打开…", "Ctrl+O"),
+            OpenFolder => ("打开文件夹…", "Ctrl+Shift+O"),
             Save => ("保存", "Ctrl+S"),
             SaveAs => ("另存为…", "Ctrl+Shift+S"),
             CloseTab => ("关闭标签", "Ctrl+W"),
@@ -165,6 +232,7 @@ impl Cmd {
             CropImage => ("裁剪图片（拖选保留区域，Enter 应用）", ""),
             Indent => ("增加缩进", "Ctrl+]"),
             Outdent => ("减少缩进", "Ctrl+["),
+            QuoteCard => ("金句卡…", "Ctrl+Shift+J"),
         }
     }
 
@@ -173,6 +241,7 @@ impl Cmd {
         match self {
             New | NewWindow => "file-plus",
             Open => "folder-open",
+            OpenFolder => "folder-plus",
             OpenRecent => "search",
             Save | SaveAs => "save",
             CloseTab => "x",
@@ -230,6 +299,7 @@ impl Cmd {
             CropImage => "crop",
             Indent => "arrow-right-to-line",
             Outdent => "arrow-left-to-line",
+            QuoteCard => "quote-card",
         }
     }
 
@@ -245,9 +315,34 @@ impl Cmd {
     pub fn needs_editor(self) -> bool {
         matches!(
             self,
-            Paste | PastePlain | InsertTable | InsertLink | InsertCodeBlock | InsertMath | Quote | BulletList | NumberedList
-                | TaskList | RowBelow | Heading1 | Heading2 | Heading3 | Paragraph | HorizontalRule | Indent | Outdent
-                | Bold | Italic | Code | Strike | Highlight | Undo | Redo | Cut | Copy | SelectAll
+            Paste
+                | PastePlain
+                | InsertTable
+                | InsertLink
+                | InsertCodeBlock
+                | InsertMath
+                | Quote
+                | BulletList
+                | NumberedList
+                | TaskList
+                | RowBelow
+                | Heading1
+                | Heading2
+                | Heading3
+                | Paragraph
+                | HorizontalRule
+                | Indent
+                | Outdent
+                | Bold
+                | Italic
+                | Code
+                | Strike
+                | Highlight
+                | Undo
+                | Redo
+                | Cut
+                | Copy
+                | SelectAll
         )
     }
 
@@ -309,19 +404,28 @@ impl Cmd {
             }
             New => w.new_tab(),
             Open => w.choose_files(ui),
+            OpenFolder => w.choose_folder(ui),
             Save => w.save(ui),
             SaveAs => w.save_as(ui),
             CloseTab => w.close_tab(w.active),
             NextTab | PrevTab => {
                 let n = w.tabs.len();
-                let next = if self == NextTab { (w.active + 1) % n } else { (w.active + n - 1) % n };
+                let next = if self == NextTab {
+                    (w.active + 1) % n
+                } else {
+                    (w.active + n - 1) % n
+                };
                 w.activate_tab(next);
             }
             Find => w.open_find(false),
             Replace => w.open_find(true),
             Palette => w.open_palette(false),
             ToggleSidebar => {
-                w.sidebar = if w.sidebar.is_some() { None } else { Some(Side::Outline) };
+                w.sidebar = if w.sidebar.is_some() {
+                    None
+                } else {
+                    Some(Side::Outline)
+                };
                 w.save_settings();
             }
             Outline => w.sidebar = Some(Side::Outline),
@@ -345,6 +449,7 @@ impl Cmd {
             History => w.open_history_current(),
             NewWindow => crate::platform::spawn_new_window(),
             CheckUpdate => w.check_update(),
+            QuoteCard => w.open_card(),
             CropImage => match w.editor_mut().start_crop() {
                 Err(e) => w.toast(e),
                 Ok(()) => w.toast("拖出要保留的区域，Enter 应用，Esc 取消"),

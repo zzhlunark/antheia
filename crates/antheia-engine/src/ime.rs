@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use antheia_text::{Edit, EditKind, Selection, Transaction};
 
-use crate::{Engine, Typing};
 use crate::engine::PendingParagraph;
+use crate::{Engine, Typing};
 
 /// 结束后还能被上屏文字替换的时间窗：远短于人的两次按键间隔。
 const ENDED_WINDOW: Duration = Duration::from_millis(60);
@@ -61,16 +61,28 @@ impl Ime {
         ok.then_some(e.range)
     }
 
-    fn replace(engine: &mut Engine, range: Range<usize>, text: &str, kind: EditKind) -> Range<usize> {
+    fn replace(
+        engine: &mut Engine,
+        range: Range<usize>,
+        text: &str,
+        kind: EditKind,
+    ) -> Range<usize> {
         let start = range.start;
-        let tx = Transaction::single(Edit::replace(range, text)).with_selection(Selection::caret(start + text.len()));
+        let tx = Transaction::single(Edit::replace(range, text))
+            .with_selection(Selection::caret(start + text.len()));
         engine.apply(tx, kind);
         start..start + text.len()
     }
 
     /// 组字更新：`range`（字节）为空时替换组字区（没有时替换选区）；`selected` 是组字串内的
     /// 光标或选区（字节，相对组字串）。
-    pub fn set_marked(&mut self, engine: &mut Engine, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>) {
+    pub fn set_marked(
+        &mut self,
+        engine: &mut Engine,
+        range: Option<Range<usize>>,
+        text: &str,
+        selected: Option<Range<usize>>,
+    ) {
         // 新的组字开始：上一段组字已按原样留在正文里。
         self.ended = None;
         // 在幽灵段落上开始组字：先让它变成真的段落，组字就在这个新段落里。
@@ -90,12 +102,16 @@ impl Ime {
             }
             return;
         }
-        if range.is_none() && self.marked.is_none()
+        if range.is_none()
+            && self.marked.is_none()
             && let Some(new) = engine.type_into_phantom(text)
         {
             self.marked = Some(new.clone());
             if let Some(sel) = selected {
-                engine.set_selection(Selection::new(new.start + sel.start.min(text.len()), new.start + sel.end.min(text.len())));
+                engine.set_selection(Selection::new(
+                    new.start + sel.start.min(text.len()),
+                    new.start + sel.end.min(text.len()),
+                ));
             }
             return;
         }
@@ -105,23 +121,41 @@ impl Ime {
         {
             self.marked = Some(new.clone());
             if let Some(sel) = selected {
-                engine.set_selection(Selection::new(new.start + sel.start.min(text.len()), new.start + sel.end.min(text.len())));
+                engine.set_selection(Selection::new(
+                    new.start + sel.start.min(text.len()),
+                    new.start + sel.end.min(text.len()),
+                ));
             }
             return;
         }
-        let range = range.or_else(|| self.marked.clone()).unwrap_or_else(|| engine.buffer().selection().range());
+        let range = range
+            .or_else(|| self.marked.clone())
+            .unwrap_or_else(|| engine.buffer().selection().range());
         let new = Self::replace(engine, range, text, EditKind::Type);
         self.marked = (!text.is_empty()).then_some(new.clone());
         if let Some(sel) = selected {
-            let (a, b) = (new.start + sel.start.min(text.len()), new.start + sel.end.min(text.len()));
+            let (a, b) = (
+                new.start + sel.start.min(text.len()),
+                new.start + sel.end.min(text.len()),
+            );
             engine.set_selection(Selection::new(a, b));
         }
     }
 
     /// 上屏（或普通键入）：替换 `range`、组字区，或刚结束的组字串；都没有时按键入处理。
-    pub fn commit(&mut self, engine: &mut Engine, range: Option<Range<usize>>, text: &str, typing: Typing) {
+    pub fn commit(
+        &mut self,
+        engine: &mut Engine,
+        range: Option<Range<usize>>,
+        text: &str,
+        typing: Typing,
+    ) {
         let marked = self.marked.take();
-        let ended = if range.is_none() && marked.is_none() { self.take_fresh_ended(engine) } else { None };
+        let ended = if range.is_none() && marked.is_none() {
+            self.take_fresh_ended(engine)
+        } else {
+            None
+        };
         self.ended = None;
         match range.or(marked).or(ended) {
             Some(r) => {
@@ -141,7 +175,12 @@ impl Ime {
     pub fn unmark(&mut self, engine: &Engine) {
         if let Some(r) = self.marked.take() {
             let text = engine.buffer().slice(r.clone()).into_owned();
-            self.ended = Some(Ended { range: r, text, generation: engine.buffer().generation(), at: Instant::now() });
+            self.ended = Some(Ended {
+                range: r,
+                text,
+                generation: engine.buffer().generation(),
+                at: Instant::now(),
+            });
         }
     }
 }

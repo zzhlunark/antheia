@@ -388,7 +388,13 @@ fn a_float_moves_by_its_offset() {
 fn wrapping_row_breaks_lines_and_grows_in_height() {
     let mut t = Tree::default();
     t.open(Style::column().w(100.0));
-    let row = t.open(Style::row().flex_wrap().gap(10.0).justify_start().items_start());
+    let row = t.open(
+        Style::row()
+            .flex_wrap()
+            .gap(10.0)
+            .justify_start()
+            .items_start(),
+    );
     let a = t.leaf(fixed(40.0, 10.0), (0.0, 0.0));
     let b = t.leaf(fixed(40.0, 20.0), (0.0, 0.0));
     let c = t.leaf(fixed(40.0, 10.0), (0.0, 0.0));
@@ -408,7 +414,13 @@ fn wrapping_row_breaks_lines_and_grows_in_height() {
 fn wrapping_row_shares_free_space_within_each_line() {
     let mut t = Tree::default();
     t.open(Style::column().w(100.0));
-    t.open(Style::row().flex_wrap().w_fill().justify_start().items_start());
+    t.open(
+        Style::row()
+            .flex_wrap()
+            .w_fill()
+            .justify_start()
+            .items_start(),
+    );
     let a = t.leaf(fixed(60.0, 10.0), (0.0, 0.0));
     let b = t.leaf(Style::default().w_fill().h(10.0), (20.0, 0.0));
     let c = t.leaf(Style::default().w_fill().h(10.0), (50.0, 0.0));
@@ -425,8 +437,9 @@ fn grid_fits_as_many_equal_columns_as_possible() {
         let mut t = Tree::default();
         t.open(Style::column().w(width));
         t.open(Style::grid(100.0).gap(20.0));
-        let cells: Vec<u32> =
-            (0..3).map(|_| t.leaf(Style::default().h(10.0), (30.0, 0.0))).collect();
+        let cells: Vec<u32> = (0..3)
+            .map(|_| t.leaf(Style::default().h(10.0), (30.0, 0.0)))
+            .collect();
         t.layout();
         cells.iter().map(|&c| rect(&t, c)).collect::<Vec<_>>()
     };
@@ -694,10 +707,14 @@ fn a_column_inside_a_baseline_row_uses_its_first_line() {
 fn free_space_is_spread_around_or_evenly() {
     let mut t = Tree::default();
     t.open(Style::row().w(100.0).justify_around());
-    let a: Vec<u32> = (0..2).map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0))).collect();
+    let a: Vec<u32> = (0..2)
+        .map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0)))
+        .collect();
     t.close();
     t.open(Style::row().w(100.0).justify_evenly());
-    let e: Vec<u32> = (0..2).map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0))).collect();
+    let e: Vec<u32> = (0..2)
+        .map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0)))
+        .collect();
     t.close();
     t.layout();
     // 60 free: 15 on each side.
@@ -732,8 +749,17 @@ fn an_aspect_ratio_sets_the_height_from_the_width_or_the_width_from_a_fixed_heig
 fn horizontal_and_vertical_gaps_can_differ() {
     let mut t = Tree::default();
     // Column gap 4, line gap 10.
-    t.open(Style::row().flex_wrap().w(50.0).gap(4.0).gap_y(10.0).items_start());
-    let cells: Vec<u32> = (0..3).map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0))).collect();
+    t.open(
+        Style::row()
+            .flex_wrap()
+            .w(50.0)
+            .gap(4.0)
+            .gap_y(10.0)
+            .items_start(),
+    );
+    let cells: Vec<u32> = (0..3)
+        .map(|_| t.leaf(fixed(20.0, 10.0), (0.0, 0.0)))
+        .collect();
     t.close();
     // Columns use the vertical gap, rows the horizontal.
     let column = t.open(Style::column().gap(2.0).gap_y(6.0));
@@ -754,7 +780,14 @@ fn horizontal_and_vertical_gaps_can_differ() {
 #[test]
 fn a_line_break_ends_the_line_and_what_grows_takes_only_its_rest() {
     let mut t = Tree::default();
-    t.open(Style::row().flex_wrap().w(100.0).gap(8.0).justify_start().items_start());
+    t.open(
+        Style::row()
+            .flex_wrap()
+            .w(100.0)
+            .gap(8.0)
+            .justify_start()
+            .items_start(),
+    );
     t.leaf(fixed(40.0, 10.0), (0.0, 0.0));
     let grow = t.leaf(
         Style::default().w(Sizing::Grow(1.0)).h(Sizing::Fixed(10.0)),
@@ -910,7 +943,10 @@ fn absolute_children_take_no_space_and_sit_by_their_insets() {
     );
     let cover = t.leaf(Style::default().absolute().inset(0.0), (0.0, 0.0));
     let centered = t.leaf(
-        fixed(10.0, 10.0).absolute().justify_self_center().self_center(),
+        fixed(10.0, 10.0)
+            .absolute()
+            .justify_self_center()
+            .self_center(),
         (0.0, 0.0),
     );
     let b = t.leaf(fixed(20.0, 20.0), (0.0, 0.0));

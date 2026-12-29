@@ -1,7 +1,7 @@
 [package]
 name = "cpui-test"
 description = "Tests for CPUI interfaces: drive an app without a window, find widgets by role and name, and compare what it draws with reference images."
-version = "0.4.1"
+version = "0.4.3"
 edition = "2024"
 rust-version = "1.89"
 publish = true
@@ -17,6 +17,6 @@ categories = ["gui", "development-tools::testing"]
 exclude = ["tests/"]
 
 [dependencies]
-cpui = { path = "../cpui", version = "0.4.1" }
+cpui = { path = "../cpui", version = "0.4.3" }
 # Reads and writes the PNG files of reference images.
-cpui-render = { path = "../cpui-render", version = "0.4.1" }
+cpui-render = { path = "../cpui-render", version = "0.4.3" }

@@ -31,27 +31,37 @@ impl Engine {
     /// 在列表中间的空项（原文 `line` 这一行）上回车：删掉这一项，光标落到断口的幽灵段落上。
     pub(crate) fn split_list_at(&mut self, line: std::ops::Range<usize>) {
         let end = (line.end + 1).min(self.buffer().len());
-        let tx = Transaction::single(Edit::delete(line.start..end)).with_selection(Selection::caret(line.start));
+        let tx = Transaction::single(Edit::delete(line.start..end))
+            .with_selection(Selection::caret(line.start));
         if self.apply(tx, EditKind::Other).is_some() {
             self.phantom = Some(line.start);
-            self.buffer_mut().set_selection(Selection::caret(line.start));
+            self.buffer_mut()
+                .set_selection(Selection::caret(line.start));
         }
     }
 
     /// 在幽灵段落上输入（打字、粘贴、输入法组字）：它变成真的段落。返回写进去的文字的范围。
     pub(crate) fn type_into_phantom(&mut self, text: &str) -> Option<std::ops::Range<usize>> {
         let sel = self.buffer().selection();
-        let at = self.phantom.filter(|&p| sel.is_empty() && sel.head == p && !text.is_empty())?;
+        let at = self
+            .phantom
+            .filter(|&p| sel.is_empty() && sel.head == p && !text.is_empty())?;
         let body = format!("\n{text}\n\n");
         let caret = at + 1 + text.len();
-        let tx = Transaction::single(Edit::insert(at, body)).with_selection(Selection::caret(caret));
+        let tx =
+            Transaction::single(Edit::insert(at, body)).with_selection(Selection::caret(caret));
         self.apply(tx, EditKind::Type)?;
         Some(at + 1..caret)
     }
 
     /// 在幽灵段落上按删除：不要这个断口了，光标到下一项开头。返回是否处理了。
     pub(crate) fn delete_phantom(&mut self) -> bool {
-        let Some(at) = self.phantom.filter(|&p| self.buffer().selection().head == p) else { return false };
+        let Some(at) = self
+            .phantom
+            .filter(|&p| self.buffer().selection().head == p)
+        else {
+            return false;
+        };
         self.phantom = None;
         let next = self.to_stop(at, Some(true));
         self.set_selection(Selection::caret(next));
@@ -73,7 +83,8 @@ impl Engine {
         let mut rest = b.slice(line.clone()).into_owned();
         rest.replace_range(range.start - line.start..range.end - line.start, "");
         let whole = b.slice(line.clone());
-        if !rest.trim().is_empty() || whole.trim().is_empty() || crate::stops::frame_len(&whole) > 0 {
+        if !rest.trim().is_empty() || whole.trim().is_empty() || crate::stops::frame_len(&whole) > 0
+        {
             return false;
         }
         let top_item = |l: usize| {
@@ -81,8 +92,12 @@ impl Engine {
             (!t.starts_with(char::is_whitespace) && crate::joins::list_item(&t)).then_some(())
         };
         let blank = |l: usize| b.slice(b.line_range(l)).trim().is_empty();
-        let Some(above) = (0..no).rev().find(|&l| !blank(l)) else { return false };
-        let Some(below) = (no + 1..b.line_count()).find(|&l| !blank(l)) else { return false };
+        let Some(above) = (0..no).rev().find(|&l| !blank(l)) else {
+            return false;
+        };
+        let Some(below) = (no + 1..b.line_count()).find(|&l| !blank(l)) else {
+            return false;
+        };
         if top_item(above).is_none() || top_item(below).is_none() {
             return false;
         }
@@ -99,7 +114,12 @@ impl Engine {
 
     /// 在幽灵段落上退格：不要这个断口了，光标回到上一项末尾。返回是否处理了。
     pub(crate) fn backspace_phantom(&mut self) -> bool {
-        let Some(at) = self.phantom.filter(|&p| self.buffer().selection().head == p) else { return false };
+        let Some(at) = self
+            .phantom
+            .filter(|&p| self.buffer().selection().head == p)
+        else {
+            return false;
+        };
         self.set_selection(Selection::caret(at.saturating_sub(1)));
         true
     }
@@ -115,8 +135,12 @@ fn item_start(item: &Item) -> Option<usize> {
 
 /// 把列表在 `at`（相对顶层块，下半段第一项的行首）处拆成上下两段；下半段沿用原文里的编号。
 pub(crate) fn split(block: &Block, text: &str, at: usize) -> Option<(Block, Block)> {
-    let Block::List(start, items) = block else { return None };
-    let k = items.iter().position(|i| item_start(i).is_some_and(|s| s >= at))?;
+    let Block::List(start, items) = block else {
+        return None;
+    };
+    let k = items
+        .iter()
+        .position(|i| item_start(i).is_some_and(|s| s >= at))?;
     if k == 0 {
         return None;
     }
@@ -125,7 +149,10 @@ pub(crate) fn split(block: &Block, text: &str, at: usize) -> Option<(Block, Bloc
         let digits: String = line.chars().take_while(char::is_ascii_digit).collect();
         Some(digits.parse().unwrap_or(first + k as u64))
     });
-    Some((Block::List(*start, items[..k].to_vec()), Block::List(number, items[k..].to_vec())))
+    Some((
+        Block::List(*start, items[..k].to_vec()),
+        Block::List(number, items[k..].to_vec()),
+    ))
 }
 
 /// 排带断口的列表：上半段、幽灵段落（有组字时排出组字）、下半段。返回排版和幽灵段落的光标框
@@ -159,7 +186,9 @@ pub(crate) fn lay_split(
         x = out.items[first..]
             .iter()
             .filter_map(|i| match i {
-                antheia_typeset::Item::Text { x, span: Some(s), .. } => Some(x + s.advances.iter().sum::<f32>()),
+                antheia_typeset::Item::Text {
+                    x, span: Some(s), ..
+                } => Some(x + s.advances.iter().sum::<f32>()),
                 _ => None,
             })
             .fold(0.0, f32::max);
@@ -168,7 +197,14 @@ pub(crate) fn lay_split(
     let slot = (x, y + (line_h - caret_h) / 2.0, caret_h);
     y += h;
     y += cx.block(lower, 0.0, y, width, env, &mut out).height;
-    let mut laid = LaidBlock::new(y, out.items, out.anchors, cx.text.as_str().into(), cx.chars, cx.memo.take_touched());
+    let mut laid = LaidBlock::new(
+        y,
+        out.items,
+        out.anchors,
+        cx.text.as_str().into(),
+        cx.chars,
+        cx.memo.take_touched(),
+    );
     laid.scrolls = out.scrolls;
     laid.preview = out.preview;
     (laid, slot)

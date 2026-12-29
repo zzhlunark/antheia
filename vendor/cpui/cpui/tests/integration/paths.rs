@@ -18,7 +18,11 @@ impl App for Shapes {
             // A square in a square, both clockwise.
             path.clear();
             for (a, b) in [(5.0, 55.0), (20.0, 40.0)] {
-                path.move_to(a, a).line_to(b, a).line_to(b, b).line_to(a, b).close();
+                path.move_to(a, a)
+                    .line_to(b, a)
+                    .line_to(b, b)
+                    .line_to(a, b)
+                    .close();
             }
             p.fill_path(path, rule, Color::hex(0x2563eb));
             path.clear();

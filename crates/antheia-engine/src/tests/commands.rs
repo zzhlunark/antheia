@@ -1,3 +1,4 @@
+//! 超过 500 行：覆盖编辑命令、光标移动和键盘操作的行为组合测试。
 use super::*;
 
 fn at_end(text: &str) -> Engine {
@@ -74,7 +75,10 @@ fn vertical_move_keeps_goal_column() {
 fn run(text: &str, keys: &str) -> String {
     let at = text.find('|').unwrap();
     let mut e = open(&text.replace('|', ""), at);
-    let typing = crate::Typing { auto_pair: true, smart_punct: false };
+    let typing = crate::Typing {
+        auto_pair: true,
+        smart_punct: false,
+    };
     for k in keys.split(' ') {
         match k {
             "E" => e.enter(false),
@@ -133,7 +137,11 @@ fn enter_twice_in_middle_of_list_splits_it() {
     assert_eq!(e.phantom(), Some(split_at), "光标停在幽灵段落上");
     let text = e.buffer().text();
     assert!(!text.contains("<!--"), "原文里不留占位：{text:?}");
-    assert_eq!(&text[split_at..split_at + 2], "3.", "断口是下半段第一项的行首：{text:?}");
+    assert_eq!(
+        &text[split_at..split_at + 2],
+        "3.",
+        "断口是下半段第一项的行首：{text:?}"
+    );
     // 幽灵段落在上半段末项和下半段首项之间。
     let laid = e.laid().unwrap();
     let ghost = laid.point_of(split_at).unwrap().1;
@@ -181,7 +189,11 @@ fn bold_next_to_cjk_punctuation_stays_markdown() {
 
 #[test]
 fn enter_after_rule_starts_a_paragraph_at_once() {
-    for (doc, at, want, caret) in [("---", 3, "---\n\n", 5), ("---\n\n后文", 3, "---\n\n\n后文", 5), ("```\n---\n```", 7, "```\n---\n\n```", 8)] {
+    for (doc, at, want, caret) in [
+        ("---", 3, "---\n\n", 5),
+        ("---\n\n后文", 3, "---\n\n\n后文", 5),
+        ("```\n---\n```", 7, "```\n---\n\n```", 8),
+    ] {
         let mut e = open(doc, at);
         e.enter(false);
         relayout(&mut e);
@@ -189,7 +201,10 @@ fn enter_after_rule_starts_a_paragraph_at_once() {
         assert_eq!(e.buffer().selection().head, caret, "{doc:?}");
         let rule_y = open(doc, at).laid().unwrap().point_of(at).unwrap().1;
         if !doc.starts_with('`') {
-            assert!(e.laid().unwrap().point_of(caret).unwrap().1 > rule_y, "光标应在分隔线下方：{doc:?}");
+            assert!(
+                e.laid().unwrap().point_of(caret).unwrap().1 > rule_y,
+                "光标应在分隔线下方：{doc:?}"
+            );
         }
     }
 }
@@ -197,16 +212,28 @@ fn enter_after_rule_starts_a_paragraph_at_once() {
 #[test]
 fn enter_at_block_start_creates_a_visible_row() {
     for text in [
-        "---\n‸下文", "***\n‸下文", "___\n‸下文", "- - -\n‸下文",
-        "# 标题\n‸下文", "> 引用\n# ‸下文", "![图](picture.png)\n# ‸下文",
+        "---\n‸下文",
+        "***\n‸下文",
+        "___\n‸下文",
+        "- - -\n‸下文",
+        "# 标题\n‸下文",
+        "> 引用\n# ‸下文",
+        "![图](picture.png)\n# ‸下文",
     ] {
         let mut e = at(text);
         for _ in 0..4 {
             let original_y = e.caret_point().unwrap().1;
             e.enter(false);
             relayout(&mut e);
-            assert!(e.caret_point().unwrap().1 > original_y, "Enter 应产生可见新行：{text:?}");
-            assert_eq!(**e.parsed(), crate::parse::full(e.buffer()), "局部解析与全文一致：{text:?}");
+            assert!(
+                e.caret_point().unwrap().1 > original_y,
+                "Enter 应产生可见新行：{text:?}"
+            );
+            assert_eq!(
+                **e.parsed(),
+                crate::parse::full(e.buffer()),
+                "局部解析与全文一致：{text:?}"
+            );
         }
     }
 }
@@ -264,7 +291,11 @@ fn paragraph_start_enter_keeps_the_existing_block_boundary() {
         assert_eq!(engine.buffer().selection().head, entered_caret, "{text:?}");
         engine.insert_text("新段");
         assert_eq!(engine.buffer().text(), typed, "打字后仍是不同段：{text:?}");
-        assert_eq!(engine.parsed().blocks.len(), 3, "前段、新段、原块：{text:?}");
+        assert_eq!(
+            engine.parsed().blocks.len(),
+            3,
+            "前段、新段、原块：{text:?}"
+        );
     }
 }
 
@@ -294,8 +325,18 @@ fn enter_at_block_start_in_source_mode_adds_only_the_literal_newline() {
 #[test]
 fn source_enter_inserts_one_newline_and_moves_to_the_next_row() {
     for (text, caret, expected, expected_caret) in [
-        ("中文abcdef", "中文abc".len(), "中文abc\ndef", "中文abc\n".len()),
-        ("中文abc\ndef", "中文abc".len(), "中文abc\n\ndef", "中文abc\n".len()),
+        (
+            "中文abcdef",
+            "中文abc".len(),
+            "中文abc\ndef",
+            "中文abc\n".len(),
+        ),
+        (
+            "中文abc\ndef",
+            "中文abc".len(),
+            "中文abc\n\ndef",
+            "中文abc\n".len(),
+        ),
         ("中文abc", "中文abc".len(), "中文abc\n", "中文abc\n".len()),
         ("甲乙丙丁", "甲乙".len(), "甲乙\n丙丁", "甲乙\n".len()),
     ] {
@@ -363,7 +404,11 @@ fn typing_after_enter_at_heading_start_stays_separate() {
 fn typing_after_enter_below_structural_blocks_stays_separate() {
     for (doc, at, want) in [
         ("---\n下文", "---\n".len(), "---\n\n新段\n\n下文"),
-        ("```\n代码\n```\n下文", "```\n代码\n```\n".len(), "```\n代码\n```\n\n新段\n\n下文"),
+        (
+            "```\n代码\n```\n下文",
+            "```\n代码\n```\n".len(),
+            "```\n代码\n```\n\n新段\n\n下文",
+        ),
     ] {
         let mut e = open(doc, at);
         e.enter(false);
@@ -412,7 +457,10 @@ fn enter_after_fenced_block_matches_full_parse() {
         e.enter(false);
         relayout(&mut e);
         let point = e.caret_point().unwrap();
-        assert!(point.1 > positions.last().unwrap().1, "每次回车都在源码行高处产生新位置");
+        assert!(
+            point.1 > positions.last().unwrap().1,
+            "每次回车都在源码行高处产生新位置"
+        );
         assert_eq!(**e.parsed(), crate::parse::full(e.buffer()));
         positions.push(point);
     }
@@ -443,7 +491,11 @@ fn arrows_cross_markers_in_one_step() {
     assert_eq!(e.buffer().selection().head, "前 **粗体**".len());
     e.move_horizontal(false, Step::Char, false);
     assert_eq!(e.buffer().selection().head, "前 **粗体".len(), "往回也一下");
-    assert_eq!(e.snap_caret("前 *".len()), "前 ".len(), "点在两个 * 之间靠到近的一边");
+    assert_eq!(
+        e.snap_caret("前 *".len()),
+        "前 ".len(),
+        "点在两个 * 之间靠到近的一边"
+    );
 }
 
 #[test]
@@ -451,7 +503,11 @@ fn backspace_skips_markers_and_drops_empty_pairs() {
     let doc = "前 **粗** 后";
     let mut e = open(doc, "前 **粗**".len());
     e.backspace();
-    assert_eq!(e.buffer().text(), "前  后", "删光粗体里的字，两边的标记一起去掉");
+    assert_eq!(
+        e.buffer().text(),
+        "前  后",
+        "删光粗体里的字，两边的标记一起去掉"
+    );
     let mut e = open("a**bc**", "a**".len());
     e.backspace();
     assert_eq!(e.buffer().text(), "**bc**", "跨过标记删前面的字");

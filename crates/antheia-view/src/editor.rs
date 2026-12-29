@@ -63,6 +63,10 @@ pub struct DocEditor {
     pub covered: bool,
     /// 编辑器不自己处理、直接交给外壳的组合键（用户改过的快捷键）。
     pub passthrough: Vec<cpui::Shortcut>,
+    /// 正文宽度：0.5 是经典版心（最宽 `MAX_COLUMN`），1.0 铺满，中间线性过渡。
+    pub body_width: f32,
+    /// 分隔线样式（见 `typeset::RULE_STYLES`）。
+    pub rule_style: u8,
     /// 滚轮的平滑滚动：目标位置、上一帧的时刻、上一帧写下的位置（别处改了滚动位置就作废）。
     pub(crate) glide: Option<(f32, std::time::Instant, f32)>,
     /// 正文右侧的悬浮滚动条。
@@ -135,13 +139,18 @@ impl DocEditor {
             modal: false,
             covered: false,
             passthrough: Vec::new(),
+            body_width: 0.5,
+            rule_style: 0,
             glide: None,
             bar: Default::default(),
             saved_gen: 0,
             stats_cache: RefCell::new(None),
             images: Default::default(),
             highlights: Vec::new(),
-            typing: antheia_engine::Typing { auto_pair: true, smart_punct: false },
+            typing: antheia_engine::Typing {
+                auto_pair: true,
+                smart_punct: false,
+            },
             crop: None,
             table_drag: None,
             table_hover: None,

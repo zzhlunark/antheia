@@ -81,7 +81,11 @@ fn concurrent_same_timestamp_records_leave_only_complete_snapshots() {
     assert!(
         std::fs::read_dir(only_history_dir(&root))
             .unwrap()
-            .all(|entry| !entry.unwrap().file_name().to_string_lossy().ends_with(".tmp"))
+            .all(|entry| !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .ends_with(".tmp"))
     );
     std::fs::remove_dir_all(root).ok();
 }

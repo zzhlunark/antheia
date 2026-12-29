@@ -30,7 +30,9 @@
 
 ![Math and a flowchart](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
-**Light.** No browser engine inside. The interface is rasterized and composited on the CPU. An opaque Windows window can present the finished frame through DXGI, while transparent windows and other platforms use their own presentation paths. Building Antheia-MD requires Rust 1.91 or newer. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
+**Light.** No browser engine inside. The interface is rasterized and composited on the CPU. Each platform presents the finished frame through its native surface path. Building Antheia-MD requires Rust 1.91 or newer. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
+
+**Quote cards.** Select a passage you like and turn it into a shareable image: six templates, an auto-fitted size, and Chinese punctuation that never starts a line.
 
 **Your words stay put.** Autosave, atomic writes, and recovery of unsaved text after a crash. A file keeps its original encoding and line endings when you save it.
 

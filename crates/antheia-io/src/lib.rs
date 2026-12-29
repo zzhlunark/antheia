@@ -19,15 +19,15 @@ pub use dir_watch::DirWatcher;
 
 mod decode;
 mod files;
-mod write;
 mod paths;
+mod write;
 pub use paths::{canonical, display as display_path, plain as plain_path};
+pub mod history;
 pub mod index;
 mod trash;
-pub mod history;
-pub use trash::trash;
 pub use decode::*;
 pub use files::*;
+pub use trash::trash;
 pub use write::*;
 
 /// 认出来的编码。

@@ -16,7 +16,10 @@ impl App for Alert {
         if ui.button("Open alert").clicked() {
             ui.open_dialog("alert");
         }
-        let alert = ui.alert_dialog("alert", "Question").cancel("Cancel").confirm("Confirm");
+        let alert = ui
+            .alert_dialog("alert", "Question")
+            .cancel("Cancel")
+            .confirm("Confirm");
         self.confirmed += u32::from(alert.confirmed());
         self.dismissed += u32::from(ui.dialog_dismissed("alert"));
     }
@@ -252,7 +255,9 @@ fn a_dialog_nominates_focus_once_per_opening() {
                 ui.close_dialog("entry");
                 ui.open_dialog("entry");
             }
-            ui.dialog("entry").title("Entry").children_with_viewport(|ui, _| {
+            ui.dialog("entry")
+                .title("Entry")
+                .children_with_viewport(|ui, _| {
                 let next = ui.button("Continue").response();
                 let (_, area) = ui.scroll().h(70).w_fill().children_with_response(|ui| {
                     ui.column().h(220).children(|_| {});

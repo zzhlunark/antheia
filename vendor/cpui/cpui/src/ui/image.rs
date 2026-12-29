@@ -56,7 +56,9 @@ impl Bitmap {
     /// ```
     pub fn from_rgba(width: u32, height: u32, rgba: impl Into<Arc<[u8]>>) -> Option<Bitmap> {
         let rgba = rgba.into();
-        let len = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+        let len = (width as usize)
+            .checked_mul(height as usize)?
+            .checked_mul(4)?;
         static NEXT: AtomicU64 = AtomicU64::new(0);
         (rgba.len() == len).then(|| Bitmap {
             width,
@@ -128,7 +130,9 @@ impl Bitmap {
         let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
         let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
         decoder.decode_headers().map_err(error)?;
-        let info = decoder.info().ok_or_else(|| ImageError("the image has no header".into()))?;
+        let info = decoder
+            .info()
+            .ok_or_else(|| ImageError("the image has no header".into()))?;
         let (width, height) = (u32::from(info.width), u32::from(info.height));
         if u64::from(width) * u64::from(height) * 4 > 256 * 1024 * 1024 {
             return Err(ImageError("the image is too large".into()));

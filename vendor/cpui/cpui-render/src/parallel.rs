@@ -86,8 +86,9 @@ fn pool() -> Option<(&'static Pool, usize)> {
             gate: Mutex::new(()),
         }));
         let spawned = |_: &usize| {
-            let builder =
-                std::thread::Builder::new().name("cpui-paint".to_owned()).stack_size(STACK_SIZE);
+            let builder = std::thread::Builder::new()
+                .name("cpui-paint".to_owned())
+                .stack_size(STACK_SIZE);
             builder.spawn(move || work(pool)).is_ok()
         };
         let helpers = (0..wanted).filter(spawned).count();
@@ -241,7 +242,9 @@ pub(crate) fn move_rows(
     seam: &mut Vec<u32>,
 ) -> bool {
     let (shift, count) = (dy.unsigned_abs() as usize, rows.len());
-    let tiles = threads.min(width * count / MIN_MOVE_PIXELS).min(MAX_THREADS);
+    let tiles = threads
+        .min(width * count / MIN_MOVE_PIXELS)
+        .min(MAX_THREADS);
     if shift == 0 || tiles <= 1 {
         return false;
     }

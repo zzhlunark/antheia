@@ -63,7 +63,8 @@ pub fn from_theme(t: &antheia_theme::Theme) -> (Theme, Palette) {
     let palette = Palette {
         caret: rgb(t.caret),
         // 主题的选区色偏淡（黑白灰主题 12%），在正文上要一眼看出选区：不透明度加倍，最多 0.32。
-        selection: rgb(t.selection.rgb).alpha((t.selection.a as f32 / 255.0 * 2.0).clamp(0.18, 0.32)),
+        selection: rgb(t.selection.rgb)
+            .alpha((t.selection.a as f32 / 255.0 * 2.0).clamp(0.18, 0.32)),
         check: rgb(t.accent),
         check_mark: rgb(t.accent_text),
         preedit: rgb(t.accent),

@@ -26,15 +26,15 @@ fn palette_assertions(t: &Theme) {
     //    secondarySystemBackground 之间存在语义区分）。这里按
     //    "正文对背景 < 15:1" 约束：够清楚，但不扎眼。
     let body = t.text.contrast(t.bg);
-    assert!((4.5..15.0).contains(&body), "dark: body text {:.2}:1 不在 4.5~15 之间", body);
+    assert!(
+        (4.5..15.0).contains(&body),
+        "dark: body text {:.2}:1 不在 4.5~15 之间",
+        body
+    );
 
     // 2. text_faint 不是装饰色：它画行号、代码块语言标签、HTML 标记、
     //    侧栏未选中 tab —— 全是小字正文。三处底色都要过 AA。
-    for (where_, back) in [
-        ("bg", t.bg),
-        ("surface", t.surface),
-        ("code_bg", t.code_bg),
-    ] {
+    for (where_, back) in [("bg", t.bg), ("surface", t.surface), ("code_bg", t.code_bg)] {
         let r = t.text_faint.contrast(back);
         assert!(r >= 4.5, "dark: text_faint on {} 只有 {:.2}:1", where_, r);
     }
@@ -51,7 +51,11 @@ fn palette_assertions(t: &Theme) {
     let cmp = |a: Rgb, b: Rgb, what: &str| {
         let (la, lb) = (lum(a), lum(b));
         let ok = if stronger { la > lb } else { la < lb };
-        assert!(ok, "{}: {} 的强弱层级乱了（lum {:.3} vs {:.3}）", t.name, what, la, lb);
+        assert!(
+            ok,
+            "{}: {} 的强弱层级乱了（lum {:.3} vs {:.3}）",
+            t.name, what, la, lb
+        );
     };
     cmp(t.heading, t.text, "heading 对 text");
     cmp(t.text, t.text_muted, "text 对 muted");
@@ -61,16 +65,29 @@ fn palette_assertions(t: &Theme) {
     {
         let (ls, lb_) = (lum(t.surface), lum(t.bg));
         let ok = if stronger { ls > lb_ } else { ls < lb_ };
-        assert!(ok, "{}: surface 与 bg 不该同亮（lum {:.3} vs {:.3}）", t.name, ls, lb_);
+        assert!(
+            ok,
+            "{}: surface 与 bg 不该同亮（lum {:.3} vs {:.3}）",
+            t.name, ls, lb_
+        );
     }
 
     // 4b. 窗口描边：比 bg 和 surface 都更“外”一档（浅色更暗、深色更亮），但只是一根细线。
     for back in [t.bg, t.surface] {
         let (le, lb_) = (lum(t.window_edge), lum(back));
         let ok = if stronger { le > lb_ } else { le < lb_ };
-        assert!(ok, "{}: window_edge 方向不对（lum {:.3} vs {:.3}）", t.name, le, lb_);
+        assert!(
+            ok,
+            "{}: window_edge 方向不对（lum {:.3} vs {:.3}）",
+            t.name, le, lb_
+        );
         let r = t.window_edge.contrast(back);
-        assert!((1.1..2.0).contains(&r), "{}: window_edge 对底色 {:.2}:1，太淡或太重", t.name, r);
+        assert!(
+            (1.1..2.0).contains(&r),
+            "{}: window_edge 对底色 {:.2}:1，太淡或太重",
+            t.name,
+            r
+        );
     }
 
     // 4c. 键帽：标签字在面上过 AA，描边看得见，键沿比面「低」一档。
@@ -82,8 +99,16 @@ fn palette_assertions(t: &Theme) {
         let r = t.keycap_border.contrast(back);
         assert!(r >= 1.25, "{}: 键帽描边对底色 {:.2}:1，看不见", t.name, r);
     }
-    assert!(lum(t.keycap_lip) < lum(t.keycap_bg), "{}: 键沿应比键帽面暗", t.name);
-    assert!(t.keycap_lip.contrast(t.keycap_bg) >= 1.08, "{}: 键沿与键帽面分不开", t.name);
+    assert!(
+        lum(t.keycap_lip) < lum(t.keycap_bg),
+        "{}: 键沿应比键帽面暗",
+        t.name
+    );
+    assert!(
+        t.keycap_lip.contrast(t.keycap_bg) >= 1.08,
+        "{}: 键沿与键帽面分不开",
+        t.name
+    );
 
     // 5. 正文小字：链接必须过 AA（黑白灰下链接就是比正文亮/暗一档的灰）。
     {
@@ -94,7 +119,12 @@ fn palette_assertions(t: &Theme) {
     // AA；两套主题各自成立（暗色亮灰底配近黑、亮色深灰底配白字）。
     {
         let r = t.accent_text.contrast(t.accent);
-        assert!(r >= 4.5, "{}: accent_text 对 accent 只有 {:.2}:1", t.name, r);
+        assert!(
+            r >= 4.5,
+            "{}: accent_text 对 accent 只有 {:.2}:1",
+            t.name,
+            r
+        );
     }
 
     // 6. 系统蓝本身对 bg 也要 ≥ 4.5（图标/选中行）。
@@ -128,7 +158,11 @@ fn palette_assertions(t: &Theme) {
     // 选区必须是看得见的：合成后与 bg 的差异够不够大。
     let sel = over_bg(t.selection);
     let vis = sel.contrast(t.bg);
-    assert!(vis >= 1.2, "dark: selection 与 bg 只差 {:.2}:1，几乎看不见", vis);
+    assert!(
+        vis >= 1.2,
+        "dark: selection 与 bg 只差 {:.2}:1，几乎看不见",
+        vis
+    );
 
     // 9. 滚动条滑块：WCAG 1.4.11 对 UI 组件要 3:1。
     let s = t.scrollbar_thumb.contrast(t.bg);
@@ -142,7 +176,11 @@ fn palette_assertions(t: &Theme) {
     let cf = t.code_fg.contrast(t.code_bg);
     assert!(cf >= 4.5, "dark: code_fg on code_bg 只有 {:.2}:1", cf);
     let ic = t.inline_code_fg.contrast(t.inline_code_bg);
-    assert!(ic >= 4.5, "dark: inline_code_fg on inline_code_bg 只有 {:.2}:1", ic);
+    assert!(
+        ic >= 4.5,
+        "dark: inline_code_fg on inline_code_bg 只有 {:.2}:1",
+        ic
+    );
 
     // 12. 光标在任何一层底色上都要看得见（在代码块里更是如此，
     //     曾经有过「代码块内没有光标」的 bug）。
@@ -155,8 +193,14 @@ fn palette_assertions(t: &Theme) {
 fn new_semantic_tokens_are_filled_and_blend() {
     // accent_text 是 accent 色块上的文字，两套主题都与 accent 不同：
     // 暗色 = 亮灰底配近黑，亮色 = 深灰底配白字（黑白灰体系）。
-    assert_ne!(LIGHT.accent_text, LIGHT.accent, "亮色 accent_text 应为 accent 底上的白字");
-    assert_ne!(DARK.accent_text, DARK.accent, "暗色 accent_text 应为 accent 底上的近黑");
+    assert_ne!(
+        LIGHT.accent_text, LIGHT.accent,
+        "亮色 accent_text 应为 accent 底上的白字"
+    );
+    assert_ne!(
+        DARK.accent_text, DARK.accent,
+        "暗色 accent_text 应为 accent 底上的近黑"
+    );
 
     // 滚动条 token 两套都不能等于各自的背景色（否则滑块隐身）。
     for t in [&DARK, &LIGHT] {
@@ -182,7 +226,11 @@ fn state_colors_hit_semantic_targets() {
     let over = |c: Rgba, back: Rgb| -> Rgb {
         let a = c.a as f32 / 255.0;
         let mix = |f: u8, b: u8| (f as f32 * a + b as f32 * (1.0 - a)).round() as u8;
-        Rgb::new(mix(c.rgb.r, back.r), mix(c.rgb.g, back.g), mix(c.rgb.b, back.b))
+        Rgb::new(
+            mix(c.rgb.r, back.r),
+            mix(c.rgb.g, back.g),
+            mix(c.rgb.b, back.b),
+        )
     };
 
     for t in [&DARK, &LIGHT] {
@@ -200,7 +248,10 @@ fn state_colors_hit_semantic_targets() {
                 assert!(
                     r >= 4.5,
                     "{}: {} 在最坏底色 {} 上只有 {:.2}:1（要 ≥ 4.5）",
-                    t.name, name, where_, r
+                    t.name,
+                    name,
+                    where_,
+                    r
                 );
             }
         }
@@ -224,7 +275,12 @@ fn danger_background_carries_white_text() {
         let r = white.contrast(t.danger_bg);
         assert!(r >= 4.5, "{}: 危险底色上的白字只有 {:.2}:1", t.name, r);
         let sep = t.danger_bg.contrast(t.surface);
-        assert!(sep >= 1.25, "{}: 危险底色与 surface 只差 {:.2}:1", t.name, sep);
+        assert!(
+            sep >= 1.25,
+            "{}: 危险底色与 surface 只差 {:.2}:1",
+            t.name,
+            sep
+        );
     }
 }
 
@@ -297,35 +353,47 @@ fn callout_colors_are_readable() {
             assert!(
                 fg >= 4.5,
                 "{}: callout.{} 标题对底色只有 {:.2}:1（要 ≥ 4.5）",
-                t.name, name, fg
+                t.name,
+                name,
+                fg
             );
             // 竖条/图标对页面底色（WCAG 1.4.11 图形 3:1）
             let bar = c.bar.contrast(t.bg);
             assert!(
                 bar >= 3.0,
                 "{}: callout.{} 竖条对页面只有 {:.2}:1（要 ≥ 3.0）",
-                t.name, name, bar
+                t.name,
+                name,
+                bar
             );
             // 正文（theme.text）压在提示块底色上 —— 这才是用户读得最多的
             let body = t.text.contrast(c.bg);
             assert!(
                 body >= 4.5,
                 "{}: callout.{} 正文对底色只有 {:.2}:1",
-                t.name, name, body
+                t.name,
+                name,
+                body
             );
             // 底色必须和页面分得开，否则提示块等于没画
             let sep = c.bg.contrast(t.bg);
             assert!(
                 sep >= 1.05,
                 "{}: callout.{} 底色与页面只差 {:.2}:1（看不见）",
-                t.name, name, sep
+                t.name,
+                name,
+                sep
             );
             // 五种提示块必须彼此可分（色相识别是 callout 的全部意义）
             for (other, oc) in kinds {
                 if other == name {
                     continue;
                 }
-                assert_ne!(c.bar, oc.bar, "{}: callout.{} 与 {} 竖条同色", t.name, name, other);
+                assert_ne!(
+                    c.bar, oc.bar,
+                    "{}: callout.{} 与 {} 竖条同色",
+                    t.name, name, other
+                );
             }
         }
     }
@@ -372,5 +440,8 @@ fn blend_endpoints_midpoint_and_enums() {
     assert_eq!(mid.typography.body_size, light.typography.body_size);
     // appearance / 字重在 t≥0.5 切到目标侧
     assert_eq!(mid.appearance, light.appearance);
-    assert_eq!(mid.typography.heading_weight, light.typography.heading_weight);
+    assert_eq!(
+        mid.typography.heading_weight,
+        light.typography.heading_weight
+    );
 }

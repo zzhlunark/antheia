@@ -49,7 +49,9 @@ pub(crate) fn postscript(face: &Face) -> String {
 #[test]
 fn named_instances_of_variable_fonts_are_selected_by_postscript_name() {
     // Since macOS 15 `PingFangSC-Regular` is only a named instance of `PingFangSC-Medium`.
-    let file = FontSpec::Name("苹方-简".into()).resolve().expect("PingFang ships with macOS");
+    let file = FontSpec::Name("苹方-简".into())
+        .resolve()
+        .expect("PingFang ships with macOS");
     let face = Face::open(&file).expect("PingFang opens");
     let font = face.font();
     if font.named_instances().is_empty() {
@@ -58,7 +60,11 @@ fn named_instances_of_variable_fonts_are_selected_by_postscript_name() {
     let named = |instance: &skrifa::font::variation::NamedInstance<'_>| {
         instance.postscript_name().and_then(|id| name(font, id))
     };
-    let names: Vec<_> = font.named_instances().iter().filter_map(|i| named(&i)).collect();
+    let names: Vec<_> = font
+        .named_instances()
+        .iter()
+        .filter_map(|i| named(&i))
+        .collect();
     assert!(
         names.iter().any(|n| n == "PingFangSC-Semibold"),
         "{names:?}"

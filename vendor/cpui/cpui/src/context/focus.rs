@@ -47,7 +47,10 @@ impl Context {
 
     pub(crate) fn focus_target(&self, id: Id) -> Option<(Id, u32)> {
         let candidates = || self.focusables.iter().chain(&self.menu_items);
-        candidates().find(|&&(target, _)| target == id).copied().or_else(|| {
+        candidates()
+            .find(|&&(target, _)| target == id)
+            .copied()
+            .or_else(|| {
             let &(_, part) = self.parts.iter().find(|&&(whole, _)| whole == id)?;
             candidates().find(|&&(target, _)| target == part).copied()
         })
@@ -124,7 +127,10 @@ impl Context {
         self.focus_requests.clear();
         // The menu may be declared after this call: then the last pass knows its items.
         let mut items = self.menu_items.iter().chain(&self.menu_items_before);
-        if self.focus.is_some_and(|focus| items.any(|&(id, _)| id == focus)) {
+        if self
+            .focus
+            .is_some_and(|focus| items.any(|&(id, _)| id == focus))
+        {
             return;
         }
         // Built again, widgets declared before this show no focus, and no input method opens.
@@ -314,16 +320,25 @@ impl Context {
             }
             let area = &nodes[parent as usize];
             let eff_scale = self.scale * self.tree.transform_of(parent as usize).scale;
-            let own = self.scroll_nodes.get(parent as usize).copied().unwrap_or_else(|| {
+            let own = self
+                .scroll_nodes
+                .get(parent as usize)
+                .copied()
+                .unwrap_or_else(|| {
                 let mut axes = [None; 2];
-                if let Some(&(id, _, horizontal)) = self.scrollers.first().filter(|s| s.1 == parent)
+                    if let Some(&(id, _, horizontal)) =
+                        self.scrollers.first().filter(|s| s.1 == parent)
                 {
                     axes[usize::from(horizontal)] = Some(id);
                 }
                 axes
             });
             let followed = self.followers.iter().filter(|f| f.1 == parent);
-            for id in own.into_iter().flatten().chain(followed.map(|f| super::across(f.0))) {
+            for id in own
+                .into_iter()
+                .flatten()
+                .chain(followed.map(|f| super::across(f.0)))
+            {
                 let Some(state) = self.scroll.get(&id) else {
                     continue;
                 };
@@ -406,8 +421,9 @@ impl Context {
     pub(super) fn reveal_widget(&mut self, id: Id) {
         let mut candidates = self.widgets.iter().chain(&self.focusables);
         if let Some(&(_, node)) = candidates.find(|&&(widget, _)| widget == id) {
-            let full =
-                self.focus_rects(id, node).map_or(self.tree.nodes[node as usize].rect, |r| r.1);
+            let full = self
+                .focus_rects(id, node)
+                .map_or(self.tree.nodes[node as usize].rect, |r| r.1);
             self.reveal_rect(node, full, false);
         }
     }

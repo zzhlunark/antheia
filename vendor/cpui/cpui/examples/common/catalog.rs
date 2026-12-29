@@ -243,7 +243,9 @@ impl Catalog {
             appearance: 2,
             browse: 0,
             stops: vec!["sh", "hz"],
-            labels: ["Bug", "Docs", "Performance"].map(|l| (l.to_lowercase(), l.to_owned())).into(),
+            labels: ["Bug", "Docs", "Performance"]
+                .map(|l| (l.to_lowercase(), l.to_owned()))
+                .into(),
             label_values: vec!["bug".to_owned()],
             new_label: None,
             width: "320".to_owned(),
@@ -321,7 +323,10 @@ fn row(ui: &mut Ui<'_>, api: &str, what: &str, show: impl FnOnce(&mut Ui<'_>)) {
             let y = alone.top.unwrap_or_else(|| centered(height, alone.ink.h)) - alone.ink.y;
             // The layout starts on a whole logical pixel, as it did for the row's image: text
             // would round differently elsewhere.
-            let area = Style::column().fill().pl(x.round().max(0.0)).pt(y.round().max(0.0));
+            let area = Style::column()
+                .fill()
+                .pl(x.round().max(0.0))
+                .pt(y.round().max(0.0));
             ui.container(area).children(|ui| {
                 ui.column().w(CONTENT).children(show);
             });
@@ -483,17 +488,34 @@ impl Catalog {
             });
         });
         row(ui, "ui.text", "Wrap", |ui| {
-            ui.column().w(240).p(8).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w(240)
+                .p(8)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.text("Text wraps at the width of its container unless it is truncated.");
             });
         });
         row(ui, "ui.text", "Truncate", |ui| {
-            ui.column().w(240).p(8).bordered().rounded_md().children(|ui| {
-                ui.text("One line that ends with an ellipsis when it does not fit.").truncate();
+            ui.column()
+                .w(240)
+                .p(8)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
+                    ui.text("One line that ends with an ellipsis when it does not fit.")
+                        .truncate();
             });
         });
         row(ui, "ui.text", "Alignment", |ui| {
-            ui.column().w(240).p(8).gap(4).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w(240)
+                .p(8)
+                .gap(4)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.text("Start").w_fill();
                 ui.text("Center").w_fill().text_align(Align::Center);
                 ui.text("End").w_fill().text_align(Align::End);
@@ -674,7 +696,11 @@ impl Catalog {
         });
         row(ui, "ui.alert", "Closable", |ui| {
             if self.alert_open {
-                self.alert_open = !ui.alert("The upload finished.").success().closable().closed();
+                self.alert_open = !ui
+                    .alert("The upload finished.")
+                    .success()
+                    .closable()
+                    .closed();
             } else {
                 self.alert_open = ui.button("Show again").clicked();
             }
@@ -689,10 +715,13 @@ impl Catalog {
             });
         });
         row(ui, "ui.alert", "With a title", |ui| {
-            ui.alert("Check your connection and try again.").title("Upload failed").danger();
+            ui.alert("Check your connection and try again.")
+                .title("Upload failed")
+                .danger();
         });
         row(ui, "ui.alert", "Custom icon", |ui| {
-            ui.alert("Starred files stay at the top of the list.").icon(IconName::Star);
+            ui.alert("Starred files stay at the top of the list.")
+                .icon(IconName::Star);
         });
         row(ui, "ui.kbd", "Keyboard shortcut", |ui| {
             ui.row().gap(6).children(|ui| {
@@ -822,7 +851,10 @@ impl Catalog {
                 ui.button("New").icon(IconName::Plus);
                 ui.button("Next").icon_end(IconName::ChevronRight);
                 // The text stays the accessible name; say it in a tooltip too.
-                ui.button("Refresh").icon(IconName::Refresh).icon_only().tooltip("Refresh");
+                ui.button("Refresh")
+                    .icon(IconName::Refresh)
+                    .icon_only()
+                    .tooltip("Refresh");
             });
         });
         row(ui, "ui.button", "Loading", |ui| {
@@ -848,15 +880,25 @@ impl Catalog {
             ui.toggle(&mut self.pressed[1], "Pinned").outline();
         });
         row(ui, "ui.toggle", "With an icon", |ui| {
-            ui.toggle(&mut self.pressed[2], "Starred").icon(IconName::Star);
+            ui.toggle(&mut self.pressed[2], "Starred")
+                .icon(IconName::Star);
         });
         row(ui, "ui.toggle", "Icon only", |ui| {
             // A tooltip names what the icon alone does not.
             ui.row().gap(4).children(|ui| {
                 let [_, _, _, star, lock, hide, ..] = &mut self.pressed;
-                ui.toggle(star, "Star").icon(IconName::Star).icon_only().tooltip("Star");
-                ui.toggle(lock, "Lock").icon(IconName::Lock).icon_only().tooltip("Lock");
-                ui.toggle(hide, "Hide").icon(IconName::EyeOff).icon_only().tooltip("Hide");
+                ui.toggle(star, "Star")
+                    .icon(IconName::Star)
+                    .icon_only()
+                    .tooltip("Star");
+                ui.toggle(lock, "Lock")
+                    .icon(IconName::Lock)
+                    .icon_only()
+                    .tooltip("Lock");
+                ui.toggle(hide, "Hide")
+                    .icon(IconName::EyeOff)
+                    .icon_only()
+                    .tooltip("Hide");
             });
         });
         row(ui, "ui.toggle", "Sizes", |ui| {
@@ -885,32 +927,59 @@ impl Catalog {
             });
         });
         row(ui, "ui.toggle_group", "Outline", |ui| {
-            ui.toggle_group(&mut self.group_span).outline().children(|group| {
+            ui.toggle_group(&mut self.group_span)
+                .outline()
+                .children(|group| {
                 group.item(0, "Day");
                 group.item(1, "Week");
                 group.item(2, "Month");
             });
         });
         row(ui, "ui.segmented", "Exactly one", |ui| {
-            ui.segmented(&mut self.appearance).aria_label("Appearance").children(|group| {
+            ui.segmented(&mut self.appearance)
+                .aria_label("Appearance")
+                .children(|group| {
                 group.item(0, "Light");
                 group.item(1, "Dark");
                 group.item(2, "System");
             });
         });
         row(ui, "ui.segmented", "Icons, small", |ui| {
-            ui.segmented(&mut self.browse).small().aria_label("View").children(|group| {
-                group.item(0, "List").icon(IconName::List).icon_only().tooltip("List");
-                group.item(1, "Images").icon(IconName::Image).icon_only().tooltip("Images");
+            ui.segmented(&mut self.browse)
+                .small()
+                .aria_label("View")
+                .children(|group| {
+                    group
+                        .item(0, "List")
+                        .icon(IconName::List)
+                        .icon_only()
+                        .tooltip("List");
+                    group
+                        .item(1, "Images")
+                        .icon(IconName::Image)
+                        .icon_only()
+                        .tooltip("Images");
                 let files = group.item(2, "Files").icon(IconName::File).icon_only();
                 files.tooltip("Files").badge(3);
             });
         });
         row(ui, "ui.multi_toggle_group", "Several at once", |ui| {
             ui.multi_toggle_group(&mut self.marks).children(|group| {
-                group.item(0, "Star").icon(IconName::Star).icon_only().tooltip("Star");
-                group.item(1, "Like").icon(IconName::Heart).icon_only().tooltip("Like");
-                group.item(2, "Lock").icon(IconName::Lock).icon_only().tooltip("Lock");
+                group
+                    .item(0, "Star")
+                    .icon(IconName::Star)
+                    .icon_only()
+                    .tooltip("Star");
+                group
+                    .item(1, "Like")
+                    .icon(IconName::Heart)
+                    .icon_only()
+                    .tooltip("Like");
+                group
+                    .item(2, "Lock")
+                    .icon(IconName::Lock)
+                    .icon_only()
+                    .tooltip("Lock");
             });
         });
         row(ui, "ui.toggle_group", "Sizes", |ui| {
@@ -969,7 +1038,9 @@ impl Catalog {
             });
         });
         row(ui, "ui.radio_group", "Radio group", |ui| {
-            ui.radio_group(&mut self.density).aria_label("Density").children(|group| {
+            ui.radio_group(&mut self.density)
+                .aria_label("Density")
+                .children(|group| {
                 group.item(0, "Comfortable");
                 group.item(1, "Compact");
             });
@@ -1019,20 +1090,25 @@ impl Catalog {
             ui.slider(&mut self.level, 0.0..=100.0).disabled(true);
         });
         row(ui, "ui.range_slider", "Two thumbs pick a range", |ui| {
-            ui.range_slider(&mut self.price.0, &mut self.price.1, 0..=1000).step(50);
+            ui.range_slider(&mut self.price.0, &mut self.price.1, 0..=1000)
+                .step(50);
         });
         row(ui, "ui.range_slider", "With the range shown", |ui| {
             ui.column().w_fill().gap(4).children(|ui| {
                 ui.range_slider(&mut self.hours.0, &mut self.hours.1, 0..=24);
                 let (from, to) = self.hours;
-                ui.text(format_args!("{from}:00 to {to}:00")).text_sm().muted();
+                ui.text(format_args!("{from}:00 to {to}:00"))
+                    .text_sm()
+                    .muted();
             });
         });
         row(ui, "ui.range_slider", "Fixed width", |ui| {
-            ui.range_slider(&mut self.band.0, &mut self.band.1, 0..=100).w(200);
+            ui.range_slider(&mut self.band.0, &mut self.band.1, 0..=100)
+                .w(200);
         });
         row(ui, "ui.range_slider", "Disabled", |ui| {
-            ui.range_slider(&mut self.span.0, &mut self.span.1, 0..=100).disabled(true);
+            ui.range_slider(&mut self.span.0, &mut self.span.1, 0..=100)
+                .disabled(true);
         });
         row(
             ui,
@@ -1074,13 +1150,20 @@ impl Catalog {
             ui.number_input(&mut self.percent, 10..=400).step(10).w(120);
         });
         row(ui, "ui.number_input", "Decimals", |ui| {
-            ui.number_input(&mut self.rate, 0.0..=10.0).step(0.25).decimals(2).w(120);
+            ui.number_input(&mut self.rate, 0.0..=10.0)
+                .step(0.25)
+                .decimals(2)
+                .w(120);
         });
         row(ui, "ui.number_input", "Where the buttons sit", |ui| {
             ui.column().gap(8).children(|ui| {
                 ui.number_input(&mut self.count, 1..=9).w(64);
-                ui.number_input(&mut self.count, 1..=9).w(64).steppers_start();
-                ui.number_input(&mut self.count, 1..=9).w(64).steppers_around();
+                ui.number_input(&mut self.count, 1..=9)
+                    .w(64)
+                    .steppers_start();
+                ui.number_input(&mut self.count, 1..=9)
+                    .w(64)
+                    .steppers_around();
             });
         });
         row(ui, "ui.number_input", "Sizes", |ui| {
@@ -1091,7 +1174,9 @@ impl Catalog {
             });
         });
         row(ui, "ui.number_input", "Disabled", |ui| {
-            ui.number_input(&mut self.limit, 1..=99).w(120).disabled(true);
+            ui.number_input(&mut self.limit, 1..=99)
+                .w(120)
+                .disabled(true);
         });
         row(
             ui,
@@ -1106,7 +1191,9 @@ impl Catalog {
         });
         row(ui, "ui.text_input", "With an icon", |ui| {
             ui.column().w_fill().gap(8).children(|ui| {
-                ui.text_input(&mut self.search).placeholder("Search").icon(IconName::Search);
+                ui.text_input(&mut self.search)
+                    .placeholder("Search")
+                    .icon(IconName::Search);
                 ui.text_input(&mut self.link)
                     .placeholder("example.com")
                     .icon_end(IconName::ExternalLink);
@@ -1114,24 +1201,35 @@ impl Catalog {
         });
         row(ui, "ui.text_input", "Clearable", |ui| {
             // The clear button shows while there is text.
-            ui.text_input(&mut self.filter).placeholder("Filter").clearable();
+            ui.text_input(&mut self.filter)
+                .placeholder("Filter")
+                .clearable();
         });
         row(ui, "ui.text_input", "Password", |ui| {
             ui.column().w_fill().gap(8).children(|ui| {
-                ui.text_input(&mut self.secret).placeholder("Password").password();
+                ui.text_input(&mut self.secret)
+                    .placeholder("Password")
+                    .password();
                 // With a button that shows what was typed.
-                ui.text_input(&mut self.secret).placeholder("Password").password().revealable();
+                ui.text_input(&mut self.secret)
+                    .placeholder("Password")
+                    .password()
+                    .revealable();
             });
         });
         row(ui, "ui.text_input", "Multiline", |ui| {
-            ui.text_input(&mut self.note).placeholder("Enter adds a line").multiline(3);
+            ui.text_input(&mut self.note)
+                .placeholder("Enter adds a line")
+                .multiline(3);
         });
         row(ui, "ui.text_input", "Read-only", |ui| {
             // The text can be selected and copied, not edited.
             ui.text_input(&mut self.fixed).read_only();
         });
         row(ui, "ui.text_input", "Maximum length", |ui| {
-            ui.text_input(&mut self.code).placeholder("Up to 6 characters").max_length(6);
+            ui.text_input(&mut self.code)
+                .placeholder("Up to 6 characters")
+                .max_length(6);
         });
         row(ui, "ui.text_input", "Sizes", |ui| {
             ui.column().w_fill().gap(8).children(|ui| {
@@ -1141,7 +1239,9 @@ impl Catalog {
             });
         });
         row(ui, "ui.text_input", "Fixed width", |ui| {
-            ui.text_input(&mut self.short).placeholder("160 wide").w(160);
+            ui.text_input(&mut self.short)
+                .placeholder("160 wide")
+                .w(160);
         });
         row(ui, "ui.text_input", "Disabled", |ui| {
             ui.text_input(&mut self.locked).disabled(true);
@@ -1155,10 +1255,14 @@ impl Catalog {
             },
         );
         row(ui, "ui.textarea", "Rows", |ui| {
-            ui.textarea(&mut self.long_note).placeholder("Six rows").multiline(6);
+            ui.textarea(&mut self.long_note)
+                .placeholder("Six rows")
+                .multiline(6);
         });
         row(ui, "ui.textarea", "In a field", |ui| {
-            ui.field("Message").description("Up to 200 characters.").children(|ui| {
+            ui.field("Message")
+                .description("Up to 200 characters.")
+                .children(|ui| {
                 ui.textarea(&mut self.message).max_length(200);
             });
         });
@@ -1191,7 +1295,9 @@ impl Catalog {
                 ("sz", "Shenzhen"),
                 ("hz", "Hangzhou"),
             ];
-            ui.combobox(&mut self.city, &cities).placeholder("Select a city").w(200);
+            ui.combobox(&mut self.city, &cities)
+                .placeholder("Select a city")
+                .w(200);
         });
         row(ui, "ui.multi_combobox", "Several options", |ui| {
             let cities = [
@@ -1201,7 +1307,9 @@ impl Catalog {
                 ("sz", "Shenzhen"),
                 ("hz", "Hangzhou"),
             ];
-            ui.multi_combobox(&mut self.stops, &cities).placeholder("Add cities").w(280);
+            ui.multi_combobox(&mut self.stops, &cities)
+                .placeholder("Add cities")
+                .w(280);
         });
         row(ui, "ui.multi_combobox", "Creating options", |ui| {
             ui.multi_combobox(&mut self.label_values, &self.labels)
@@ -1216,9 +1324,14 @@ impl Catalog {
         row(ui, "ui.combobox", "Sizes", |ui| {
             let cities = [("bj", "Beijing"), ("sh", "Shanghai"), ("gz", "Guangzhou")];
             ui.row().gap(8).children(|ui| {
-                ui.combobox(&mut self.origin, &cities).placeholder("Small").small();
-                ui.combobox(&mut self.origin, &cities).placeholder("Default");
-                ui.combobox(&mut self.origin, &cities).placeholder("Large").large();
+                ui.combobox(&mut self.origin, &cities)
+                    .placeholder("Small")
+                    .small();
+                ui.combobox(&mut self.origin, &cities)
+                    .placeholder("Default");
+                ui.combobox(&mut self.origin, &cities)
+                    .placeholder("Large")
+                    .large();
             });
         });
         row(ui, "ui.combobox", "Full width", |ui| {
@@ -1235,7 +1348,9 @@ impl Catalog {
         row(ui, "ui.date_picker", "Earliest and latest day", |ui| {
             let today = Date::new(2026, 3, 9).expect("a real date");
             // Days outside the next two weeks cannot be chosen.
-            ui.date_picker(&mut self.start).min(today).max(today.add_days(14));
+            ui.date_picker(&mut self.start)
+                .min(today)
+                .max(today.add_days(14));
         });
         row(ui, "ui.date_picker", "Full width", |ui| {
             ui.date_picker(&mut self.end).w_fill();
@@ -1249,7 +1364,9 @@ impl Catalog {
         row(ui, "ui.calendar", "Earliest and latest day", |ui| {
             let today = Date::new(2026, 3, 9).expect("a real date");
             // Days outside the next two weeks are dimmed and cannot be chosen.
-            ui.calendar(&mut self.visit).min(today).max(today.add_days(14));
+            ui.calendar(&mut self.visit)
+                .min(today)
+                .max(today.add_days(14));
         });
         row(ui, "ui.calendar_range", "Range of days", |ui| {
             // The first click chooses one end, the second the other.
@@ -1293,35 +1410,67 @@ impl Catalog {
             ui.tabs(&mut self.step, &tabs).disabled(true);
         });
         row(ui, "ui.sidebar_item", "Sidebar navigation item", |ui| {
-            ui.column().w(200).p(8).gap(2).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w(200)
+                .p(8)
+                .gap(2)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.sidebar_label("Mail");
-                ui.sidebar_item(&mut self.page, 0, "Inbox").icon(IconName::Mail);
-                ui.sidebar_item(&mut self.page, 1, "Archive").icon(IconName::Folder);
-                ui.sidebar_item(&mut self.page, 2, "Settings").icon(IconName::Settings);
+                    ui.sidebar_item(&mut self.page, 0, "Inbox")
+                        .icon(IconName::Mail);
+                    ui.sidebar_item(&mut self.page, 1, "Archive")
+                        .icon(IconName::Folder);
+                    ui.sidebar_item(&mut self.page, 2, "Settings")
+                        .icon(IconName::Settings);
             });
         });
         row(ui, "ui.sidebar_item", "With a badge", |ui| {
-            ui.column().w(200).p(8).gap(2).bordered().rounded_md().children(|ui| {
-                ui.sidebar_item(&mut self.section, 0, "Inbox").icon(IconName::Mail).badge(12);
+            ui.column()
+                .w(200)
+                .p(8)
+                .gap(2)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
+                    ui.sidebar_item(&mut self.section, 0, "Inbox")
+                        .icon(IconName::Mail)
+                        .badge(12);
                 ui.sidebar_item(&mut self.section, 1, "Updates")
                     .icon(IconName::Bell)
                     .badge("New");
             });
         });
         row(ui, "ui.sidebar_item", "Disabled", |ui| {
-            ui.column().w(200).p(8).gap(2).bordered().rounded_md().children(|ui| {
-                ui.sidebar_item(&mut self.area, 0, "Files").icon(IconName::Folder);
-                ui.sidebar_item(&mut self.area, 1, "Trash").icon(IconName::Trash).disabled(true);
+            ui.column()
+                .w(200)
+                .p(8)
+                .gap(2)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
+                    ui.sidebar_item(&mut self.area, 0, "Files")
+                        .icon(IconName::Folder);
+                    ui.sidebar_item(&mut self.area, 1, "Trash")
+                        .icon(IconName::Trash)
+                        .disabled(true);
             });
         });
         row(ui, "ui.collapsible", "Collapsible group", |ui| {
-            ui.collapsible("Advanced options").default_open(true).children(|ui| {
-                ui.text("The content is not built while collapsed.").text_sm().muted();
+            ui.collapsible("Advanced options")
+                .default_open(true)
+                .children(|ui| {
+                    ui.text("The content is not built while collapsed.")
+                        .text_sm()
+                        .muted();
             });
         });
         row(ui, "ui.collapsible", "Closed until clicked", |ui| {
             ui.collapsible("Details").children(|ui| {
-                ui.text("Shown after a click on the title.").text_sm().muted();
+                ui.text("Shown after a click on the title.")
+                    .text_sm()
+                    .muted();
             });
         });
         row(ui, "ui.accordion", "One section open at a time", |ui| {
@@ -1366,11 +1515,14 @@ impl Catalog {
             let field = ui.field("Email").required();
             let field = field.when(invalid, |f| f.error("Enter an email address."));
             field.children(|ui| {
-                ui.text_input(&mut self.email).placeholder("name@example.com");
+                ui.text_input(&mut self.email)
+                    .placeholder("name@example.com");
             });
         });
         row(ui, "ui.field", "With a description", |ui| {
-            ui.field("Username").description("Letters, digits and dashes.").children(|ui| {
+            ui.field("Username")
+                .description("Letters, digits and dashes.")
+                .children(|ui| {
                 ui.text_input(&mut self.username);
             });
         });
@@ -1380,11 +1532,15 @@ impl Catalog {
                 ui.field("Role").children(|ui| {
                     ui.select(&mut self.role, &roles).w_fill();
                 });
-                ui.field("Seats").description("From 1 to 99.").children(|ui| {
+                ui.field("Seats")
+                    .description("From 1 to 99.")
+                    .children(|ui| {
                     ui.number_input(&mut self.seats, 1..=99).w(120);
                 });
                 ui.field("About").children(|ui| {
-                    ui.text_input(&mut self.about).placeholder("A few words").multiline(3);
+                    ui.text_input(&mut self.about)
+                        .placeholder("A few words")
+                        .multiline(3);
                 });
                 ui.field("Updates").children(|ui| {
                     ui.switch(&mut self.updates, "Email me about new versions");
@@ -1404,7 +1560,9 @@ impl Catalog {
                 ui.row().w_fill().gap(8).justify_end().children(|ui| {
                     ui.button("Cancel").outline();
                     // Nothing to send without the required field.
-                    ui.button("Create").primary().disabled(self.project_name.is_empty());
+                    ui.button("Create")
+                        .primary()
+                        .disabled(self.project_name.is_empty());
                 });
             });
         });
@@ -1427,7 +1585,9 @@ impl Catalog {
                 ui.field("Role").children(|ui| {
                     ui.select(&mut self.role, &roles);
                 });
-                ui.field("Backups").description("Once a day.").children(|ui| {
+                ui.field("Backups")
+                    .description("Once a day.")
+                    .children(|ui| {
                     ui.switch(&mut self.backups, "Enabled");
                 });
             });
@@ -1441,7 +1601,12 @@ impl Catalog {
             "ui.list",
             "Virtual list: builds only the visible rows",
             |ui| {
-                ui.list(1000).row_height(24).h(120).bordered().rounded_md().show(|ui, i| {
+                ui.list(1000)
+                    .row_height(24)
+                    .h(120)
+                    .bordered()
+                    .rounded_md()
+                    .show(|ui, i| {
                     ui.row().px(10).h_fill().children(|ui| {
                         ui.text(format_args!("Row {i} of 1000")).text_sm();
                     });
@@ -1453,7 +1618,14 @@ impl Catalog {
                 .w_fill()
                 .gap(4)
                 .show(|ui, task, _| {
-                    ui.row().w_fill().px(10).py(6).gap(8).bordered().rounded_md().children(|ui| {
+                    ui.row()
+                        .w_fill()
+                        .px(10)
+                        .py(6)
+                        .gap(8)
+                        .bordered()
+                        .rounded_md()
+                        .children(|ui| {
                         let muted = ui.theme().muted_foreground;
                         ui.icon(IconName::GripVertical).text_color(muted);
                         ui.text(*task);
@@ -1490,7 +1662,10 @@ impl Catalog {
         row(ui, "ui.table", "Single selection", |ui| {
             let columns = [TableColumn::new("File"), TableColumn::new("Size").w(84)];
             // A click or the arrow keys choose a row.
-            ui.table(&columns, 50).h(130).selected(&mut self.row).show(|row, i| {
+            ui.table(&columns, 50)
+                .h(130)
+                .selected(&mut self.row)
+                .show(|row, i| {
                 row.text(format_args!("report-{i:02}.pdf"));
                 row.text(format_args!("{} KB", 120 + i * 7)).mono();
             });
@@ -1498,7 +1673,10 @@ impl Catalog {
         row(ui, "ui.table", "Multiple selection", |ui| {
             let columns = [TableColumn::new("File"), TableColumn::new("Size").w(84)];
             // Command or Shift with a click adds rows.
-            ui.table(&columns, 50).h(130).selection(&mut self.rows).show(|row, i| {
+            ui.table(&columns, 50)
+                .h(130)
+                .selection(&mut self.rows)
+                .show(|row, i| {
                 row.text(format_args!("report-{i:02}.pdf"));
                 row.text(format_args!("{} KB", 120 + i * 7)).mono();
             });
@@ -1509,8 +1687,13 @@ impl Catalog {
                 TableColumn::new("Size").w(84).sortable(),
             ];
             // The table shows the sort; the application orders its rows.
-            let descending = self.sort.is_some_and(|s| s.direction == SortDirection::Descending);
-            ui.table(&columns, 50).h(130).sort(&mut self.sort).show(|row, i| {
+            let descending = self
+                .sort
+                .is_some_and(|s| s.direction == SortDirection::Descending);
+            ui.table(&columns, 50)
+                .h(130)
+                .sort(&mut self.sort)
+                .show(|row, i| {
                 let i = if descending { 49 - i } else { i };
                 row.text(format_args!("report-{i:02}.pdf"));
                 row.text(format_args!("{} KB", 120 + i * 7)).mono();
@@ -1523,7 +1706,10 @@ impl Catalog {
                 TableColumn::new("Size"),
             ];
             // Drag the edge of a header; keep `widths` to restore them later.
-            ui.table(&columns, 50).h(130).column_widths(&mut self.widths).show(|row, i| {
+            ui.table(&columns, 50)
+                .h(130)
+                .column_widths(&mut self.widths)
+                .show(|row, i| {
                 row.text(format_args!("report-{i:02}.pdf"));
                 row.text("PDF").muted();
                 row.text(format_args!("{} KB", 120 + i * 7)).mono();
@@ -1545,7 +1731,9 @@ impl Catalog {
             let columns = [TableColumn::new("File"), TableColumn::new("Size").w(84)];
             ui.table(&columns, 50).row_height(24).h(130).show(|row, i| {
                 row.text(format_args!("report-{i:02}.pdf")).text_sm();
-                row.text(format_args!("{} KB", 120 + i * 7)).text_sm().mono();
+                row.text(format_args!("{} KB", 120 + i * 7))
+                    .text_sm()
+                    .mono();
             });
         });
         row(ui, "ui.table", "Cells with any widget", |ui| {
@@ -1566,11 +1754,15 @@ impl Catalog {
             ui.column().w_fill().gap(10).children(|ui| {
                 ui.row().gap(12).children(|ui| {
                     ui.pagination(&mut self.pager, 10);
-                    ui.text(format_args!("Page {}", self.pager + 1)).text_sm().muted();
+                    ui.text(format_args!("Page {}", self.pager + 1))
+                        .text_sm()
+                        .muted();
                 });
                 ui.pagination(&mut self.pager_many, 42).siblings(2);
                 ui.pagination(&mut self.pager_simple, 5).simple();
-                ui.pagination(&mut self.pager_off, 5).simple().disabled(true);
+                ui.pagination(&mut self.pager_off, 5)
+                    .simple()
+                    .disabled(true);
             });
         });
         row(
@@ -1605,13 +1797,17 @@ impl Catalog {
                     list.item("Customer").children(|ui| {
                         ui.button("Ada Lovelace").link();
                     });
-                    list.item("Delivery address").text("12 St James's Square, London");
+                    list.item("Delivery address")
+                        .text("12 St James's Square, London");
                 });
             },
         );
         row(ui, "ui.tree", "Tree: expanding, arrow keys", |ui| {
             ui.tree(&mut self.folder).children(|tree| {
-                tree.item(1, "src").icon(IconName::Folder).default_open(true).children(|tree| {
+                tree.item(1, "src")
+                    .icon(IconName::Folder)
+                    .default_open(true)
+                    .children(|tree| {
                     tree.item(2, "main.rs").icon(IconName::File).show();
                     tree.item(3, "ui").icon(IconName::Folder).children(|tree| {
                         tree.item(4, "button.rs").icon(IconName::File).show();
@@ -1632,7 +1828,9 @@ impl Catalog {
                 let more = ui.button("Open popover").outline().response();
                 ui.popover(&more).children(|ui| {
                     ui.text("Popover").font_bold();
-                    ui.text("Click outside the panel or press Esc to close.").text_sm().muted();
+                    ui.text("Click outside the panel or press Esc to close.")
+                        .text_sm()
+                        .muted();
                 });
             },
         );
@@ -1646,7 +1844,8 @@ impl Catalog {
                 ] {
                     let button = ui.button(name).outline().response();
                     ui.popover(&button).align(align).w(200).children(|ui| {
-                        ui.text(format_args!("Aligned to the {}", name.to_lowercase())).text_sm();
+                        ui.text(format_args!("Aligned to the {}", name.to_lowercase()))
+                            .text_sm();
                     });
                 }
             });
@@ -1660,7 +1859,8 @@ impl Catalog {
                 ] {
                     let button = ui.button(name).outline().response();
                     ui.popover(&button).side(side).children(|ui| {
-                        ui.text(format_args!("On the {}", name.to_lowercase())).text_sm();
+                        ui.text(format_args!("On the {}", name.to_lowercase()))
+                            .text_sm();
                     });
                 }
             });
@@ -1762,7 +1962,9 @@ impl Catalog {
                     ui.open_dialog("goal");
                 }
                 let drawer = ui.drawer("goal").title("Move goal");
-                drawer.description("Set your daily activity goal.").children(|ui| {
+                drawer
+                    .description("Set your daily activity goal.")
+                    .children(|ui| {
                     ui.number_input(&mut self.goal, 0..=1000).step(10).w_fill();
                     if ui.button("Submit").primary().w_fill().clicked() {
                         ui.close_dialog("goal");
@@ -1788,12 +1990,19 @@ impl Catalog {
                 ui.open_dialog("reset");
             }
             // True once, in the frame the confirm button is pressed.
-            if ui.alert_dialog("reset", "Reset all settings?").confirm("Reset").confirmed() {
+            if ui
+                .alert_dialog("reset", "Reset all settings?")
+                .confirm("Reset")
+                .confirmed()
+            {
                 ui.toast("Settings reset");
             }
         });
         row(ui, "ui.dropdown_menu", "Dropdown menu", |ui| {
-            let more = ui.button("Options").outline().icon_end(IconName::ChevronDown);
+            let more = ui
+                .button("Options")
+                .outline()
+                .icon_end(IconName::ChevronDown);
             let more = more.response();
             ui.dropdown_menu(&more).children(|ui| {
                 ui.menu_label("My account");
@@ -1842,7 +2051,9 @@ impl Catalog {
                 ui.dropdown_menu(&view).children(|ui| {
                     ui.menu_label("Show");
                     for (shown, name) in
-                        self.menu_shown.iter_mut().zip(["Toolbar", "Sidebar", "Status bar"])
+                        self.menu_shown
+                            .iter_mut()
+                            .zip(["Toolbar", "Sidebar", "Status bar"])
                     {
                         if ui.menu_item(name).checked(*shown).clicked() {
                             *shown = !*shown;
@@ -1856,9 +2067,13 @@ impl Catalog {
             let edit = edit.response();
             ui.dropdown_menu(&edit).children(|ui| {
                 ui.menu_item("Undo").shortcut(Shortcut::command('z'));
-                ui.menu_item("Redo").shortcut(Shortcut::command('z').shift()).disabled(true);
+                ui.menu_item("Redo")
+                    .shortcut(Shortcut::command('z').shift())
+                    .disabled(true);
                 ui.menu_separator();
-                ui.menu_item("Paste").shortcut(Shortcut::command('v')).disabled(true);
+                ui.menu_item("Paste")
+                    .shortcut(Shortcut::command('v'))
+                    .disabled(true);
             });
         });
         row(ui, "ui.context_menu", "Context menu", |ui| {
@@ -1869,7 +2084,9 @@ impl Catalog {
             // Any menu content: labels, icons, shortcuts, separators, disabled and danger items.
             ui.context_menu(&area).children(|ui| {
                 ui.menu_label("Edit");
-                ui.menu_item("Undo").icon(IconName::Undo).shortcut(Shortcut::command('z'));
+                ui.menu_item("Undo")
+                    .icon(IconName::Undo)
+                    .shortcut(Shortcut::command('z'));
                 ui.menu_item("Redo")
                     .icon(IconName::Redo)
                     .shortcut(Shortcut::command('z').shift())
@@ -1889,11 +2106,13 @@ impl Catalog {
                     ui.menu_item("Open…").shortcut(Shortcut::command('o'));
                     ui.menu_separator();
                     ui.menu_item("Save").shortcut(Shortcut::command('s'));
-                    ui.menu_item("Save As…").shortcut(Shortcut::command('s').shift());
+                    ui.menu_item("Save As…")
+                        .shortcut(Shortcut::command('s').shift());
                 });
                 ui.menu("Edit").children(|ui| {
                     ui.menu_item("Undo").shortcut(Shortcut::command('z'));
-                    ui.menu_item("Redo").shortcut(Shortcut::command('z').shift());
+                    ui.menu_item("Redo")
+                        .shortcut(Shortcut::command('z').shift());
                     ui.menu_separator();
                     ui.menu_item("Cut").shortcut(Shortcut::command('x'));
                     ui.menu_item("Copy").shortcut(Shortcut::command('c'));
@@ -1903,7 +2122,8 @@ impl Catalog {
                     ui.menu_item("Zoom In").shortcut(Shortcut::command('+'));
                     ui.menu_item("Zoom Out").shortcut(Shortcut::command('-'));
                     ui.menu_separator();
-                    ui.menu_item("Full Screen").shortcut(Shortcut::command('f').shift());
+                    ui.menu_item("Full Screen")
+                        .shortcut(Shortcut::command('f').shift());
                 });
                 ui.menu("Help").children(|ui| {
                     ui.menu_item("Documentation");
@@ -1919,7 +2139,9 @@ impl Catalog {
                 ui.menu_bar().children(|ui| {
                     ui.menu("File").children(|ui| {
                         ui.menu_label("Document");
-                        ui.menu_item("New").icon(IconName::File).shortcut(Shortcut::command('n'));
+                        ui.menu_item("New")
+                            .icon(IconName::File)
+                            .shortcut(Shortcut::command('n'));
                         ui.menu_item("Open…")
                             .icon(IconName::Folder)
                             .shortcut(Shortcut::command('o'));
@@ -1936,7 +2158,9 @@ impl Catalog {
                     ui.menu("Edit").children(|ui| {
                         ui.menu_label("Clipboard");
                         ui.menu_item("Cut").shortcut(Shortcut::command('x'));
-                        ui.menu_item("Copy").icon(IconName::Copy).shortcut(Shortcut::command('c'));
+                        ui.menu_item("Copy")
+                            .icon(IconName::Copy)
+                            .shortcut(Shortcut::command('c'));
                         ui.menu_item("Paste").shortcut(Shortcut::command('v'));
                     });
                 });
@@ -1947,15 +2171,23 @@ impl Catalog {
                 ui.menu("Edit").children(|ui| {
                     // Nothing to redo, and nothing selected to cut or copy.
                     ui.menu_item("Undo").shortcut(Shortcut::command('z'));
-                    ui.menu_item("Redo").shortcut(Shortcut::command('z').shift()).disabled(true);
+                    ui.menu_item("Redo")
+                        .shortcut(Shortcut::command('z').shift())
+                        .disabled(true);
                     ui.menu_separator();
-                    ui.menu_item("Cut").shortcut(Shortcut::command('x')).disabled(true);
-                    ui.menu_item("Copy").shortcut(Shortcut::command('c')).disabled(true);
+                    ui.menu_item("Cut")
+                        .shortcut(Shortcut::command('x'))
+                        .disabled(true);
+                    ui.menu_item("Copy")
+                        .shortcut(Shortcut::command('c'))
+                        .disabled(true);
                     ui.menu_item("Paste").shortcut(Shortcut::command('v'));
                 });
                 ui.menu("View").children(|ui| {
                     ui.menu_item("Zoom In").shortcut(Shortcut::command('+'));
-                    ui.menu_item("Zoom Out").shortcut(Shortcut::command('-')).disabled(true);
+                    ui.menu_item("Zoom Out")
+                        .shortcut(Shortcut::command('-'))
+                        .disabled(true);
                 });
             });
         });
@@ -1976,7 +2208,9 @@ impl Catalog {
             if ui.button("Add toast").outline().clicked() {
                 self.toasts += 1;
                 let toast = ui.toast(format_args!("Message {}", self.toasts));
-                toast.description("Point at the stack to open it.").key(self.toasts);
+                toast
+                    .description("Point at the stack to open it.")
+                    .key(self.toasts);
             }
         });
         row(ui, "ui.toast", "With an action", |ui| {
@@ -2039,7 +2273,8 @@ impl Catalog {
         );
         row(ui, "ui.tooltip_with", "With content of its own", |ui| {
             let hover = ui.button("Hover me").outline().response();
-            ui.tooltip_with(&hover, "Save: writes the file to disk").children(|ui| {
+            ui.tooltip_with(&hover, "Save: writes the file to disk")
+                .children(|ui| {
                 ui.text("Save").font_medium();
                 ui.text("Writes the file to disk");
             });
@@ -2052,7 +2287,9 @@ impl Catalog {
                 let name = ui.button("@cpui").link().response();
                 ui.hover_card(&name).w(260).children(|ui| {
                     ui.text("CPUI").font_semibold();
-                    ui.text("Native interfaces drawn on the CPU.").text_sm().muted();
+                    ui.text("Native interfaces drawn on the CPU.")
+                        .text_sm()
+                        .muted();
                 });
             },
         );
@@ -2081,7 +2318,13 @@ impl Catalog {
             });
         });
         row(ui, "ui.row", "Centered and at the end", |ui| {
-            ui.column().w_fill().p(8).gap(8).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w_fill()
+                .p(8)
+                .gap(8)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.row().w_fill().justify_center().children(|ui| {
                     ui.button("Centered").outline();
                 });
@@ -2134,7 +2377,12 @@ impl Catalog {
             |ui| {
                 let t = ui.theme();
                 ui.stack().children(|ui| {
-                    ui.row().size(40, 40).center().bg_muted().rounded_full().children(|ui| {
+                    ui.row()
+                        .size(40, 40)
+                        .center()
+                        .bg_muted()
+                        .rounded_full()
+                        .children(|ui| {
                         ui.icon(IconName::User).size(18);
                     });
                     // The status dot sits in the bottom right corner.
@@ -2154,7 +2402,12 @@ impl Catalog {
             "Absolute: out of the flow, placed by its distances from the edges",
             |ui| {
                 let t = ui.theme();
-                ui.row().size(40, 40).center().bg_muted().rounded_full().children(|ui| {
+                ui.row()
+                    .size(40, 40)
+                    .center()
+                    .bg_muted()
+                    .rounded_full()
+                    .children(|ui| {
                     ui.icon(IconName::User).size(18);
                     ui.row()
                         .size(12, 12)
@@ -2179,7 +2432,13 @@ impl Catalog {
             },
         );
         row(ui, "ui.row", "Self alignment, even spacing", |ui| {
-            ui.column().w_fill().p(12).gap(12).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w_fill()
+                .p(12)
+                .gap(12)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.row().w_fill().justify_evenly().muted().children(|ui| {
                     ui.text("Overview");
                     ui.text("Files");
@@ -2204,11 +2463,21 @@ impl Catalog {
             },
         );
         row(ui, "ui.row", "Who gives way when space runs out", |ui| {
-            ui.row().w(260).px(12).py(8).gap(8).bordered().rounded_md().children(|ui| {
+            ui.row()
+                .w(260)
+                .px(12)
+                .py(8)
+                .gap(8)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.icon(IconName::File);
                 // The file name stays whole; the path truncates first.
                 ui.text("notes-2026.md").truncate().layout_priority(1.0);
-                ui.text("~/Documents/work/archive/2026").text_sm().truncate().muted();
+                    ui.text("~/Documents/work/archive/2026")
+                        .text_sm()
+                        .truncate()
+                        .muted();
             });
         });
         row(
@@ -2237,7 +2506,9 @@ impl Catalog {
                 .box_shadow(BoxShadow::new(12, t.shadow).offset(6, 2).spread(-2));
             ui.container(style).children(|ui| {
                 ui.text("Custom styled container").font_bold();
-                ui.text("p(14) · rounded(12) · border · box_shadow").text_sm().muted();
+                ui.text("p(14) · rounded(12) · border · box_shadow")
+                    .text_sm()
+                    .muted();
             });
         });
         row(
@@ -2249,10 +2520,16 @@ impl Catalog {
                 let padded = Style::row().p(12);
                 ui.row().gap(16).children(|ui| {
                     let fade = Gradient::linear(90.0, t.accent, t.accent.alpha(0.0));
-                    ui.container(padded).rounded_md().bg_gradient(fade).children(|ui| {
+                    ui.container(padded)
+                        .rounded_md()
+                        .bg_gradient(fade)
+                        .children(|ui| {
                         ui.text("Gradient").text_color(t.accent_foreground);
                     });
-                    ui.container(padded).bg_muted().rounded_t_lg().children(|ui| {
+                    ui.container(padded)
+                        .bg_muted()
+                        .rounded_t_lg()
+                        .children(|ui| {
                         ui.text("Top corners");
                     });
                     ui.container(padded)
@@ -2274,7 +2551,11 @@ impl Catalog {
                 ui.container(padded).bg_muted().rounded_md().children(|ui| {
                     ui.text("Muted");
                 });
-                ui.container(padded).bg_surface().rounded_md().shadow_md().children(|ui| {
+                ui.container(padded)
+                    .bg_surface()
+                    .rounded_md()
+                    .shadow_md()
+                    .children(|ui| {
                     ui.text("Shadow");
                 });
             });
@@ -2306,7 +2587,9 @@ impl Catalog {
         row(ui, "ui.card", "Card", |ui| {
             ui.card().children(|ui| {
                 ui.heading("Card");
-                ui.text("A group with a border and padding.").text_sm().muted();
+                ui.text("A group with a border and padding.")
+                    .text_sm()
+                    .muted();
             });
         });
         row(ui, "ui.resizable", "Split panes: drag the divider", |ui| {
@@ -2327,7 +2610,12 @@ impl Catalog {
             });
         });
         row(ui, "ui.resizable", "Vertical", |ui| {
-            ui.column().w_fill().h(120).bordered().rounded_md().children(|ui| {
+            ui.column()
+                .w_fill()
+                .h(120)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 ui.resizable(&mut self.split)
                     .vertical()
                     .min(32)
@@ -2351,7 +2639,14 @@ impl Catalog {
             });
         });
         row(ui, "ui.scroll", "Vertical", |ui| {
-            ui.scroll().w_fill().h(96).p(8).gap(4).bordered().rounded_md().children(|ui| {
+            ui.scroll()
+                .w_fill()
+                .h(96)
+                .p(8)
+                .gap(4)
+                .bordered()
+                .rounded_md()
+                .children(|ui| {
                 for i in 1..=20 {
                     ui.text(format_args!("Line {i}")).text_sm();
                 }
@@ -2386,7 +2681,11 @@ impl Catalog {
                     self.panel.get_or_insert(((48.0, 96.0), (280.0, 160.0)));
                 }
                 if let Some((at, size)) = &mut self.panel {
-                    let panel = ui.floating_panel(at).title("Layers").closable().resizable(size);
+                    let panel = ui
+                        .floating_panel(at)
+                        .title("Layers")
+                        .closable()
+                        .resizable(size);
                     let ((), response) = panel.children_with_response(|ui| {
                         for layer in ["Background", "Outline", "Guides"] {
                             ui.text(layer).text_sm();
@@ -2492,7 +2791,8 @@ impl Catalog {
             "Drawn again only when the data changes",
             |ui| {
                 // With a revision, the area is repainted only when the number changes.
-                ui.custom_area(CELLS_TAG, 400, 64).revision(self.cells_version);
+                ui.custom_area(CELLS_TAG, 400, 64)
+                    .revision(self.cells_version);
                 if ui.button("Shuffle").small().clicked() {
                     self.cells_version += 1;
                 }

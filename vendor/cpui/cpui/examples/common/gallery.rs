@@ -174,7 +174,11 @@ fn block(ui: &mut Ui<'_>, title: &str, api: &str, body: impl FnOnce(&mut Ui<'_>)
     let t = ui.theme();
     ui.column().w_fill().gap(16).children(|ui| {
         ui.container(Style::default().w_fill().h(1).bg(t.border));
-        ui.row().w_fill().justify_between().items_center().children(|ui| {
+        ui.row()
+            .w_fill()
+            .justify_between()
+            .items_center()
+            .children(|ui| {
             ui.text(title).font_medium();
             ui.text(api).text_sm().mono().muted();
         });
@@ -184,7 +188,12 @@ fn block(ui: &mut Ui<'_>, title: &str, api: &str, body: impl FnOnce(&mut Ui<'_>)
 
 /// A label on the left and `control` on the right.
 fn labelled(ui: &mut Ui<'_>, label: &str, control: impl FnOnce(&mut Ui<'_>)) {
-    ui.row().w_fill().gap(12).items_center().justify_between().children(|ui| {
+    ui.row()
+        .w_fill()
+        .gap(12)
+        .items_center()
+        .justify_between()
+        .children(|ui| {
         ui.text(label).text_sm().muted();
         control(ui);
     });
@@ -204,7 +213,11 @@ impl App for Gallery {
             self.masonry.reset(count);
         }
         ui.scroll().fill().children(|ui| {
-            let page = ui.column().w_fill().px(pad).py(if self.in_page { pad } else { 36.0 });
+            let page = ui
+                .column()
+                .w_fill()
+                .px(pad)
+                .py(if self.in_page { pad } else { 36.0 });
             let (_, page) = page.children_with_response(|ui| {
                 ui.row().w_fill().gap(GAP_X).items_start().children(|ui| {
                     for column in self.masonry.columns.clone() {
@@ -327,10 +340,16 @@ impl Gallery {
             self.input = ui
                 .field("Name")
                 .required()
-                .children(|ui| ui.text_input(&mut self.name).placeholder("my-app").response())
+                .children(|ui| {
+                    ui.text_input(&mut self.name)
+                        .placeholder("my-app")
+                        .response()
+                })
                 .rect();
             ui.field("Template").children(|ui| {
-                let select = ui.select(&mut self.template, &TEMPLATES).aria_label("Template");
+                let select = ui
+                    .select(&mut self.template, &TEMPLATES)
+                    .aria_label("Template");
                 self.select = select.response().rect();
             });
             ui.field("Description").children(|ui| {
@@ -354,9 +373,13 @@ impl Gallery {
             let t = ui.theme();
             ui.row().h(20).gap(6).items_center().children(|ui| {
                 if self.tried && self.created.is_none() {
-                    ui.text("Enter a name first.").text_sm().text_color(t.danger);
+                    ui.text("Enter a name first.")
+                        .text_sm()
+                        .text_color(t.danger);
                 } else if let Some(name) = &self.created {
-                    ui.icon(IconName::Check).size(14).text_color(t.muted_foreground);
+                    ui.icon(IconName::Check)
+                        .size(14)
+                        .text_color(t.muted_foreground);
                     ui.text(format_args!("Created {name}")).text_sm().muted();
                 }
             });
@@ -375,11 +398,18 @@ impl Gallery {
             ui.switch(&mut self.motion, "Reduce motion");
             ui.column().w_fill().gap(10).children(|ui| {
                 labelled(ui, "Volume", |ui| {
-                    ui.text(format_args!("{:.0}", self.volume)).text_sm().muted();
+                    ui.text(format_args!("{:.0}", self.volume))
+                        .text_sm()
+                        .muted();
                 });
-                ui.slider(&mut self.volume, 0.0..=100.0).step(1.0).aria_label("Volume");
+                ui.slider(&mut self.volume, 0.0..=100.0)
+                    .step(1.0)
+                    .aria_label("Volume");
             });
-            ui.segmented(&mut self.density).small().aria_label("Density").children(|group| {
+            ui.segmented(&mut self.density)
+                .small()
+                .aria_label("Density")
+                .children(|group| {
                 group.item(0, "Compact");
                 group.item(1, "Default");
                 group.item(2, "Roomy");
@@ -389,7 +419,9 @@ impl Gallery {
 
     fn files(&mut self, ui: &mut Ui<'_>) {
         block(ui, "Files", "ui.table", |ui| {
-            ui.text_input(&mut self.query).placeholder("Filter").icon(IconName::Search);
+            ui.text_input(&mut self.query)
+                .placeholder("Filter")
+                .icon(IconName::Search);
             let query = self.query.trim().to_lowercase();
             let mut shown: Vec<usize> = (0..FILES)
                 .filter(|&i| query.is_empty() || file_name(i).contains(&query))
@@ -407,7 +439,10 @@ impl Gallery {
                 TableColumn::new("Name").sortable(),
                 TableColumn::new("Size").w(88).align(Align::End).sortable(),
             ];
-            let table = ui.table(&columns, shown.len()).h(204).selected(&mut self.row);
+            let table = ui
+                .table(&columns, shown.len())
+                .h(204)
+                .selected(&mut self.row);
             let table = table.sort(&mut self.sort).show(|row, i| {
                 let file = shown[i];
                 row.text(file_name(file));
@@ -457,7 +492,13 @@ impl Gallery {
                     }
                 }
             });
-            if ui.button("Shuffle").icon(IconName::Refresh).outline().small().clicked() {
+            if ui
+                .button("Shuffle")
+                .icon(IconName::Refresh)
+                .outline()
+                .small()
+                .clicked()
+            {
                 self.cells += 1;
             }
         });
@@ -468,7 +509,10 @@ impl Gallery {
             // A fixed height, which opening a folder does not change: it scrolls instead.
             ui.scroll().w_fill().h(196).children(|ui| {
                 ui.tree(&mut self.folder).children(|tree| {
-                    let src = tree.item(1, "src").icon(IconName::Folder).default_open(true);
+                    let src = tree
+                        .item(1, "src")
+                        .icon(IconName::Folder)
+                        .default_open(true);
                     src.children(|tree| {
                         tree.item(2, "main.rs").icon(IconName::File).show();
                         tree.item(3, "ui").icon(IconName::Folder).children(|tree| {
@@ -476,7 +520,9 @@ impl Gallery {
                             tree.item(5, "table.rs").icon(IconName::File).show();
                         });
                     });
-                    tree.item(6, "docs").icon(IconName::Folder).children(|tree| {
+                    tree.item(6, "docs")
+                        .icon(IconName::Folder)
+                        .children(|tree| {
                         tree.item(7, "guide.md").icon(IconName::File).show();
                     });
                     tree.item(8, "Cargo.toml").icon(IconName::File).show();
@@ -523,9 +569,16 @@ impl Gallery {
             });
             ui.flow().gap(8).children(|ui| {
                 ui.button("New").icon(IconName::Plus).small();
-                ui.button("Ghost").icon_end(IconName::ChevronRight).ghost().small();
+                ui.button("Ghost")
+                    .icon_end(IconName::ChevronRight)
+                    .ghost()
+                    .small();
                 ui.button("Disabled").small().disabled(true);
-                let refresh = ui.button("Refresh").icon(IconName::Refresh).outline().small();
+                let refresh = ui
+                    .button("Refresh")
+                    .icon(IconName::Refresh)
+                    .outline()
+                    .small();
                 refresh.icon_only().tooltip("Refresh");
             });
         });
@@ -548,13 +601,23 @@ impl Gallery {
     fn overlays(&mut self, ui: &mut Ui<'_>) {
         block(ui, "Overlays", "ui.popover", |ui| {
             ui.flow().gap(8).children(|ui| {
-                let more = ui.button("Popover").outline().tooltip("Opens a popover").response();
+                let more = ui
+                    .button("Popover")
+                    .outline()
+                    .tooltip("Opens a popover")
+                    .response();
                 self.more = more.rect();
                 ui.popover(&more).children(|ui| {
                     ui.text("Popover").font_semibold();
-                    ui.text("Click outside or press Esc to close.").text_sm().muted();
+                    ui.text("Click outside or press Esc to close.")
+                        .text_sm()
+                        .muted();
                 });
-                let menu = ui.button("Menu").icon_end(IconName::ChevronDown).outline().response();
+                let menu = ui
+                    .button("Menu")
+                    .icon_end(IconName::ChevronDown)
+                    .outline()
+                    .response();
                 ui.dropdown_menu(&menu).children(|ui| {
                     ui.menu_item("Duplicate").icon(IconName::Copy);
                     ui.menu_item("Download").icon(IconName::Download);
@@ -577,7 +640,9 @@ impl Gallery {
                 ui.text("Right-click here").text_sm().muted();
             });
             ui.context_menu(&target).children(|ui| {
-                ui.menu_item("Copy").icon(IconName::Copy).shortcut(Shortcut::command('c'));
+                ui.menu_item("Copy")
+                    .icon(IconName::Copy)
+                    .shortcut(Shortcut::command('c'));
                 ui.menu_item("Rename").icon(IconName::Edit);
                 ui.menu_separator();
                 ui.menu_item("Delete").icon(IconName::Trash).danger();
@@ -626,7 +691,13 @@ impl Gallery {
                 _ => &["[dependencies]", "cpui = \"0.1\""],
             };
             // As tall as the longer file, so that switching tabs changes nothing.
-            let panel = Style::column().w_fill().h(124).p(12).gap(2).rounded(t.radius).bg(t.muted);
+            let panel = Style::column()
+                .w_fill()
+                .h(124)
+                .p(12)
+                .gap(2)
+                .rounded(t.radius)
+                .bg(t.muted);
             ui.container(panel).children(|ui| {
                 for line in lines {
                     ui.text(line).text_sm().mono();
@@ -638,7 +709,9 @@ impl Gallery {
     fn rendering(&mut self, ui: &mut Ui<'_>) {
         block(ui, "Rendering", "ui.number_input", |ui| {
             labelled(ui, "Threads", |ui| {
-                ui.number_input(&mut self.threads, 1.0..=16.0).w(120).aria_label("Threads");
+                ui.number_input(&mut self.threads, 1.0..=16.0)
+                    .w(120)
+                    .aria_label("Threads");
             });
             ui.column().w_fill().gap(8).children(|ui| {
                 ui.radio(&mut self.redraw, 0, "Only what changed");
@@ -686,7 +759,8 @@ impl Gallery {
                 labelled(ui, "scan-004.pdf", |ui| {
                     ui.text(format_args!("{}%", self.upload)).text_sm().muted();
                 });
-                ui.progress(f64::from(self.upload) / 100.0).aria_label("Upload");
+                ui.progress(f64::from(self.upload) / 100.0)
+                    .aria_label("Upload");
             });
             ui.flow().gap(6).children(|ui| {
                 ui.badge("Draft");

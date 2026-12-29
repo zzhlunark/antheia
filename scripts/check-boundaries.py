@@ -17,11 +17,13 @@ ALLOWED = {
     "antheia-theme": set(),
     "antheia-io": set(),
     "antheia-media": set(),
+    "antheia-card": set(),
     "antheia-typeset": {"antheia-md"},
     "antheia-engine": {"antheia-text", "antheia-md", "antheia-typeset"},
     "antheia-export": {"antheia-md", "antheia-engine", "antheia-media"},
     "antheia-view": {"antheia-engine", "antheia-md", "antheia-media", "antheia-theme"},
     "antheia-app": {
+        "antheia-card",
         "antheia-engine",
         "antheia-export",
         "antheia-io",

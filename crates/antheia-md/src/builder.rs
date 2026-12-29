@@ -7,7 +7,6 @@ mod core;
 mod events;
 mod finish;
 
-
 /// 解析 `text`。
 pub fn parse(text: &str) -> Markdown {
     let options = options();
@@ -20,7 +19,11 @@ pub fn parse(text: &str) -> Markdown {
     // 解析后再插回表格块。
     let tables = crate::pandoc::find(text);
     let masked = delims::mask(text);
-    let masked: std::borrow::Cow<'_, str> = if tables.is_empty() { masked } else { crate::pandoc::mask(&masked, &tables).into() };
+    let masked: std::borrow::Cow<'_, str> = if tables.is_empty() {
+        masked
+    } else {
+        crate::pandoc::mask(&masked, &tables).into()
+    };
     for (event, range) in Parser::new_ext(&masked, options).into_offset_iter() {
         // 顶层段落开头的 1–3 个空格不属于段落（CommonMark 4.8）；段落的范围从行首算起，段首
         // 输入的空格仍属于该段落，光标在其中有位置。
@@ -148,4 +151,3 @@ pub(crate) struct Builder<'s> {
     /// 文字，记到下一个段落或标题上。
     pub(crate) ids: Vec<String>,
 }
-

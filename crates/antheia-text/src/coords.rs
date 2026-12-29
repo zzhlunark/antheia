@@ -15,7 +15,11 @@ impl Buffer {
     pub fn ceil_boundary(&self, at: usize) -> usize {
         let at = at.min(self.len());
         let floor = self.floor_boundary(at);
-        if floor == at { at } else { self.rope.char_to_byte(self.rope.byte_to_char(at) + 1) }
+        if floor == at {
+            at
+        } else {
+            self.rope.char_to_byte(self.rope.byte_to_char(at) + 1)
+        }
     }
 
     /// 前一个字符的起点（`at` 已在开头时返回 0）。
@@ -39,7 +43,9 @@ impl Buffer {
     pub fn line_range(&self, line: usize) -> Range<usize> {
         let line = line.min(self.rope.len_lines().saturating_sub(1));
         let start = self.rope.line_to_byte(line);
-        let next = self.rope.line_to_byte((line + 1).min(self.rope.len_lines()));
+        let next = self
+            .rope
+            .line_to_byte((line + 1).min(self.rope.len_lines()));
         let slice = self.rope.byte_slice(start..next);
         let mut end = next;
         if slice.len_bytes() > 0 && slice.byte(slice.len_bytes() - 1) == b'\n' {

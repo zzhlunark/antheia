@@ -133,7 +133,7 @@ pub(crate) fn set_clipboard_image(image: &ClipboardImage) {
     linux::set_image(image.png());
 }
 
-/// Reads an X11 clipboard MIME type on Linux.
+/// antheia patch: reads an X11 clipboard MIME type on Linux.
 #[cfg(target_os = "linux")]
 pub(crate) fn clipboard_mime(name: &str) -> Option<Vec<u8>> {
     linux::mime(name)
@@ -316,6 +316,18 @@ pub(crate) fn desktop_text(window: &Window) -> DesktopTextSettings {
     }
 }
 
+/// The desktop's `ClearType` text contrast (`1000..=2200`) on Windows, or `None` elsewhere.
+pub(crate) fn desktop_text_contrast() -> Option<u16> {
+    #[cfg(windows)]
+    {
+        windows::appearance::text_contrast()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Calls `changed` when screens are connected, removed or rearranged, or their work areas change:
 /// on macOS, Windows and X11. Call once, on the main thread.
 #[cfg_attr(
@@ -465,6 +477,7 @@ pub(crate) fn attach_badge(window: &Window) {
 pub(crate) fn handle_app_events(
     quit: impl Fn() + Send + Sync + 'static,
     reopen: impl Fn() + Send + Sync + 'static,
+    // antheia patch: Finder document opens.
     open_files: impl Fn(Vec<std::path::PathBuf>) + Send + Sync + 'static,
 ) {
     #[cfg(target_os = "macos")]
@@ -737,7 +750,9 @@ pub(crate) fn monitors(window: &Window) -> (Vec<Monitor>, Vec<Rect>) {
     }
     // Where the system does not tell, the work area is the whole screen.
     #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
-    let x11 = (!linux::is_wayland(window)).then(linux::work_areas).flatten();
+    let x11 = (!linux::is_wayland(window))
+        .then(linux::work_areas)
+        .flatten();
     let work_area = |_monitor: &MonitorHandle, _bounds: Rect| -> Option<Rect> {
         #[cfg(windows)]
         return windows::work_area(_monitor);
@@ -911,7 +926,10 @@ impl Native {
     /// Whether a touchpad gesture runs, which takes a frame at a time to follow.
     pub(crate) fn touchpad_running(&self) -> bool {
         #[cfg(windows)]
-        return self.touchpad.as_ref().is_some_and(windows::Touchpad::running);
+        return self
+            .touchpad
+            .as_ref()
+            .is_some_and(windows::Touchpad::running);
         #[cfg(not(windows))]
         false
     }

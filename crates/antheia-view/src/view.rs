@@ -1,4 +1,5 @@
-//! 每帧的两半：[`DocEditor::show`] 在界面描述时处理输入、排版、滚动；[`DocEditor::paint`]
+//! 超过 500 行：DocEditor 的绘制、鼠标交互与视图更新共用完整帧布局数据。
+//! 超过 500 行：DocEditor 的绘制、鼠标交互与视图更新共用完整帧布局数据。
 //! 在绘制时把可见块画到帧上。光标、选区和输入法候选窗读同一份排版结果。
 
 use std::time::Duration;
@@ -17,7 +18,13 @@ impl DocEditor {
     /// 描述编辑区：`tag` 是交给 `App::paint` 的标记。外壳在描述界面时每帧调用一次。
     ///
     /// 返回编辑区的响应；没被编辑器用掉的按键留在 `ui.input().shortcuts` 里给外壳当命令。
-    pub fn show(&mut self, ui: &mut Ui<'_>, tag: u32, width: impl Into<Sizing>, height: impl Into<Sizing>) -> (Response, Vec<cpui::Shortcut>) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui<'_>,
+        tag: u32,
+        width: impl Into<Sizing>,
+        height: impl Into<Sizing>,
+    ) -> (Response, Vec<cpui::Shortcut>) {
         self.window_focus_changed(ui.window_focused());
         let mut area = ui.custom_area(tag, width, height).opaque().track_pointer();
         if !self.engine.readonly {
@@ -42,7 +49,10 @@ impl DocEditor {
             let composing = !ui.input().preedit.is_empty();
             for s in keys {
                 // 组字时的按键归输入法；空格和不带修饰键的字符走文字通道。
-                let plain_char = matches!(s.key, cpui::KeyCode::Char(_) | cpui::KeyCode::Named(cpui::Key::Space)) && !(s.mods.ctrl || s.mods.cmd || s.mods.alt);
+                let plain_char = matches!(
+                    s.key,
+                    cpui::KeyCode::Char(_) | cpui::KeyCode::Named(cpui::Key::Space)
+                ) && !(s.mods.ctrl || s.mods.cmd || s.mods.alt);
                 if composing || plain_char {
                     continue;
                 }
@@ -51,7 +61,11 @@ impl DocEditor {
                 }
             }
             // Ctrl+V 时 cpui 把剪贴板文字当键入送来；粘贴由外壳按剪贴板内容另行处理。
-            let pasting = ui.input().shortcuts.iter().any(|s| (s.mods.ctrl || s.mods.cmd) && s.key == cpui::KeyCode::Char('v'));
+            let pasting = ui
+                .input()
+                .shortcuts
+                .iter()
+                .any(|s| (s.mods.ctrl || s.mods.cmd) && s.key == cpui::KeyCode::Char('v'));
             if !self.engine.readonly && !pasting {
                 self.take_text(ui, &resp);
             }
@@ -68,16 +82,26 @@ impl DocEditor {
             self.revision += 1;
         }
         if resp.focused()
-            && let Some((x, y, h)) = self.engine.laid().and_then(|l| l.point_of(self.engine.buffer().selection().head))
+            && let Some((x, y, h)) = self
+                .engine
+                .laid()
+                .and_then(|l| l.point_of(self.engine.buffer().selection().head))
         {
             let (ox, oy) = self.origin;
-            ui.set_ime_caret(&resp, Rect::new(ox + x - self.area.x, oy + y - self.area.y, 2.0, h));
+            ui.set_ime_caret(
+                &resp,
+                Rect::new(ox + x - self.area.x, oy + y - self.area.y, 2.0, h),
+            );
         }
         self.set_cursor(ui, &resp);
         if self.animating {
             ui.request_repaint();
             self.visual += 1;
-        } else if self.focused && self.window_focused && self.caret.breathing() && self.engine.buffer().selection().is_empty() {
+        } else if self.focused
+            && self.window_focused
+            && self.caret.breathing()
+            && self.engine.buffer().selection().is_empty()
+        {
             ui.request_repaint_after(BREATH_TICK);
             self.visual += 1;
         }
@@ -100,11 +124,16 @@ impl DocEditor {
     /// 文字与输入法：组字串真的写进正文（随排版显示），上屏时替换。
     fn take_text(&mut self, ui: &mut Ui<'_>, resp: &Response) {
         let Some(ime) = ui.ime_on(resp) else { return };
-        let (text, preedit, cursor) = (ime.text().to_string(), ime.preedit().to_string(), ime.preedit_cursor());
+        let (text, preedit, cursor) = (
+            ime.text().to_string(),
+            ime.preedit().to_string(),
+            ime.preedit_cursor(),
+        );
         let typing = self.typing;
         let mut changed = false;
         if !text.is_empty() {
-            self.ime.commit(&mut self.engine, None, &text.replace("\r\n", "\n"), typing);
+            self.ime
+                .commit(&mut self.engine, None, &text.replace("\r\n", "\n"), typing);
             self.preedit.clear();
             changed = true;
         }
@@ -115,7 +144,8 @@ impl DocEditor {
                     self.ime.unmark(&self.engine);
                 }
             } else {
-                self.ime.set_marked(&mut self.engine, None, &preedit, cursor);
+                self.ime
+                    .set_marked(&mut self.engine, None, &preedit, cursor);
             }
             self.preedit = preedit;
             changed = true;
@@ -132,13 +162,32 @@ impl DocEditor {
     fn layout(&mut self, ui: &mut Ui<'_>) {
         let a = self.area;
         let (w, h) = (a.w, a.h);
-        let column = (w - 2.0 * PAD_X).clamp(200.0, MAX_COLUMN);
+        let column = column_width(w - 2.0 * PAD_X, self.body_width);
         let left = a.x + ((w - column) / 2.0).max(PAD_X.min(w / 2.0));
+        // 版心宽度变了（拖正文宽度、改窗口）：记下视口顶端那一处原文和它离视口顶的距离，
+        // 重排后滚回同一处，读到的位置不跳。
+        let anchor = (self.key.width != column && self.key.width > 0.0)
+            .then(|| self.engine.laid())
+            .flatten()
+            .and_then(|l| {
+                let top = (self.scroll_y - PAD_TOP).max(0.0) + 1.0;
+                let at = l.hit(1.0, top)?.source?;
+                Some((at, l.point_of(at)?.1 - self.scroll_y))
+            });
         self.key.width = column;
+        self.key.rule = self.rule_style;
         self.key.base = self.base;
         let (key, theme) = (self.key, self.theme.clone());
-        let mut m = CpuiMeasure { fonts: ui.font_system() };
+        let mut m = CpuiMeasure {
+            fonts: ui.font_system(),
+        };
         let height = self.engine.layout(key, &theme, &mut m).height;
+        if let Some((at, off)) = anchor
+            && let Some((_, y, _)) = self.engine.laid().and_then(|l| l.point_of(at))
+        {
+            self.scroll_y = y - off;
+            self.glide = None;
+        }
         self.viewport_h = h;
         let before = self.scroll_y;
         // 视口跟随光标：光标出了视口上下各 15% 的安全区才滚，滚到恰好进入。
@@ -195,8 +244,12 @@ impl DocEditor {
         let _ = before;
         self.origin = (left, a.y + PAD_TOP - self.scroll_y);
         // 光标还在缓动：要下一帧。
-        if let Some(t) = self.engine.laid().and_then(|l| l.point_of(self.engine.buffer().selection().head))
-            && self.focused && self.window_focused
+        if let Some(t) = self
+            .engine
+            .laid()
+            .and_then(|l| l.point_of(self.engine.buffer().selection().head))
+            && self.focused
+            && self.window_focused
             && self.caret.moving(t)
         {
             self.animating = true;
@@ -208,11 +261,20 @@ impl DocEditor {
         if !self.window_focused {
             return;
         }
-        let Some((px, py)) = ui.pointer().filter(|_| resp.hovered() || self.drag_anchor.is_some()) else { return };
+        let Some((px, py)) = ui
+            .pointer()
+            .filter(|_| resp.hovered() || self.drag_anchor.is_some())
+        else {
+            return;
+        };
         let (x, y) = (px - self.origin.0, py - self.origin.1);
         let ctrl = ui.input().command;
-        let hand = self.engine.laid().is_some_and(|l| l.check_at(x, y).is_some() || ctrl && l.link_at(x, y).is_some());
-        let on_bar = Bar::is_near(self.area, px) && Bar::thumb(self.area, self.scroll_y, self.bar.content).is_some()
+        let hand = self
+            .engine
+            .laid()
+            .is_some_and(|l| l.check_at(x, y).is_some() || ctrl && l.link_at(x, y).is_some());
+        let on_bar = Bar::is_near(self.area, px)
+            && Bar::thumb(self.area, self.scroll_y, self.bar.content).is_some()
             || self.bar.drag.is_some()
             || self.table_drag.is_some()
             || self.table_hover.is_some();
@@ -232,28 +294,56 @@ impl DocEditor {
     pub fn paint(&mut self, frame: &mut Frame<'_>, rect: Rect) {
         frame.rect(rect, color(self.theme.surface));
         let clip = rect;
-        let Some(laid) = self.engine.laid() else { return };
+        let Some(laid) = self.engine.laid() else {
+            return;
+        };
         let (ox, oy) = self.origin;
         let (vy0, vy1) = (self.scroll_y - PAD_TOP, self.scroll_y - PAD_TOP + rect.h);
         let sel = self.engine.buffer().selection();
         for (x, y, w, h) in laid.selection_rects(sel.start(), sel.end()) {
-            frame.rect_clipped(Rect::new(ox + x, oy + y, w, h), 3.0, color(self.palette.selection), clip);
+            frame.rect_clipped(
+                Rect::new(ox + x, oy + y, w, h),
+                3.0,
+                color(self.palette.selection),
+                clip,
+            );
         }
         if let Some((i, rows)) = self.engine.doomed_rows()
             && let (Some((_, block)), Some(top)) = (laid.blocks.get(i), laid.tops.get(i))
         {
-            crate::paint::doomed_rows(frame, block, rows, (ox, oy + top), color(self.palette.doomed), clip);
+            crate::paint::doomed_rows(
+                frame,
+                block,
+                rows,
+                (ox, oy + top),
+                color(self.palette.doomed),
+                clip,
+            );
         }
         let window_src = laid.source_window(vy0, vy1);
-        for r in self.highlights.iter().filter(|r| r.end >= window_src.start && r.start <= window_src.end) {
+        for r in self
+            .highlights
+            .iter()
+            .filter(|r| r.end >= window_src.start && r.start <= window_src.end)
+        {
             for (x, y, w, h) in laid.selection_rects(r.start, r.end) {
-                frame.rect_clipped(Rect::new(ox + x, oy + y, w, h), 2.0, color(self.palette.find), clip);
+                frame.rect_clipped(
+                    Rect::new(ox + x, oy + y, w, h),
+                    2.0,
+                    color(self.palette.find),
+                    clip,
+                );
             }
         }
         // 组字中的文字：底部 1.5px 下划线，提示尚未上屏。
         if let Some(m) = self.ime.marked() {
             for (x, y, w, h) in laid.selection_rects(m.start, m.end) {
-                frame.rect_clipped(Rect::new(ox + x, oy + y + h - 2.0, w, 1.5), 0.0, color(self.palette.preedit), clip);
+                frame.rect_clipped(
+                    Rect::new(ox + x, oy + y + h - 2.0, w, 1.5),
+                    0.0,
+                    color(self.palette.preedit),
+                    clip,
+                );
             }
         }
         let first = laid.block_at(vy0);
@@ -269,18 +359,66 @@ impl DocEditor {
             block.visible(vy0 - top, vy1 - top, &mut items);
             let at = (ox, oy + top);
             if block.scrolls.is_empty() {
-                paint_block(frame, &self.images, &failed, &self.palette, block, &items, at, muted, clip);
+                paint_block(
+                    frame,
+                    &self.images,
+                    &failed,
+                    &self.palette,
+                    block,
+                    &items,
+                    at,
+                    muted,
+                    clip,
+                );
             } else {
                 // 宽表格：滚动区里的项裁在显示范围内，底下画一条细滚动条。
-                let (inside, outside): (Vec<u32>, Vec<u32>) = items.iter().partition(|&&i| block.scroller_of(i as usize).is_some());
-                paint_block(frame, &self.images, &failed, &self.palette, block, &outside, at, muted, clip);
+                let (inside, outside): (Vec<u32>, Vec<u32>) = items
+                    .iter()
+                    .partition(|&&i| block.scroller_of(i as usize).is_some());
+                paint_block(
+                    frame,
+                    &self.images,
+                    &failed,
+                    &self.palette,
+                    block,
+                    &outside,
+                    at,
+                    muted,
+                    clip,
+                );
                 for (k, s) in block.scrolls.iter().enumerate() {
-                    let mine: Vec<u32> = inside.iter().copied().filter(|&i| block.scroller_of(i as usize) == Some(k)).collect();
+                    let mine: Vec<u32> = inside
+                        .iter()
+                        .copied()
+                        .filter(|&i| block.scroller_of(i as usize) == Some(k))
+                        .collect();
                     let r = Rect::new(ox + s.rect.x, oy + top + s.rect.y, s.rect.w, s.rect.h);
                     let inner = r.intersect(clip);
-                    paint_block(frame, &self.images, &failed, &self.palette, block, &mine, at, muted, inner);
-                    let hot = self.table_hover == Some((i, k)) || self.table_drag.is_some_and(|d| d.bar.block == i && d.bar.index == k);
-                    crate::scrollbar::paint_horizontal(frame, r, clip, s.offset, s.max(), s.content, hot, &self.palette);
+                    paint_block(
+                        frame,
+                        &self.images,
+                        &failed,
+                        &self.palette,
+                        block,
+                        &mine,
+                        at,
+                        muted,
+                        inner,
+                    );
+                    let hot = self.table_hover == Some((i, k))
+                        || self
+                            .table_drag
+                            .is_some_and(|d| d.bar.block == i && d.bar.index == k);
+                    crate::scrollbar::paint_horizontal(
+                        frame,
+                        r,
+                        clip,
+                        s.offset,
+                        s.max(),
+                        s.content,
+                        hot,
+                        &self.palette,
+                    );
                 }
             }
         }
@@ -303,7 +441,8 @@ impl DocEditor {
             self.caret_drawn = None;
         }
         self.painted = Some((self.revision, self.scroll_y, rect));
-        self.bar.paint(frame, rect, self.scroll_y, self.bar.content, &self.palette);
+        self.bar
+            .paint(frame, rect, self.scroll_y, self.bar.content, &self.palette);
         if let Some(a) = self.auto_scroll {
             a.paint(frame, &self.palette, self.theme.surface, clip);
         }
@@ -311,7 +450,9 @@ impl DocEditor {
 
     /// 交给 cpui 的绘制版本：内容、滚动位置、原地绘制的部分，任何一个变了都要重画。
     fn paint_key(&self) -> u64 {
-        self.revision.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ u64::from(self.scroll_y.to_bits()).rotate_left(20) ^ self.visual.rotate_left(44)
+        self.revision.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ u64::from(self.scroll_y.to_bits()).rotate_left(20)
+            ^ self.visual.rotate_left(44)
     }
 
     /// 原地绘制、不随正文移动的部分：右缘滚动条、光标（上次画的位置与这次的目标）、自动滚动标记。
@@ -322,14 +463,23 @@ impl DocEditor {
         if let Some(r) = self.caret_drawn {
             v.push(grow(r));
         }
-        if let Some((x, y, h)) = self.engine.laid().and_then(|l| l.point_of(self.engine.buffer().selection().head)) {
+        if let Some((x, y, h)) = self
+            .engine
+            .laid()
+            .and_then(|l| l.point_of(self.engine.buffer().selection().head))
+        {
             let (ox, oy) = self.origin;
             let now = Rect::new(ox + x - 1.0, oy + y, 2.0, h);
             // 缓动途中光标在上次与目标之间：把两处连成一块。
             let r = match self.caret_drawn {
                 Some(d) => {
                     let (x0, y0) = (d.x.min(now.x), d.y.min(now.y));
-                    Rect::new(x0, y0, (d.x + d.w).max(now.x + now.w) - x0, (d.y + d.h).max(now.y + now.h) - y0)
+                    Rect::new(
+                        x0,
+                        y0,
+                        (d.x + d.w).max(now.x + now.w) - x0,
+                        (d.y + d.h).max(now.y + now.h) - y0,
+                    )
                 }
                 None => now,
             };
@@ -362,3 +512,22 @@ impl DocEditor {
 
 #[cfg(test)]
 mod tests;
+
+/// 版心宽度：`avail` 是去掉左右留白后的宽度，`body` 在 0.5（经典版心）到 1.0（铺满）之间。
+pub fn column_width(avail: f32, body: f32) -> f32 {
+    let classic = avail.clamp(200.0, MAX_COLUMN);
+    let t = ((body - 0.5) / 0.5).clamp(0.0, 1.0);
+    (classic + (avail.max(200.0) - classic).max(0.0) * t).max(200.0)
+}
+
+#[cfg(test)]
+mod column_tests {
+    #[test]
+    fn body_width_runs_from_classic_to_full() {
+        use super::column_width;
+        assert_eq!(column_width(1400.0, 0.5), super::MAX_COLUMN);
+        assert_eq!(column_width(1400.0, 1.0), 1400.0);
+        assert_eq!(column_width(500.0, 0.75), 500.0);
+        assert!(column_width(1400.0, 0.75) > super::MAX_COLUMN);
+    }
+}

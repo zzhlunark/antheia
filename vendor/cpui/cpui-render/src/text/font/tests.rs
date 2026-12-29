@@ -74,7 +74,10 @@ fn japanese_han_and_its_bold_come_from_a_japanese_font() {
         ..FontSet::default()
     };
     let found = Candidates::for_platform(&[], &[], Some("ja"));
-    let installed = found.fallbacks[0].all().into_iter().find(|file| file.path.is_file());
+    let installed = found.fallbacks[0]
+        .all()
+        .into_iter()
+        .find(|file| file.path.is_file());
     let Some(japanese) = installed else {
         return;
     };
@@ -257,7 +260,11 @@ fn a_separate_monospaced_weight_uses_its_own_fallback_faces() {
     let fonts = fonts_with(&[], &[], &[], (500, 500, 500));
     assert_eq!(fonts.fallback_sets.len(), 1);
     assert_eq!(
-        fonts.placed.iter().filter(|(_, shift, _)| *shift != 100).count(),
+        fonts
+            .placed
+            .iter()
+            .filter(|(_, shift, _)| *shift != 100)
+            .count(),
         0
     );
 }
@@ -289,13 +296,18 @@ fn fonts_without_stated_heights_measure_their_letters() {
     let skrifa::font::Source::Blob(file) = font.source() else {
         panic!("fonts are read from files");
     };
-    let os2 = font.tables().os2_data().expect("the font has an OS/2 table");
+    let os2 = font
+        .tables()
+        .os2_data()
+        .expect("the font has an OS/2 table");
     let at = os2.as_ptr() as usize - file.as_ptr() as usize;
     let mut data = file.to_vec();
     data[at..at + 2].copy_from_slice(&1u16.to_be_bytes());
     let data = shared(data);
     let name = postscript_name(font);
-    let old = face::fonts(&data).map(|(_, old)| old).find(|old| postscript_name(old) == name);
+    let old = face::fonts(&data)
+        .map(|(_, old)| old)
+        .find(|old| postscript_name(old) == name);
     let old = face::instance(&old.expect("the copy has the font"), &face.coords);
     assert!(old.metrics().x_height.is_none_or(|h| h.to_f32() == 0.0));
 
@@ -340,7 +352,9 @@ fn the_cjk_slot_skips_fonts_without_chinese() {
     let Some(chinese) = sorted.iter().find(|file| covers(file)) else {
         return;
     };
-    let latin = sorted.iter().find(|file| Face::open(file).is_some() && !covers(file));
+    let latin = sorted
+        .iter()
+        .find(|file| Face::open(file).is_some() && !covers(file));
     let Some(latin) = latin else {
         return;
     };
@@ -570,7 +584,11 @@ fn configured_text_fonts_are_not_emoji_fonts() {
         assert_ne!(fonts.resolve(FontKind::Ui, false, c).0, slot, "{c}");
     }
     let platform = fonts.emoji;
-    assert!(fonts.emoji_face("😀").is_none_or(|(found, _)| found == platform));
+    assert!(
+        fonts
+            .emoji_face("😀")
+            .is_none_or(|(found, _)| found == platform)
+    );
 }
 
 #[test]
@@ -820,8 +838,10 @@ fn thai_marks_are_placed_by_the_font() {
         text,
         None,
     );
-    let plain: Vec<(u8, u16)> =
-        text.chars().map(|c| cache.fonts.resolve(FontKind::Ui, false, c)).collect();
+    let plain: Vec<(u8, u16)> = text
+        .chars()
+        .map(|c| cache.fonts.resolve(FontKind::Ui, false, c))
+        .collect();
     let shaped: Vec<(u8, u16)> = line.glyphs.iter().map(|g| (g.slot, g.id)).collect();
     assert!(
         shaped.iter().all(|&(slot, _)| slot == plain[0].0),

@@ -43,8 +43,11 @@ fn put_files(paths: &[&str]) {
     };
     use windows_sys::Win32::UI::Shell::DROPFILES;
 
-    let list: Vec<u16> =
-        paths.iter().flat_map(|p| p.encode_utf16().chain([0])).chain([0]).collect();
+    let list: Vec<u16> = paths
+        .iter()
+        .flat_map(|p| p.encode_utf16().chain([0]))
+        .chain([0])
+        .collect();
     let header = std::mem::size_of::<DROPFILES>();
     // SAFETY: the memory is sized for the header and the list, filled before the clipboard takes
     // it over, and the clipboard is closed again.
@@ -115,7 +118,12 @@ fn what_is_dragged_over_a_window_is_reported_where_it_is_and_taken_on_a_drop() {
     // SAFETY: as above.
     unsafe { target.DragEnter(&files, keys, at, &mut effect) }.unwrap();
     assert_eq!(
-        shared.state.take().unwrap().hover.map(|h| (h.kinds.files, h.kinds.text)),
+        shared
+            .state
+            .take()
+            .unwrap()
+            .hover
+            .map(|h| (h.kinds.files, h.kinds.text)),
         Some((true, false))
     );
     // SAFETY: as above.

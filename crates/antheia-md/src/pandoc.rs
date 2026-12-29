@@ -106,7 +106,11 @@ pub(crate) fn find(text: &str) -> Vec<Table> {
                 }
                 let aligns = aligns(lines[header].1, &groups);
                 let range = lines[header].0..lines[end - 1].0 + lines[end - 1].1.len();
-                out.push(Table { range, aligns, rows });
+                out.push(Table {
+                    range,
+                    aligns,
+                    rows,
+                });
                 i = end;
                 continue;
             }
@@ -139,7 +143,14 @@ fn multiline(lines: &[(usize, &str)], top: usize) -> Option<(Table, usize)> {
     }
     let aligns = aligns(lines[top + 1].1, &groups);
     let range = lines[top].0..lines[bottom].0 + lines[bottom].1.len();
-    Some((Table { range, aligns, rows }, bottom + 1))
+    Some((
+        Table {
+            range,
+            aligns,
+            rows,
+        },
+        bottom + 1,
+    ))
 }
 
 /// 网格表的边线：`+` 开头结尾，中间只有 `-`、`=`、`:`、`+`。返回各个 `+` 的位置。
@@ -205,7 +216,14 @@ fn grid(lines: &[(usize, &str)], top: usize) -> Option<(Table, usize)> {
     }
     let last = k - 1;
     let range = lines[top].0..lines[last].0 + lines[last].1.len();
-    Some((Table { range, aligns, rows }, k))
+    Some((
+        Table {
+            range,
+            aligns,
+            rows,
+        },
+        k,
+    ))
 }
 
 fn grid_aligns(rule: &str, plus: &[usize]) -> Vec<Align> {
@@ -229,8 +247,15 @@ fn cells(lines: &[(usize, &str)], groups: &[Range<usize>]) -> Vec<Vec<Range<usiz
             lines
                 .iter()
                 .filter_map(|&(at, l)| {
-                    let from = if c == 0 { 0 } else { col_byte(l, groups[c].start) };
-                    let to = groups.get(c + 1).map_or(l.len(), |g| col_byte(l, g.start)).max(from);
+                    let from = if c == 0 {
+                        0
+                    } else {
+                        col_byte(l, groups[c].start)
+                    };
+                    let to = groups
+                        .get(c + 1)
+                        .map_or(l.len(), |g| col_byte(l, g.start))
+                        .max(from);
                     let piece = &l[from..to];
                     let lead = piece.len() - piece.trim_start().len();
                     let body = piece.trim();
@@ -270,7 +295,8 @@ fn aligns(header: &str, groups: &[Range<usize>]) -> Vec<Align> {
     groups
         .iter()
         .map(|g| {
-            let seg = &header[col_byte(header, g.start)..col_byte(header, g.end).max(col_byte(header, g.start))];
+            let seg = &header
+                [col_byte(header, g.start)..col_byte(header, g.end).max(col_byte(header, g.start))];
             if seg.trim().is_empty() {
                 return Align::None;
             }
@@ -312,7 +338,11 @@ pub(crate) fn insert(md: &mut Markdown, text: &str, tables: Vec<Table>) {
         let rows: Vec<Vec<Inline>> = t
             .rows
             .iter()
-            .map(|row| row.iter().map(|pieces| cell(text, &t.range, pieces)).collect())
+            .map(|row| {
+                row.iter()
+                    .map(|pieces| cell(text, &t.range, pieces))
+                    .collect()
+            })
             .collect();
         let block = Block::Table(t.aligns, rows, true);
         let at = md.ranges.partition_point(|r| r.start < t.range.start);
@@ -324,30 +354,56 @@ pub(crate) fn insert(md: &mut Markdown, text: &str, tables: Vec<Table>) {
             text.get(md.ranges[at - 1].clone()).hash(&mut h);
             md.hashes[at - 1] = h.finish();
         }
-        for l in md.leaves.iter_mut().filter(|l| l.range.start < t.range.start && l.range.end > t.range.start) {
+        for l in md
+            .leaves
+            .iter_mut()
+            .filter(|l| l.range.start < t.range.start && l.range.end > t.range.start)
+        {
             l.range.end = t.range.start;
         }
         let mut h = DefaultHasher::new();
         block.hash(&mut h);
         text.get(t.range.clone()).hash(&mut h);
-        let line = text[..t.range.start].bytes().filter(|&b| b == b'\n').count();
+        let line = text[..t.range.start]
+            .bytes()
+            .filter(|&b| b == b'\n')
+            .count();
         md.blocks.insert(at, block);
         md.hashes.insert(at, h.finish());
         md.lines.insert(at, line);
         md.ranges.insert(at, t.range.clone());
         let leaf = md.leaves.partition_point(|l| l.range.start < t.range.start);
-        md.leaves.insert(leaf, LeafRange { range: t.range, prose: false, table: false });
+        md.leaves.insert(
+            leaf,
+            LeafRange {
+                range: t.range,
+                prose: false,
+                table: false,
+            },
+        );
     }
 }
 
 /// 一格：各段文字用空格连起来，按行内语法解析；原文位置相对表格起点。
 fn cell(text: &str, table: &Range<usize>, pieces: &[Range<usize>]) -> Inline {
-    let Some(first) = pieces.first() else { return Inline { source: 0, ..Inline::default() } };
-    let joined = pieces.iter().map(|r| &text[r.clone()]).collect::<Vec<_>>().join(" ");
+    let Some(first) = pieces.first() else {
+        return Inline {
+            source: 0,
+            ..Inline::default()
+        };
+    };
+    let joined = pieces
+        .iter()
+        .map(|r| &text[r.clone()])
+        .collect::<Vec<_>>()
+        .join(" ");
     let md = crate::builder::parse(&joined);
     let mut inline = match md.blocks.into_iter().next() {
         Some(Block::Paragraph(i)) => i,
-        _ => Inline { text: joined.clone(), ..Inline::default() },
+        _ => Inline {
+            text: joined.clone(),
+            ..Inline::default()
+        },
     };
     // 只有第一段的位置是准的（多行单元格的后续行不再对照）。
     inline.source = first.start - table.start + md.ranges.first().map_or(0, |r| r.start);
@@ -362,7 +418,11 @@ mod tests {
     fn simple_table_becomes_a_table() {
         let src = "前\n\n  对齐方式     语法      预期\n  ---------- --------- ------\n  左对齐      `:---`       左\n  右对齐      `---:`       右\n\n后";
         let md = crate::parse(src);
-        let Some(Block::Table(aligns, rows, true)) = md.blocks.iter().find(|b| matches!(b, Block::Table(..))) else { panic!("{:?}", md.blocks) };
+        let Some(Block::Table(aligns, rows, true)) =
+            md.blocks.iter().find(|b| matches!(b, Block::Table(..)))
+        else {
+            panic!("{:?}", md.blocks)
+        };
         assert_eq!(aligns.len(), 3);
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[1][0].text, "左对齐");
@@ -374,7 +434,11 @@ mod tests {
     fn multiline_table_joins_cell_lines() {
         let src = "  ------------------------\n  功能     备注\n  -------- ---------------\n  标题     多级\n           标题\n\n  表格     粗体\n  ------------------------\n";
         let md = crate::parse(src);
-        let Some(Block::Table(_, rows, _)) = md.blocks.iter().find(|b| matches!(b, Block::Table(..))) else { panic!("{:?}", md.blocks) };
+        let Some(Block::Table(_, rows, _)) =
+            md.blocks.iter().find(|b| matches!(b, Block::Table(..)))
+        else {
+            panic!("{:?}", md.blocks)
+        };
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[1][1].text, "多级 标题");
     }
@@ -383,7 +447,11 @@ mod tests {
     fn grid_table_becomes_a_table() {
         let src = "+------+--------+\n| 名称 | 说明   |\n+:=====+=======:+\n| 甲   | 第一行 |\n|      | 第二行 |\n+------+--------+\n| 乙   | **粗** |\n+------+--------+\n";
         let md = crate::parse(src);
-        let Some(Block::Table(aligns, rows, true)) = md.blocks.iter().find(|b| matches!(b, Block::Table(..))) else { panic!("{:?}", md.blocks) };
+        let Some(Block::Table(aligns, rows, true)) =
+            md.blocks.iter().find(|b| matches!(b, Block::Table(..)))
+        else {
+            panic!("{:?}", md.blocks)
+        };
         assert_eq!(aligns, &vec![Align::Left, Align::Right]);
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[1][1].text, "第一行 第二行");

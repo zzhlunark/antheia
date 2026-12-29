@@ -4,7 +4,7 @@ use super::*;
 
 mod encoding;
 mod files;
-mod recursive_listing;
-mod paths;
-mod index;
 mod history;
+mod index;
+mod paths;
+mod recursive_listing;

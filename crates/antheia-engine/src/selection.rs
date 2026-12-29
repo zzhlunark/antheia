@@ -130,7 +130,11 @@ impl Laid {
         for s in self.spans(0..self.blocks.len()) {
             let (y, h) = line_box(s.top + s.baseline, s.size);
             let blank_source = (s.text.is_empty() && s.span.advances.is_empty())
-                .then(|| s.span.source.map(|source| self.ranges[s.block].start + source as usize))
+                .then(|| {
+                    s.span
+                        .source
+                        .map(|source| self.ranges[s.block].start + source as usize)
+                })
                 .flatten();
             match out
                 .iter_mut()
@@ -155,9 +159,12 @@ impl Laid {
         let mut unique: Vec<(f32, f32, usize, Option<usize>)> = Vec::with_capacity(out.len());
         for line in out {
             if let Some(previous) = unique.last_mut()
-                && (previous.0 - line.0).abs() < (previous.1 - previous.0).min(line.1 - line.0) * 0.5
+                && (previous.0 - line.0).abs()
+                    < (previous.1 - previous.0).min(line.1 - line.0) * 0.5
             {
-                if line.3.is_some() { *previous = line; }
+                if line.3.is_some() {
+                    *previous = line;
+                }
             } else {
                 unique.push(line);
             }
@@ -169,9 +176,19 @@ impl Laid {
                 continue;
             }
             for item in &laid.items {
-                let antheia_typeset::Item::Spot { rect, at: (_, source) } = item else { continue };
-                let Some(range) = self.ranges.get(block) else { continue };
-                let Some(source) = range.start.checked_add(*source as usize) else { continue };
+                let antheia_typeset::Item::Spot {
+                    rect,
+                    at: (_, source),
+                } = item
+                else {
+                    continue;
+                };
+                let Some(range) = self.ranges.get(block) else {
+                    continue;
+                };
+                let Some(source) = range.start.checked_add(*source as usize) else {
+                    continue;
+                };
                 if !range.contains(&source) && !(range.is_empty() && source == range.start) {
                     continue;
                 }

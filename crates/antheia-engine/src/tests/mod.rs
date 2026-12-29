@@ -1,8 +1,8 @@
 //! 引擎的端到端测试：用确定的假字宽代替真实字体。
 
-mod boundaries;
 mod blank_delete;
 mod block_commands;
+mod boundaries;
 mod commands;
 mod editing;
 mod geometry;
@@ -11,6 +11,7 @@ mod keys;
 mod layout_spacing;
 mod links;
 mod media;
+mod perf;
 mod preview;
 mod props;
 mod review;
@@ -18,6 +19,7 @@ mod stops;
 mod structure;
 mod table_caret;
 mod typing;
+mod view_modes;
 
 use crate::*;
 use antheia_typeset::{Faux, FontKind, Measure, Metrics};
@@ -31,13 +33,27 @@ fn wide(c: char) -> bool {
 
 impl Measure for Fake {
     fn metrics(&self, _: FontKind, size: f32) -> Metrics {
-        Metrics { ascent: size * 0.8, descent: size * 0.2, cell: size * 0.5, x_height: size * 0.5, cap_height: size * 0.7 }
+        Metrics {
+            ascent: size * 0.8,
+            descent: size * 0.2,
+            cell: size * 0.5,
+            x_height: size * 0.5,
+            cap_height: size * 0.7,
+        }
     }
     fn measure_faux(&mut self, kind: FontKind, faux: Faux, size: f32, text: &str) -> f32 {
-        text.chars().map(|c| self.advance_faux(kind, faux, size, c)).sum()
+        text.chars()
+            .map(|c| self.advance_faux(kind, faux, size, c))
+            .sum()
     }
     fn advance_faux(&mut self, _: FontKind, _: Faux, size: f32, c: char) -> f32 {
-        if c == '\n' { 0.0 } else if wide(c) { size } else { size * 0.5 }
+        if c == '\n' {
+            0.0
+        } else if wide(c) {
+            size
+        } else {
+            size * 0.5
+        }
     }
     fn ink(&mut self, _: FontKind, _: Faux, size: f32, c: char) -> Option<(f32, f32)> {
         (!c.is_whitespace()).then_some((size * 0.7, size * 0.1))
@@ -59,7 +75,10 @@ pub(crate) fn relayout(e: &mut Engine) {
 /// 打开 `doc`：`‸` 标出光标，`«…»` 标出选区。
 pub(crate) fn at(doc: &str) -> Engine {
     let (raw, sel) = match (doc.find('«'), doc.find('»')) {
-        (Some(a), Some(b)) => (doc.replace(['«', '»'], ""), text::Selection::new(a, b - '«'.len_utf8())),
+        (Some(a), Some(b)) => (
+            doc.replace(['«', '»'], ""),
+            text::Selection::new(a, b - '«'.len_utf8()),
+        ),
         _ => {
             let a = doc.find('‸').expect("要标出光标");
             (doc.replace('‸', ""), text::Selection::caret(a))

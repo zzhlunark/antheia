@@ -33,7 +33,8 @@ struct Solid {
 
 /// 分隔线可以套在引用、列表里（`> ---`、`- ***`）。
 fn is_rule(line: &str) -> bool {
-    crate::commands::is_rule(line) || crate::commands::is_rule(&line[crate::stops::frame_len(line)..])
+    crate::commands::is_rule(line)
+        || crate::commands::is_rule(&line[crate::stops::frame_len(line)..])
 }
 
 fn is_fence(line: &str) -> bool {
@@ -54,8 +55,17 @@ impl Engine {
     fn solid_at(&self, line: usize) -> Option<Solid> {
         let b = self.buffer();
         // 块可能套在引用、列表里，范围从记号之后算起：按行比。
-        let lines = |l: &antheia_md::LeafRange| (b.line_of(l.range.start), b.line_of(l.range.end.saturating_sub(1).max(l.range.start)));
-        let l = self.parsed().leaves.iter().find(|l| !l.prose && (lines(l).0..=lines(l).1).contains(&line))?;
+        let lines = |l: &antheia_md::LeafRange| {
+            (
+                b.line_of(l.range.start),
+                b.line_of(l.range.end.saturating_sub(1).max(l.range.start)),
+            )
+        };
+        let l = self
+            .parsed()
+            .leaves
+            .iter()
+            .find(|l| !l.prose && (lines(l).0..=lines(l).1).contains(&line))?;
         let (first, last) = lines(l);
         let head = self.line_text_at(first);
         let kind = if l.table {
@@ -68,7 +78,12 @@ impl Engine {
             Kind::Code
         };
         let range = b.line_range(first).start..b.line_range(last).end;
-        Some(Solid { kind, first, last, range })
+        Some(Solid {
+            kind,
+            first,
+            last,
+            range,
+        })
     }
 
     /// 代码块、公式块的内容行（不含围栏行）。
@@ -83,7 +98,11 @@ impl Engine {
     fn is_empty(&self, s: &Solid) -> bool {
         match s.kind {
             Kind::Fence | Kind::Code => self.content_lines(s).all(|l| self.blank(l)),
-            Kind::Table => self.buffer().slice(s.range.clone()).chars().all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t' | '\n')),
+            Kind::Table => self
+                .buffer()
+                .slice(s.range.clone())
+                .chars()
+                .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t' | '\n')),
             // 分隔线没有内容可言，但它本身就是要保留的东西：照样两步删。
             Kind::Rule => false,
         }
@@ -91,7 +110,10 @@ impl Engine {
 
     fn table_cells(&self, s: &Solid) -> Vec<Range<usize>> {
         let text = self.buffer().slice(s.range.clone()).into_owned();
-        cell_caret::stops(&text).into_iter().map(|c| c.start + s.range.start..c.end + s.range.start).collect()
+        cell_caret::stops(&text)
+            .into_iter()
+            .map(|c| c.start + s.range.start..c.end + s.range.start)
+            .collect()
     }
 
     /// 从块后面删过来时光标停的位置：内容的末尾。
@@ -99,7 +121,9 @@ impl Engine {
         match s.kind {
             Kind::Fence | Kind::Code => {
                 let c = self.content_lines(s);
-                self.buffer().line_range(c.end.saturating_sub(1).max(c.start)).end
+                self.buffer()
+                    .line_range(c.end.saturating_sub(1).max(c.start))
+                    .end
             }
             Kind::Table => self.table_cells(s).last().map_or(s.range.end, |c| c.end),
             Kind::Rule => s.range.end,
@@ -110,7 +134,10 @@ impl Engine {
     fn front_edge(&self, s: &Solid) -> usize {
         match s.kind {
             Kind::Fence | Kind::Code => self.buffer().line_range(self.content_lines(s).start).start,
-            Kind::Table => self.table_cells(s).first().map_or(s.range.start, |c| c.start),
+            Kind::Table => self
+                .table_cells(s)
+                .first()
+                .map_or(s.range.start, |c| c.start),
             Kind::Rule => s.range.start + crate::stops::frame_len(&self.line_text_at(s.first)),
         }
     }
@@ -139,7 +166,8 @@ impl Engine {
                 start -= 1;
             }
         }
-        let tx = Transaction::single(Edit::delete(start..end)).with_selection(Selection::caret(start));
+        let tx =
+            Transaction::single(Edit::delete(start..end)).with_selection(Selection::caret(start));
         self.apply(tx, EditKind::Delete);
         true
     }
@@ -152,10 +180,15 @@ impl Engine {
 
     /// 表格上了膛时整张表都画上要删的外框。
     pub(crate) fn armed_table(&self) -> Option<(usize, Range<usize>)> {
-        let s = self.armed_solid(self.buffer().selection().head).filter(|s| s.kind == Kind::Table)?;
+        let s = self
+            .armed_solid(self.buffer().selection().head)
+            .filter(|s| s.kind == Kind::Table)?;
         let leaf = self.table_at(s.range.start)?;
         let text = self.buffer().slice(s.range.clone()).into_owned();
-        Some((leaf.block, antheia_md::table_cut::whole_rows(&text, 0..text.len())?))
+        Some((
+            leaf.block,
+            antheia_md::table_cut::whole_rows(&text, 0..text.len())?,
+        ))
     }
 
     /// 退格碰到结构块的边界时按规则处理；返回是否处理了。
@@ -175,8 +208,15 @@ impl Engine {
         if let Some(s) = self.solid_at(line) {
             return match s.kind {
                 Kind::Fence | Kind::Code if line == s.first && head => true,
-                Kind::Fence if line == self.content_lines(&s).start && head => !self.is_empty(&s) || self.remove(&s),
-                Kind::Table if self.is_empty(&s) && self.table_cells(&s).first().is_none_or(|c| c.start == at) => self.remove(&s),
+                Kind::Fence if line == self.content_lines(&s).start && head => {
+                    !self.is_empty(&s) || self.remove(&s)
+                }
+                Kind::Table
+                    if self.is_empty(&s)
+                        && self.table_cells(&s).first().is_none_or(|c| c.start == at) =>
+                {
+                    self.remove(&s)
+                }
                 Kind::Rule if head => self.park(s.range.end, &s),
                 Kind::Rule => self.remove(&s),
                 _ => false,
@@ -187,7 +227,9 @@ impl Engine {
         }
         let above = match self.solid_at(line - 1) {
             Some(s) if s.last == line - 1 => Some(s),
-            _ if line >= 2 && self.blank(line - 1) => self.solid_at(line - 2).filter(|s| s.last == line - 2),
+            _ if line >= 2 && self.blank(line - 1) => {
+                self.solid_at(line - 2).filter(|s| s.last == line - 2)
+            }
             _ => None,
         };
         match above {
@@ -217,8 +259,15 @@ impl Engine {
             let content = self.content_lines(&s);
             return match s.kind {
                 Kind::Fence | Kind::Code if line == s.last && at == le => true,
-                Kind::Fence if line + 1 == content.end && at == le => !self.is_empty(&s) || self.remove(&s),
-                Kind::Table if self.is_empty(&s) && self.table_cells(&s).last().is_none_or(|c| c.end == at) => self.remove(&s),
+                Kind::Fence if line + 1 == content.end && at == le => {
+                    !self.is_empty(&s) || self.remove(&s)
+                }
+                Kind::Table
+                    if self.is_empty(&s)
+                        && self.table_cells(&s).last().is_none_or(|c| c.end == at) =>
+                {
+                    self.remove(&s)
+                }
                 Kind::Rule if at == le => true,
                 Kind::Rule => self.remove(&s),
                 _ => false,
@@ -229,7 +278,9 @@ impl Engine {
         }
         let below = match self.solid_at(line + 1) {
             Some(s) if s.first == line + 1 => Some(s),
-            _ if line + 2 < count && self.blank(line + 1) => self.solid_at(line + 2).filter(|s| s.first == line + 2),
+            _ if line + 2 < count && self.blank(line + 1) => {
+                self.solid_at(line + 2).filter(|s| s.first == line + 2)
+            }
             _ => None,
         };
         match below {

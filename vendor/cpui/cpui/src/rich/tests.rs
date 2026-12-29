@@ -178,7 +178,10 @@ fn a_word_split_across_runs_of_one_font_is_shaped_as_one() {
         run.look.font = Font::ui(SIZE);
         vec![run]
     };
-    let expected: f32 = lay_out(&fonts, word, &whole, Direction::Rtl).iter().map(|p| p.w).sum();
+    let expected: f32 = lay_out(&fonts, word, &whole, Direction::Rtl)
+        .iter()
+        .map(|p| p.w)
+        .sum();
     for at in [2, 4, 6] {
         let mut first = Run::new((0, at), RunKind::Text);
         first.look.font = Font::ui(SIZE);

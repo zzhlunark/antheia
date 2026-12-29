@@ -112,7 +112,6 @@ struct Anchor {
 ///
 /// 超过 4 GB 的文件按大文件打开，不生成预览，因此不记录文字与原文的对照。
 
-
 /// 一个块。
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Block {
@@ -228,7 +227,6 @@ pub struct Inline {
     pub source: usize,
 }
 
-
 /// 一段同样式的文字，范围见 [`Inline::runs`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Run {
@@ -310,7 +308,6 @@ pub enum Length {
     Percent(u32),
 }
 
-
 impl Markdown {
     /// 去掉各个 `Vec`、`String` 构建时多留的容量：解析结果常驻内存，留着的空位能占到一半。
     pub(crate) fn shrink(&mut self) {
@@ -354,7 +351,9 @@ impl Block {
                 rows.shrink_to_fit();
             }
             Block::Math(tex, _) => tex.shrink_to_fit(),
-            Block::Details { summary, blocks, .. } => {
+            Block::Details {
+                summary, blocks, ..
+            } => {
                 summary.shrink();
                 blocks.iter_mut().for_each(Block::shrink);
                 blocks.shrink_to_fit();
@@ -377,12 +376,10 @@ impl Inline {
 
 mod autolink;
 mod blank;
-pub mod cells;
 pub mod cell_caret;
-pub mod table_cut;
-pub mod delims;
-mod pandoc;
+pub mod cells;
 mod cjk;
+pub mod delims;
 mod emoji;
 pub mod enter;
 pub mod format;
@@ -391,16 +388,18 @@ mod front;
 mod html;
 mod incremental;
 mod mark;
+mod pandoc;
 mod shrink;
 pub mod syntax;
+pub mod table_cut;
 mod toc;
 use syntax::{link_url, options};
 pub mod math;
 pub mod mermaid;
-pub mod typing;
 pub mod paragraph;
 pub mod resize;
 mod sections;
+pub mod typing;
 pub use sections::Section;
 #[cfg(test)]
 mod corpus;

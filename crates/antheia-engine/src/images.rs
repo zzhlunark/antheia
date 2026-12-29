@@ -20,7 +20,11 @@ pub fn image_path(doc: Option<&Path>, url: &str) -> Option<PathBuf> {
     }
     let path = percent_decode(path);
     let path = Path::new(&path);
-    Some(if path.is_absolute() { path.to_path_buf() } else { doc?.parent()?.join(path) })
+    Some(if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        doc?.parent()?.join(path)
+    })
 }
 
 fn percent_decode(s: &str) -> String {
@@ -30,7 +34,10 @@ fn percent_decode(s: &str) -> String {
     while i < bytes.len() {
         if bytes[i] == b'%'
             && i + 2 < bytes.len()
-            && let (Some(h), Some(l)) = ((bytes[i + 1] as char).to_digit(16), (bytes[i + 2] as char).to_digit(16))
+            && let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            )
         {
             out.push((h * 16 + l) as u8);
             i += 3;

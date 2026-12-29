@@ -299,7 +299,12 @@ mod tests {
                 (c + ((255 - alpha) * b + 127) / 255).abs_diff(d) <= 1
             })
         };
-        assert!(kept.pixels.iter().zip(&drawn.pixels).all(|(&k, &d)| matches(k, d)));
+        assert!(
+            kept.pixels
+                .iter()
+                .zip(&drawn.pixels)
+                .all(|(&k, &d)| matches(k, d))
+        );
 
         assert_eq!(ctx.frame(&mut target, &mut Card).damaged, 0.0);
         ctx.set_text_antialias(TextAntialias::System);

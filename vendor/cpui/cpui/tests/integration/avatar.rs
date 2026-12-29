@@ -30,7 +30,9 @@ fn fallback_colors_paint_inside_the_circle_and_do_not_tint_the_photo() {
     impl App for Styled {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             let shade = Color::hex(SHADE);
-            let fade = Gradient::linear(90.0, shade, shade.alpha(0.0)).from_at(0.25).to_at(0.75);
+            let fade = Gradient::linear(90.0, shade, shade.alpha(0.0))
+                .from_at(0.25)
+                .to_at(0.75);
             let avatar = ui
                 .avatar("Ada Lovelace")
                 .size(64)
@@ -52,12 +54,18 @@ fn fallback_colors_paint_inside_the_circle_and_do_not_tint_the_photo() {
     assert_eq!(pixel(&harness, 0, 0), window_color, "outside the disc");
     assert_eq!(pixel(&harness, 8, 32), SHADE, "opaque end of the gradient");
     assert_eq!(pixel(&harness, 55, 32), BASE, "transparent gradient");
-    let drawn = harness.snapshot().pixels.iter().any(|p| p & 0xff_ffff == INK);
+    let drawn = harness
+        .snapshot()
+        .pixels
+        .iter()
+        .any(|p| p & 0xff_ffff == INK);
     assert!(drawn, "initials use the text color");
 
     // The outer columns are cropped; the middle is half clear and half yellow.
     let edge = [255, 0, 255, 255];
-    let photo = [edge, [0; 4], [255, 255, 0, 255], edge].as_flattened().repeat(2);
+    let photo = [edge, [0; 4], [255, 255, 0, 255], edge]
+        .as_flattened()
+        .repeat(2);
     harness.app.0 = Some(Bitmap::from_rgba(4, 2, photo).unwrap());
     harness.frame();
     assert_eq!(pixel(&harness, 8, 32), window_color, "clear photo");
@@ -93,7 +101,10 @@ fn a_group_overlaps_and_counts_what_it_does_not_show() {
     harness.app.limited = true;
     harness.frame();
     let images = harness.all(Role::Image);
-    let names: Vec<_> = images.iter().map(|image| image.name().unwrap_or_default()).collect();
+    let names: Vec<_> = images
+        .iter()
+        .map(|image| image.name().unwrap_or_default())
+        .collect();
     assert_eq!(names, ["One A", "Two B", "Three C"]);
     harness.get(Role::Label, "+2");
 }
@@ -121,6 +132,9 @@ fn names_show_initials_or_the_given_name() {
 
     let harness = window(Names);
     let labels = harness.all(Role::Label);
-    let shown: Vec<_> = labels.iter().map(|label| label.name().unwrap_or_default()).collect();
+    let shown: Vec<_> = labels
+        .iter()
+        .map(|label| label.name().unwrap_or_default())
+        .collect();
     assert_eq!(shown, NAMES.map(|(_, initials)| initials));
 }

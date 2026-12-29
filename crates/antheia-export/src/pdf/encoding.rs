@@ -15,7 +15,12 @@ pub(crate) struct Encoding<'a> {
 
 impl<'a> Encoding<'a> {
     pub(crate) fn new(face: &Face<'a>) -> Option<Self> {
-        let cff = face.tables().glyf.is_none().then_some(face.tables().cff).flatten();
+        let cff = face
+            .tables()
+            .glyf
+            .is_none()
+            .then_some(face.tables().cff)
+            .flatten();
         let cff_data = if let Some(cff) = cff {
             cff.glyph_cid(GlyphId(0))?;
             Some(face.raw_face().table(Tag::from_bytes(b"CFF "))?)
@@ -24,7 +29,12 @@ impl<'a> Encoding<'a> {
         } else {
             return None;
         };
-        Some(Self { codes: HashMap::new(), used: Vec::new(), cff_data, cff })
+        Some(Self {
+            codes: HashMap::new(),
+            used: Vec::new(),
+            cff_data,
+            cff,
+        })
     }
 
     pub(crate) fn take(&mut self, face: &Face<'_>, text: &str) {
@@ -39,6 +49,10 @@ impl<'a> Encoding<'a> {
     }
 
     pub(crate) fn kind(&self) -> FontKind {
-        if self.cff.is_some() { FontKind::Cff } else { FontKind::TrueType }
+        if self.cff.is_some() {
+            FontKind::Cff
+        } else {
+            FontKind::TrueType
+        }
     }
 }

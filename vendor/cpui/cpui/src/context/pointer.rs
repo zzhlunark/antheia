@@ -117,8 +117,10 @@ impl Context {
             false => [top(&self.scroll_hits), top(&self.scroll_hits_x)],
         };
         let edges = scrollers.map(|area| area.filter(|&id| self.on_scrollbar_edge(id)));
-        let (widget, decoration) =
-            self.input.pointer.map_or((None, None), |at| self.pointer_hit(at));
+        let (widget, decoration) = self
+            .input
+            .pointer
+            .map_or((None, None), |at| self.pointer_hit(at));
         let tooltip = if self.input.touch || self.tooltip_labels.is_empty() {
             None
         } else {
@@ -134,7 +136,10 @@ impl Context {
         let &(id, node) = self
             .tooltip_labels
             .iter()
-            .filter(|&&(id, _)| self.rects_of(id).is_some_and(|(rect, _)| rect.contains(x, y)))
+            .filter(|&&(id, _)| {
+                self.rects_of(id)
+                    .is_some_and(|(rect, _)| rect.contains(x, y))
+            })
             .max_by_key(|&&(_, node)| (self.layers[node as usize], node))?;
         let layer = self.layers[node as usize];
         let above = hit.and_then(|hit| self.widgets.iter().rev().find(|&&(id, _)| id == hit));
@@ -206,9 +211,11 @@ impl Context {
     /// # }
     /// ```
     pub fn pointer_grabbed(&self) -> bool {
-        self.input
-            .pointer
-            .is_some_and(|at| self.pointer_hit(at).0.is_some_and(|id| self.grabbers.contains(&id)))
+        self.input.pointer.is_some_and(|at| {
+            self.pointer_hit(at)
+                .0
+                .is_some_and(|id| self.grabbers.contains(&id))
+        })
     }
 
     /// Whether the scroll area `id` is being dragged or flinging.
@@ -225,7 +232,10 @@ impl Context {
         };
         let top = self.topmost(&self.hits).map(|(_, layer)| layer);
         let mut caught = false;
-        for (inertia, hits) in self.inertia.iter_mut().zip([&self.scroll_hits, &self.scroll_hits_x])
+        for (inertia, hits) in self
+            .inertia
+            .iter_mut()
+            .zip([&self.scroll_hits, &self.scroll_hits_x])
         {
             let Some(id) = inertia.flinging() else {
                 continue;
@@ -282,7 +292,11 @@ impl Context {
         let input = &self.input;
         let control = input.command || input.wheel_control;
         let wheel = control && !input.touch_scroll && (input.scroll, input.scroll_x) != (0.0, 0.0);
-        let Some((x, y)) = input.pinch.map(|p| p.center).or(input.pointer.filter(|_| wheel)) else {
+        let Some((x, y)) = input
+            .pinch
+            .map(|p| p.center)
+            .or(input.pointer.filter(|_| wheel))
+        else {
             return;
         };
         let mut best: Option<(Id, u16)> = None;
@@ -681,7 +695,9 @@ impl Context {
 /// How near an edge of a scroll area `len` long a drag scrolls it: a sixth of it, within
 /// [`SCROLL_EDGE`] and three times it, and never more than a quarter of a short area.
 fn edge(len: f32) -> f32 {
-    (len / 6.0).clamp(SCROLL_EDGE, SCROLL_EDGE * 3.0).min(len / 4.0)
+    (len / 6.0)
+        .clamp(SCROLL_EDGE, SCROLL_EDGE * 3.0)
+        .min(len / 4.0)
 }
 
 /// The area one axis of a drag scrolls: the one the pointer is in, and when it is in none, the

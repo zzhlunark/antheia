@@ -97,7 +97,12 @@ impl App for Pair {
             let lists: Vec<_> = ["A", "B"]
                 .into_iter()
                 .map(|side| {
-                    let list = ui.list(1_000_000).row_height(24).w(150).h(240).scroll_smooth();
+                    let list = ui
+                        .list(1_000_000)
+                        .row_height(24)
+                        .w(150)
+                        .h(240)
+                        .scroll_smooth();
                     list.show(|ui, row| {
                         ui.text(format_args!("{side}{row}"));
                     })

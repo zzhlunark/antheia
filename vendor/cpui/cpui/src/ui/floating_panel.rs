@@ -335,7 +335,10 @@ impl<'u, 'a> FloatingPanel<'u, 'a> {
             (closed, result)
         });
         let mut response = ui.respond(panel);
-        response.pressed = ui.ctx.active.is_some_and(|a| ui.within(panel, widgets, Some(a)));
+        response.pressed = ui
+            .ctx
+            .active
+            .is_some_and(|a| ui.within(panel, widgets, Some(a)));
         response.hovered = ui.within(panel, widgets, ui.ctx.hovered());
         response.closed = closed;
         let access = ui.describe(panel, node, accesskit::Role::Dialog);

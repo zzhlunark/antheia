@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use super::Tab;
 use super::Workbench;
 use super::confirm::{Choice, Confirm};
-use super::Tab;
 use crate::session::{self, Recovery};
 
 /// 写草稿、查外部修改的间隔。
@@ -62,7 +62,11 @@ impl Workbench {
             return;
         }
         let n = drafts.len();
-        let c = Confirm::choices(&format!("发现 {n} 份上次未保存的草稿"), "可能是程序意外退出。要恢复吗？", &["恢复", "丢弃"], move |w, choice, _| {
+        let c = Confirm::choices(
+            &format!("发现 {n} 份上次未保存的草稿"),
+            "可能是程序意外退出。要恢复吗？",
+            &["恢复", "丢弃"],
+            move |w, choice, _| {
             for (slot, rec) in drafts {
                 if choice == Choice::Button(1) {
                     session::clear_recovery(&slot);
@@ -88,7 +92,9 @@ impl Workbench {
                                 w.open_path(path.clone());
                                 w.tabs
                                     .iter()
-                                    .position(|tab| tab.editor.path.as_deref() == Some(path.as_path()))
+                                        .position(|tab| {
+                                            tab.editor.path.as_deref() == Some(path.as_path())
+                                        })
                                     .unwrap_or_else(|| {
                                         w.new_tab();
                                         w.active
@@ -109,23 +115,38 @@ impl Workbench {
                 tab.draft_snapshot = None;
                 w.apply_mode_to(target);
             }
-        });
+            },
+        );
         self.ask(c);
     }
 
     pub(crate) fn check_external(&mut self) {
         for i in 0..self.tabs.len() {
-            let Some(change) = self.tabs[i].watcher.as_ref().and_then(|w| w.try_recv()) else { continue };
-            let Ok((disk, encoding, eol)) = antheia_io::read_text(&change.path) else { continue };
+            let Some(change) = self.tabs[i].watcher.as_ref().and_then(|w| w.try_recv()) else {
+                continue;
+            };
+            let Ok((disk, encoding, eol)) = antheia_io::read_text(&change.path) else {
+                continue;
+            };
             let post = self.post();
             let tab = &mut self.tabs[i];
-            match reconcile_external(&mut tab.editor, &mut tab.base, &mut tab.encoding, &mut tab.eol, disk, encoding, eol) {
+            match reconcile_external(
+                &mut tab.editor,
+                &mut tab.base,
+                &mut tab.encoding,
+                &mut tab.eol,
+                disk,
+                encoding,
+                eol,
+            ) {
                 ExternalReconcile::Unchanged => {}
                 ExternalReconcile::AlreadySaved => {
                     clear_recovery_slot(tab);
                     tab.autosave_at = None;
                     let path = change.path;
-                    crate::history::record(&path, tab.base.clone(), move |error| post(super::Job::Toast(error)));
+                    crate::history::record(&path, tab.base.clone(), move |error| {
+                        post(super::Job::Toast(error))
+                    });
                 }
                 ExternalReconcile::Reloaded => {
                     clear_recovery_slot(tab);
@@ -139,11 +160,22 @@ impl Workbench {
                     }
                     self.toast("文件已在外部修改，已与你的改动合并");
                 }
-                ExternalReconcile::Conflict { disk, encoding, eol, merged } => {
+                ExternalReconcile::Conflict {
+                    disk,
+                    encoding,
+                    eol,
+                    merged,
+                } => {
                     let name = self.tab_name(i);
                     let id = self.tabs[i].id;
-                    let c = Confirm::choices(&format!("「{name}」在外部被修改，且与你的改动冲突"), "选择保留哪一份。", &["合并（标出冲突）", "载入磁盘版本", "保留我的"], move |w, choice, _| {
-                        let Some(t) = w.tabs.iter_mut().find(|t| t.id == id) else { return };
+                    let c = Confirm::choices(
+                        &format!("「{name}」在外部被修改，且与你的改动冲突"),
+                        "选择保留哪一份。",
+                        &["合并（标出冲突）", "载入磁盘版本", "保留我的"],
+                        move |w, choice, _| {
+                            let Some(t) = w.tabs.iter_mut().find(|t| t.id == id) else {
+                                return;
+                            };
                         t.base = disk.clone();
                         t.encoding = encoding;
                         t.eol = eol;
@@ -161,7 +193,8 @@ impl Workbench {
                             Choice::Button(_) => {}
                             Choice::Cancel => {}
                         }
-                    });
+                        },
+                    );
                     self.ask(c);
                     return;
                 }
@@ -219,7 +252,12 @@ fn reconcile_external(
     }
     let merged = crate::merge::diff3(base, &ours, &disk);
     if merged.conflicts > 0 {
-        return ExternalReconcile::Conflict { disk, encoding, eol, merged };
+        return ExternalReconcile::Conflict {
+            disk,
+            encoding,
+            eol,
+            merged,
+        };
     }
     *tab_encoding = encoding;
     *tab_eol = eol;
@@ -265,13 +303,19 @@ mod tests {
         external_encoding: Encoding,
         external_eol: Eol,
     ) {
-        let dir = std::env::temp_dir().join(format!("antheia-external-format-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let dir = std::env::temp_dir().join(format!(
+            "antheia-external-format-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("note.md");
         let base_text = "base\n";
-        antheia_io::write_atomic_encoded(&path, &original_eol.apply(base_text), original_encoding).unwrap();
-        antheia_io::write_atomic_encoded(&path, &external_eol.apply(base_text), external_encoding).unwrap();
+        antheia_io::write_atomic_encoded(&path, &original_eol.apply(base_text), original_encoding)
+            .unwrap();
+        antheia_io::write_atomic_encoded(&path, &external_eol.apply(base_text), external_encoding)
+            .unwrap();
 
         let mut editor = antheia_view::DocEditor::new(base_text, Some(path.clone()));
         editor.mark_saved();
@@ -281,7 +325,15 @@ mod tests {
         let mut eol = original_eol;
         let (disk, encoding_on_disk, eol_on_disk) = antheia_io::read_text(&path).unwrap();
 
-        let outcome = reconcile_external(&mut editor, &mut base, &mut encoding, &mut eol, disk, encoding_on_disk, eol_on_disk);
+        let outcome = reconcile_external(
+            &mut editor,
+            &mut base,
+            &mut encoding,
+            &mut eol,
+            disk,
+            encoding_on_disk,
+            eol_on_disk,
+        );
 
         assert!(matches!(outcome, ExternalReconcile::Unchanged));
         assert!(editor.dirty());
@@ -296,7 +348,10 @@ mod tests {
             eol,
         )
         .unwrap();
-        assert_eq!(antheia_io::read_text(&path).unwrap(), (saved_text, encoding, eol));
+        assert_eq!(
+            antheia_io::read_text(&path).unwrap(),
+            (saved_text, encoding, eol)
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -308,7 +363,15 @@ mod tests {
         let mut base = "base".to_string();
         let text = editor.text();
 
-        let outcome = reconcile_external(&mut editor, &mut base, &mut Encoding::Utf8, &mut Eol::Lf, text.clone(), Encoding::Utf8, Eol::Lf);
+        let outcome = reconcile_external(
+            &mut editor,
+            &mut base,
+            &mut Encoding::Utf8,
+            &mut Eol::Lf,
+            text.clone(),
+            Encoding::Utf8,
+            Eol::Lf,
+        );
 
         assert!(matches!(outcome, ExternalReconcile::AlreadySaved));
         assert!(!editor.dirty());

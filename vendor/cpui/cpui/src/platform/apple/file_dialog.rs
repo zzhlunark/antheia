@@ -149,8 +149,9 @@ fn present(dialog: &FileDialog) -> Option<Vec<PathBuf>> {
         }
         let urls: *mut AnyObject = msg_send![panel, URLs];
         let count: usize = msg_send![urls, count];
-        let paths: Vec<PathBuf> =
-            (0..count).map(|i| path(msg_send![urls, objectAtIndex: i])).collect();
+        let paths: Vec<PathBuf> = (0..count)
+            .map(|i| path(msg_send![urls, objectAtIndex: i]))
+            .collect();
         (!paths.is_empty()).then_some(paths)
     }
 }

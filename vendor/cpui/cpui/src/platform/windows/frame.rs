@@ -34,7 +34,9 @@ fn added(hwnd: HWND) -> (i32, i32) {
     let border = FRAMES.with(|f| f.borrow().get(&(hwnd as usize)).copied());
     // SAFETY: reads the style of a live window.
     let framed = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_THICKFRAME != 0;
-    border.filter(|_| framed).map_or((0, 0), |border| (2 * border, border))
+    border
+        .filter(|_| framed)
+        .map_or((0, 0), |border| (2 * border, border))
 }
 
 /// What the frame adds to the size of a window's content at the scale the window has now, which

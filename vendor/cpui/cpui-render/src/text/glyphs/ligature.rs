@@ -57,7 +57,9 @@ impl GlyphCache {
         self.fonts.face(slot)?;
         let optical = self.optical(slot, size);
         let features = self.fonts.feature_id(kind);
-        let key = self.ligated[0].hasher().hash_one((slot, optical, features, run));
+        let key = self.ligated[0]
+            .hasher()
+            .hash_one((slot, optical, features, run));
         let same = |shaped: &Shaped| {
             (shaped.slot, shaped.optical, shaped.features, &*shaped.run)
                 == (slot, optical, features, run)
@@ -79,7 +81,9 @@ impl GlyphCache {
                     optical,
                     features,
                     run: run.into(),
-                    ligated: self.ligate(slot, optical, features, run, &plain).map(Rc::new),
+                    ligated: self
+                        .ligate(slot, optical, features, run, &plain)
+                        .map(Rc::new),
                 }
             }
         };

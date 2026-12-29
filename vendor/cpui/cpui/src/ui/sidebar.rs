@@ -93,7 +93,11 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn sidebar_label(&mut self, text: impl Display) {
         self.open(Style::row().w_fill().px(8).pt(8).pb(4), Content::Box);
-        self.widget_text(text).text_sm().muted().font_bold().truncate();
+        self.widget_text(text)
+            .text_sm()
+            .muted()
+            .font_bold()
+            .truncate();
         self.ctx.tree.close();
     }
 }
@@ -151,9 +155,13 @@ impl<V: PartialEq> Widget for SidebarItem<'_, V> {
         }
         let t = ui.ctx.theme;
         let on = ui.ctx.animate(id, 0, if selected { 1.0 } else { 0.0 });
-        let hover = ui.ctx.animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
+        let hover = ui
+            .ctx
+            .animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
         let lit = on.max(hover * 0.5);
-        let style = Style::item(&t, lit).focus_ring(&t, ring).dimmed(&t, disabled);
+        let style = Style::item(&t, lit)
+            .focus_ring(&t, ring)
+            .dimmed(&t, disabled);
         let node = ui.open(style, Content::Box);
         ui.interactive(id, node);
         ui.nested(id, |ui| {

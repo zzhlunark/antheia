@@ -146,7 +146,10 @@ fn elements(plain: &str) -> Vec<Range<usize>> {
         }
     }
     let strong: Vec<Range<usize>> = super::cjk::spans(plain, |at| {
-        code.iter().any(|r| r.contains(&at)) || elements.iter().any(|e: &Range<usize>| e.start == at || e.end == at + 2)
+        code.iter().any(|r| r.contains(&at))
+            || elements
+                .iter()
+                .any(|e: &Range<usize>| e.start == at || e.end == at + 2)
     });
     elements.extend(strong);
     elements.extend(
@@ -211,7 +214,10 @@ pub fn markers(text: &str) -> Vec<Range<usize>> {
             _ => merged.push(r),
         }
     }
-    merged.into_iter().map(|r| lines.to_text(r.start)..lines.to_text(r.end)).collect()
+    merged
+        .into_iter()
+        .map(|r| lines.to_text(r.start)..lines.to_text(r.end))
+        .collect()
 }
 
 /// 段落原文里强调类元素（粗体、斜体、删除线、高亮）的四个边：起标记的头尾、收标记的头尾。
@@ -221,11 +227,17 @@ pub fn emphasis_edges(text: &str) -> Vec<[usize; 4]> {
     let mut out = Vec::new();
     for e in elements(plain) {
         let body = &plain[e.clone()];
-        let Some(&first) = body.as_bytes().first() else { continue };
+        let Some(&first) = body.as_bytes().first() else {
+            continue;
+        };
         if !matches!(first, b'*' | b'_' | b'~' | b'=') {
             continue;
         }
-        let n = body.bytes().take_while(|&b| b == first).count().min(body.bytes().rev().take_while(|&b| b == first).count());
+        let n = body
+            .bytes()
+            .take_while(|&b| b == first)
+            .count()
+            .min(body.bytes().rev().take_while(|&b| b == first).count());
         if n * 2 < body.len() {
             let edge = [e.start, e.start + n, e.end - n, e.end];
             out.push(edge.map(|p| lines.to_text(p)));

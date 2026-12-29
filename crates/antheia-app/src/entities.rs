@@ -166,10 +166,7 @@ fn lookup(name: &str) -> Option<char> {
         let n: u32 = dec.parse().ok()?;
         return char::from_u32(n);
     }
-    NAMED
-        .iter()
-        .find(|(k, _)| *k == name)
-        .map(|(_, v)| *v)
+    NAMED.iter().find(|(k, _)| *k == name).map(|(_, v)| *v)
 }
 
 #[cfg(test)]

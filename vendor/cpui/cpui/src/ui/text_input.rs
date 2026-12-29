@@ -699,7 +699,11 @@ impl Widget for TextInput<'_> {
             .get(&id)
             .map_or((None, None), |caret| (Some(caret.cursor), caret.goal));
         let (wrapped, lines) = match multiline {
-            true => ctx.wraps.remove(&id).map(|(w, l, _)| (w, l)).unwrap_or_default(),
+            true => ctx
+                .wraps
+                .remove(&id)
+                .map(|(w, l, _)| (w, l))
+                .unwrap_or_default(),
             false => (Default::default(), std::mem::take(&mut ctx.scratch_lines)),
         };
         let cursor = match kept {
@@ -754,7 +758,11 @@ impl Widget for TextInput<'_> {
             response.changed = true;
         }
         // Edits the app asked for, in order, each replacement an undo step of its own.
-        while let Some(at) = ctx.text_requests.iter().position(|(target, _)| *target == id) {
+        while let Some(at) = ctx
+            .text_requests
+            .iter()
+            .position(|(target, _)| *target == id)
+        {
             // Inside the text, and on its characters' boundaries.
             let within = |range: Range<usize>| Cursor::span(range.start, range.end);
             match ctx.text_requests.remove(at).1 {
@@ -787,7 +795,12 @@ impl Widget for TextInput<'_> {
             }
             editor.pointer(ctx, id, at);
         }
-        if let Some(at) = ctx.input.pointer.map(to_text).filter(|_| response.secondary_clicked) {
+        if let Some(at) = ctx
+            .input
+            .pointer
+            .map(to_text)
+            .filter(|_| response.secondary_clicked)
+        {
             editor.secondary(ctx, id, at);
         }
         if !disabled
@@ -921,7 +934,10 @@ impl Widget for TextInput<'_> {
             CARET,
             line,
         );
-        let goal = editor.goal.filter(|_| focused && ctx.focus == Some(id)).map(|x| (cursor, x));
+        let goal = editor
+            .goal
+            .filter(|_| focused && ctx.focus == Some(id))
+            .map(|x| (cursor, x));
         ctx.carets.insert(
             id,
             Caret {
@@ -973,7 +989,9 @@ impl Widget for TextInput<'_> {
         // Hovered over its scrollbars too, which lie on top of it.
         let mut bars = [Some(id), sideways].into_iter().flatten();
         let over_bar = !disabled && bars.any(|bar| ui.ctx.hot == Some(thumb_id(bar)));
-        let hover = ui.ctx.animate(id, 0, f32::from(response.hovered || over_bar));
+        let hover = ui
+            .ctx
+            .animate(id, 0, f32::from(response.hovered || over_bar));
         let ring = ui.ctx.animate(id, 1, if focused { 1.0 } else { 0.0 });
         let invalid = ui.invalid;
         let height = line + advance * (rows - 1) as f32;
@@ -998,7 +1016,10 @@ impl Widget for TextInput<'_> {
         let style = if bare {
             Style::default().w(width).h(height)
         } else if grouped {
-            Style::default().w(Sizing::FILL).h(height + 2.0 * pad.1).py(pad.1)
+            Style::default()
+                .w(Sizing::FILL)
+                .h(height + 2.0 * pad.1)
+                .py(pad.1)
         } else {
             framed(Style::default()).py(pad.1)
         };
@@ -1053,7 +1074,9 @@ impl Widget for TextInput<'_> {
             ui.ctx.ime = Some(ImeTarget { id, node, caret });
         }
         // Sets the first baseline so the text aligns with labels in a row.
-        ui.ctx.tree.set_baseline(node, crate::paint::baseline_in(&metrics, line));
+        ui.ctx
+            .tree
+            .set_baseline(node, crate::paint::baseline_in(&metrics, line));
         if grouped {
             if clearable && !read_only && filled {
                 let color = if clear_hover { theme.foreground } else { muted };

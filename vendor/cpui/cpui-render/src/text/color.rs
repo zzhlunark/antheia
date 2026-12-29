@@ -31,7 +31,9 @@ pub(crate) fn glyph(font: &Font, glyph: u16, size: f32, dx: f32, slant: f32) -> 
 fn layered(font: &Font, glyph: u16, size: f32, dx: f32, slant: f32) -> Option<Glyph> {
     let glyphs = font.color_glyphs();
     let id = GlyphId::new(u32::from(glyph));
-    let color = glyphs.get_with_version(id, ColorVersion::V0).or_else(|| glyphs.get(id))?;
+    let color = glyphs
+        .get_with_version(id, ColorVersion::V0)
+        .or_else(|| glyphs.get(id))?;
     let scale = size / f32::from(font.units_per_em());
     let base = Matrix {
         xx: scale,
@@ -57,7 +59,10 @@ fn layered(font: &Font, glyph: u16, size: f32, dx: f32, slant: f32) -> Option<Gl
         return None;
     }
     let (area, pixels) = painter.finish()?;
-    let data: Vec<u8> = pixels.iter().flat_map(|&[r, g, b, a]| straight([r, g, b], a)).collect();
+    let data: Vec<u8> = pixels
+        .iter()
+        .flat_map(|&[r, g, b, a]| straight([r, g, b], a))
+        .collect();
     Some(Glyph {
         width: area.width as u16,
         height: area.height as u16,
@@ -96,7 +101,12 @@ fn bitmap(font: &Font, glyph: u16, size: f32) -> Option<Glyph> {
     let (width, height, rgba) = match bitmap.pixels() {
         Pixels::Png(png) => crate::png::decode(png, STRIKE_PIXELS).ok()?,
         Pixels::Bgra(bgra) => {
-            let pixels = bgra.data().as_chunks::<4>().0.iter().flat_map(|&[b, g, r, a]| {
+            let pixels = bgra
+                .data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|&[b, g, r, a]| {
                 let a = f32::from(a) / 255.0;
                 straight([r, g, b].map(|c| f32::from(c) / 255.0), a)
             });

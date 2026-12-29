@@ -28,7 +28,8 @@ impl App for Page {
                 self.seen.push(key);
             }
         }
-        ui.container(Style::column().p(20).gap(10).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(300))
+            .children(|ui| {
             ui.text_input(&mut self.text).placeholder("名字");
             self.clicks += u32::from(ui.button("提交").clicked());
         });
@@ -165,7 +166,10 @@ fn focus_replay_delivers_input_without_repeating_app_events() {
             ..Search::default()
         });
         if paste {
-            harness.ctx.input.push_shortcut(cpui::Shortcut::command('v'));
+            harness
+                .ctx
+                .input
+                .push_shortcut(cpui::Shortcut::command('v'));
             harness.ctx.input.text.push_str("abc");
         } else {
             harness.ctx.input.push_key(Key::Escape);

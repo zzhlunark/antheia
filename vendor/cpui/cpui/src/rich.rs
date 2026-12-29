@@ -506,7 +506,11 @@ impl Laid<'_> {
         let pieces = self.row_pieces(row);
         let inside = |p: &&Piece| p.text.0 < at && at <= p.text.1;
         let starting = |p: &&Piece| p.text.0 == at;
-        let x = match pieces.iter().find(inside).or_else(|| pieces.iter().find(starting)) {
+        let x = match pieces
+            .iter()
+            .find(inside)
+            .or_else(|| pieces.iter().find(starting))
+        {
             Some(p) => {
                 let s = &self.strings[p.range()];
                 let index = (at - p.text.0) as usize;

@@ -66,9 +66,7 @@ impl CropRect {
 
     /// 取整成 image crate 要的 `(x, y, w, h)`，全部 ≥ 1 且在图内。
     pub fn to_pixels(self, img_w: u32, img_h: u32) -> (u32, u32, u32, u32) {
-        let clamp_u = |v: f32, max: u32| -> u32 {
-            (v.round() as i64).clamp(1, max as i64) as u32
-        };
+        let clamp_u = |v: f32, max: u32| -> u32 { (v.round() as i64).clamp(1, max as i64) as u32 };
         let w = clamp_u(self.w, img_w);
         let h = clamp_u(self.h, img_h);
         let x = (self.x.round() as i64).clamp(0, (img_w as i64 - w as i64).max(0)) as u32;
@@ -186,7 +184,12 @@ mod tests {
     /// 平移夹在图内：拖出边界会被拉回来，框不缩小。
     #[test]
     fn moving_clamps_inside_the_image() {
-        let r = CropRect { x: 10.0, y: 10.0, w: 100.0, h: 100.0 };
+        let r = CropRect {
+            x: 10.0,
+            y: 10.0,
+            w: 100.0,
+            h: 100.0,
+        };
         let moved = r.moved_by(-500.0, 500.0, 400.0, 300.0);
         assert_eq!(moved.x, 0.0, "左边界拉回 0");
         assert_eq!(moved.y, 200.0, "下边界贴底：300-100");
@@ -196,12 +199,22 @@ mod tests {
     /// 调整大小：不小于 MIN_SIZE、不越出图片右/下边界。
     #[test]
     fn resizing_respects_min_and_bounds() {
-        let r = CropRect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 };
+        let r = CropRect {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 100.0,
+        };
         let big = r.resized_by(10_000.0, -10_000.0, 400.0, 300.0);
         assert_eq!(big.w, 400.0, "宽度夹到图片右边界");
         assert_eq!(big.h, MIN_SIZE, "高度不低于最小值");
 
-        let r2 = CropRect { x: 380.0, y: 0.0, w: 20.0, h: 20.0 };
+        let r2 = CropRect {
+            x: 380.0,
+            y: 0.0,
+            w: 20.0,
+            h: 20.0,
+        };
         let over = r2.resized_by(50.0, 0.0, 400.0, 300.0);
         assert_eq!(over.w, 20.0, "x 已贴右边界，宽度不能再大");
     }
@@ -209,12 +222,22 @@ mod tests {
     /// 取整：四舍五入、全 ≥ 1、x+w 不越界。
     #[test]
     fn pixel_conversion_rounds_and_clamps() {
-        let r = CropRect { x: 10.4, y: 0.0, w: 99.7, h: 50.5 };
+        let r = CropRect {
+            x: 10.4,
+            y: 0.0,
+            w: 99.7,
+            h: 50.5,
+        };
         let (x, y, w, h) = r.to_pixels(200, 100);
         assert_eq!((x, y, w, h), (10, 0, 100, 51)); // round
         assert!(x + w <= 200 && y + h <= 100);
 
-        let tiny = CropRect { x: 0.0, y: 0.0, w: 0.2, h: 0.2 };
+        let tiny = CropRect {
+            x: 0.0,
+            y: 0.0,
+            w: 0.2,
+            h: 0.2,
+        };
         let (_, _, w, h) = tiny.to_pixels(200, 100);
         assert_eq!((w, h), (1, 1), "最小 1 像素，不能是 0");
     }
@@ -235,7 +258,6 @@ mod tests {
         let (x, y) = win_to_img(10.0, 10.0, 0.0, 0.0, 0.0);
         assert_eq!((x, y), (0.0, 0.0));
     }
-
 }
 
 #[cfg(test)]
@@ -248,7 +270,8 @@ mod crop_and_save_tests {
             image::Rgb([(x % 255) as u8, (y % 255) as u8, 128])
         });
         let path = dir.join(name);
-        img.save_with_format(&path, image::ImageFormat::Png).unwrap();
+        img.save_with_format(&path, image::ImageFormat::Png)
+            .unwrap();
         path
     }
 
@@ -263,21 +286,49 @@ mod crop_and_save_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let src = make_png(&dir, "photo.png");
 
-        let first_rect = CropRect { x: 10.0, y: 8.0, w: 50.0, h: 40.0 };
-        let second_rect = CropRect { x: 20.0, y: 8.0, w: 50.0, h: 40.0 };
+        let first_rect = CropRect {
+            x: 10.0,
+            y: 8.0,
+            w: 50.0,
+            h: 40.0,
+        };
+        let second_rect = CropRect {
+            x: 20.0,
+            y: 8.0,
+            w: 50.0,
+            h: 40.0,
+        };
         let first = crop_and_save(&src, first_rect).unwrap();
         let second = crop_and_save(&src, second_rect).unwrap();
 
         assert!(first.exists());
         assert!(second.exists());
         assert_ne!(first, second);
-        assert!(first.file_name().unwrap().to_string_lossy().contains("crop10x8-50x40"));
-        assert!(second.file_name().unwrap().to_string_lossy().contains("crop20x8-50x40"));
+        assert!(
+            first
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains("crop10x8-50x40")
+        );
+        assert!(
+            second
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .contains("crop20x8-50x40")
+        );
         for out in [&first, &second] {
             assert_eq!(image::image_dimensions(out).unwrap(), (50, 40));
         }
-        assert_eq!(image::open(&first).unwrap().to_rgb8().get_pixel(0, 0), &image::Rgb([10, 8, 128]));
-        assert_eq!(image::open(&second).unwrap().to_rgb8().get_pixel(0, 0), &image::Rgb([20, 8, 128]));
+        assert_eq!(
+            image::open(&first).unwrap().to_rgb8().get_pixel(0, 0),
+            &image::Rgb([10, 8, 128])
+        );
+        assert_eq!(
+            image::open(&second).unwrap().to_rgb8().get_pixel(0, 0),
+            &image::Rgb([20, 8, 128])
+        );
         // 原图未动
         let (ow, oh) = image::image_dimensions(&src).unwrap();
         assert_eq!((ow, oh), (100, 80));
@@ -308,7 +359,12 @@ mod crop_and_save_tests {
         image::RgbImage::from_pixel(100, 80, image::Rgb([0, 200, 20]))
             .save(&jpg)
             .unwrap();
-        let rect = CropRect { x: 10.0, y: 8.0, w: 50.0, h: 40.0 };
+        let rect = CropRect {
+            x: 10.0,
+            y: 8.0,
+            w: 50.0,
+            h: 40.0,
+        };
 
         let png_crop = crop_and_save(&png, rect).unwrap();
         let jpg_crop = crop_and_save(&jpg, rect).unwrap();
@@ -324,12 +380,15 @@ mod crop_and_save_tests {
     /// 不存在的源文件报错而不是 panic。
     #[test]
     fn missing_source_fails_gracefully() {
-        let r = crop_and_save(Path::new("Z:/definitely/not/here.png"), CropRect {
+        let r = crop_and_save(
+            Path::new("Z:/definitely/not/here.png"),
+            CropRect {
             x: 0.0,
             y: 0.0,
             w: 10.0,
             h: 10.0,
-        });
+            },
+        );
         assert!(r.is_err());
     }
 }

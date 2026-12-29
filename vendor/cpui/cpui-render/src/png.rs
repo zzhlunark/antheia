@@ -26,7 +26,10 @@ pub fn decode(png: &[u8], max_pixels: usize) -> Result<(u32, u32, Vec<u8>), &'st
     }
     let header = header.ok_or(DAMAGED)?;
     let (width, height) = (header.width as usize, header.height as usize);
-    if width.checked_mul(height).is_none_or(|pixels| pixels > max_pixels) {
+    if width
+        .checked_mul(height)
+        .is_none_or(|pixels| pixels > max_pixels)
+    {
         return Err("the image is too large");
     }
     let raw = miniz_oxide::inflate::decompress_to_vec_zlib(&compressed).map_err(|_| DAMAGED)?;
@@ -50,8 +53,9 @@ pub fn decode(png: &[u8], max_pixels: usize) -> Result<(u32, u32, Vec<u8>), &'st
             if header.interlaced || !header.copies(&line, keyed, whole) {
                 for column in 0..columns {
                     let (x, y) = pass.at(column, row);
-                    let pixel =
-                        header.pixel(&line, column, palette, transparency).ok_or(DAMAGED)?;
+                    let pixel = header
+                        .pixel(&line, column, palette, transparency)
+                        .ok_or(DAMAGED)?;
                     rgba[(y * width + x) * 4..][..4].copy_from_slice(&pixel);
                 }
             }
@@ -81,13 +85,24 @@ pub fn encode(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let mut raw = Vec::with_capacity((stride + 1) * height as usize);
     let (mut previous, mut line) = (vec![0; stride], Vec::with_capacity(stride));
     let mut filtered = vec![0; stride];
-    for row in rgba.chunks_exact((width as usize * 4).max(1)).take(height as usize) {
+    for row in rgba
+        .chunks_exact((width as usize * 4).max(1))
+        .take(height as usize)
+    {
         line.clear();
-        line.extend(row.as_chunks::<4>().0.iter().flat_map(|p| p[..channels].iter().copied()));
+        line.extend(
+            row.as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| p[..channels].iter().copied()),
+        );
         let mut best = (u64::MAX, 0);
         for kind in 0..5 {
             filter(kind, &line, &previous, channels, &mut filtered);
-            let cost = filtered.iter().map(|&b| u64::from((b as i8).unsigned_abs())).sum();
+            let cost = filtered
+                .iter()
+                .map(|&b| u64::from((b as i8).unsigned_abs()))
+                .sum();
             if cost < best.0 {
                 best = (cost, kind);
             }
@@ -143,7 +158,9 @@ fn chunks(png: &[u8]) -> impl Iterator<Item = (&[u8; 4], &[u8], usize)> {
         let length = u32::from_be_bytes(png.get(at..at + 4)?.try_into().ok()?) as usize;
         let kind: &[u8; 4] = png.get(at + 4..at + 8)?.try_into().ok()?;
         // Length, type, data and checksum.
-        let end = (at + 12).checked_add(length).filter(|&end| end <= png.len() && !ended)?;
+        let end = (at + 12)
+            .checked_add(length)
+            .filter(|&end| end <= png.len() && !ended)?;
         let data = &png[at + 8..end - 4];
         (at, ended) = (end, kind == b"IEND");
         Some((kind, data, end))
@@ -229,8 +246,11 @@ impl Header {
         match (self.color, self.depth) {
             (6, 8) => rgba.copy_from_slice(line),
             (2, 8) if !keyed => {
-                for (out, &[r, g, b]) in
-                    rgba.as_chunks_mut::<4>().0.iter_mut().zip(line.as_chunks::<3>().0)
+                for (out, &[r, g, b]) in rgba
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(line.as_chunks::<3>().0)
                 {
                     *out = [r, g, b, 255];
                 }
@@ -287,7 +307,11 @@ impl Header {
         };
         // `tRNS` gives one transparent color for gray and RGB images, in their bit depth.
         let keyed = |values: &[u16]| {
-            let key = alpha.as_chunks::<2>().0.iter().map(|&b| u16::from_be_bytes(b));
+            let key = alpha
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&b| u16::from_be_bytes(b));
             alpha.len() == values.len() * 2 && key.eq(values.iter().copied())
         };
         Some(match self.color {

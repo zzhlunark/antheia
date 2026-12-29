@@ -16,7 +16,13 @@ pub(crate) fn draw(text: &str, size: u32, fill: Color, ink: Color) -> Option<Vec
     // White on black gives each pixel's coverage in any channel.
     let coverage = |renderer: &Renderer| -> Option<Vec<f32>> {
         let image = renderer.snapshot()?;
-        Some(image.pixels.iter().map(|p| (p & 0xff) as f32 / 255.0).collect())
+        Some(
+            image
+                .pixels
+                .iter()
+                .map(|p| (p & 0xff) as f32 / 255.0)
+                .collect(),
+        )
     };
     renderer.draw(|frame| frame.rounded(Rect::new(0.0, 0.0, side, side), side / 2.0, white));
     let disc = coverage(&renderer)?;

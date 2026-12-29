@@ -478,6 +478,7 @@ icons! {
     Printer { "A printer: print.", ["print", "printer", "paper"], Actions }
     Prompt { "A prompt without a box: a shell script.", ["prompt", "shell", "script", "command"], Development }
     Quote { "Lines beside a bar: a block quote.", ["quote", "blockquote", "citation"], Text }
+    QuoteCard { "Quotation marks on a card: a quote card to share.", ["quote", "card", "share", "excerpt"], Text }
     Receipt { "A receipt: a bill or invoice.", ["receipt", "bill", "invoice", "order"], Commerce }
     Redo { "Redo.", ["repeat"], Arrows }
     Refresh { "Refresh.", ["reload", "sync"], Arrows }
@@ -2139,6 +2140,20 @@ const fn draw(name: IconName, s: &mut Drawing) {
             s.line((9.0, 12.0), (21.0, 12.0));
             s.line((9.0, 17.25), (17.25, 17.25));
         }
+        I::QuoteCard => {
+            s.line((5.0, 4.0), (19.0, 4.0));
+            s.arc((19.0, 6.0), 2.0, 270.0, 360.0);
+            s.line((21.0, 6.0), (21.0, 18.0));
+            s.arc((19.0, 18.0), 2.0, 0.0, 90.0);
+            s.line((19.0, 20.0), (5.0, 20.0));
+            s.arc((5.0, 18.0), 2.0, 90.0, 180.0);
+            s.line((3.0, 18.0), (3.0, 6.0));
+            s.arc((5.0, 6.0), 2.0, 180.0, 270.0);
+            s.circle((8.75, 13.25), 1.25);
+            s.arc((11.0, 13.25), 3.5, 180.0, 235.0);
+            s.circle((15.25, 13.25), 1.25);
+            s.arc((17.5, 13.25), 3.5, 180.0, 235.0);
+        }
         I::Regex => {
             s.line((14.571, 4.929), (14.571, 13.929));
             s.line((10.674, 7.179), (18.468, 11.679));
@@ -2343,8 +2358,15 @@ const fn draw(name: IconName, s: &mut Drawing) {
             s.line((3.643, 15.214), (20.357, 15.214));
             s.line((10.714, 4.286), (10.714, 19.714));
         }
+        // antheia patch: table row/column removal icons.
         I::TableColumnRemove => {
-            s.path(&[(3.0, 3.0), (21.0, 3.0), (21.0, 21.0), (3.0, 21.0), (3.0, 3.0)]);
+            s.path(&[
+                (3.0, 3.0),
+                (21.0, 3.0),
+                (21.0, 21.0),
+                (3.0, 21.0),
+                (3.0, 3.0),
+            ]);
             s.line((9.0, 3.0), (9.0, 21.0));
             s.line((15.0, 3.0), (15.0, 21.0));
             s.line((3.0, 12.0), (15.0, 12.0));
@@ -2357,7 +2379,13 @@ const fn draw(name: IconName, s: &mut Drawing) {
             s.line((8.25, 18.75), (21.0, 18.75));
         }
         I::TableRowRemove => {
-            s.path(&[(3.0, 3.0), (21.0, 3.0), (21.0, 21.0), (3.0, 21.0), (3.0, 3.0)]);
+            s.path(&[
+                (3.0, 3.0),
+                (21.0, 3.0),
+                (21.0, 21.0),
+                (3.0, 21.0),
+                (3.0, 3.0),
+            ]);
             s.line((3.0, 9.0), (21.0, 9.0));
             s.line((3.0, 15.0), (21.0, 15.0));
             s.line((12.0, 3.0), (12.0, 15.0));

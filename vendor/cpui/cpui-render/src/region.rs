@@ -42,7 +42,9 @@ impl Region {
             return;
         }
         let grow = |r: IRect| area(r.union(merged)) - area(r);
-        let best = (0..self.count).min_by_key(|&i| grow(self.rects[i])).unwrap_or(0);
+        let best = (0..self.count)
+            .min_by_key(|&i| grow(self.rects[i]))
+            .unwrap_or(0);
         let combined = self.rects[best].union(merged);
         self.remove(best);
         self.add(combined);

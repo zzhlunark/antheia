@@ -417,7 +417,9 @@ impl Fonts {
         let mono_shift = shift_of(set.weights.mono);
         let mut listed = [&set.mono, &set.ui].map(|specs| resolve_list(specs));
         let stacks = set.stacks.iter().take(FontSet::MAX_STACKS);
-        let stacks: Vec<_> = stacks.map(|stack| (stack, resolve_list(&stack.fonts))).collect();
+        let stacks: Vec<_> = stacks
+            .map(|stack| (stack, resolve_list(&stack.fonts)))
+            .collect();
         // Every configured font: the interface's, the monospaced, then those of the stacks.
         let mut configured: Vec<FontFile> = Vec::new();
         let own = stacks.iter().flat_map(|(_, own)| own);
@@ -437,7 +439,9 @@ impl Fonts {
             return Err(crate::Error::NoFont { tried });
         };
         let mono_file = mono.as_ref().map(|(_, file)| file.clone());
-        let mono_configured = mono_file.as_ref().is_some_and(|file| listed[0].contains(file));
+        let mono_configured = mono_file
+            .as_ref()
+            .is_some_and(|file| listed[0].contains(file));
         let ui_configured = listed[1].contains(&ui_file);
         // Without configured fonts, the rest of the system's chain acts as the list.
         if listed[0].is_empty() {
@@ -598,7 +602,10 @@ impl Fonts {
     /// Returns the slot of `file` at weight `shift`, new and unmapped unless a chain named it
     /// before; `None` when slot numbers have run out.
     fn slot_for(&mut self, file: &FontFile, shift: i16) -> Option<u8> {
-        let known = self.placed.iter().find(|(known, at, _)| known == file && *at == shift);
+        let known = self
+            .placed
+            .iter()
+            .find(|(known, at, _)| known == file && *at == shift);
         if let Some(&(_, _, slot)) = known {
             return Some(slot);
         }
@@ -606,7 +613,8 @@ impl Fonts {
             return None;
         }
         let slot = self.slots.len() as u8;
-        self.slots.push(Slot::Pending(Choices::files(vec![file.clone()]), shift));
+        self.slots
+            .push(Slot::Pending(Choices::files(vec![file.clone()]), shift));
         self.placed.push((file.clone(), shift, slot));
         Some(slot)
     }
@@ -649,7 +657,8 @@ impl Fonts {
             return None;
         }
         let italic = self.slots.len() as u8;
-        self.slots.push(Slot::Pending(Choices::files(candidates), shift));
+        self.slots
+            .push(Slot::Pending(Choices::files(candidates), shift));
         self.italics.push((italic, slot));
         Some(italic)
     }
@@ -688,7 +697,9 @@ impl Fonts {
 
     /// Returns the OpenType features with `id`.
     pub(crate) fn feature_list(&self, id: u16) -> &[FontFeature] {
-        self.feature_sets.get(usize::from(id)).map_or(&[], Vec::as_slice)
+        self.feature_sets
+            .get(usize::from(id))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Fills the ASCII fast path of a variant from its font, if mapped: the italic, else the
@@ -732,7 +743,10 @@ impl Fonts {
         self.ensure_loaded(italic);
 
         let width = |face: &Face| {
-            let advance = face.font().glyph_metrics().h_advance(face.glyph('0').into());
+            let advance = face
+                .font()
+                .glyph_metrics()
+                .h_advance(face.glyph('0').into());
             advance / face.units_per_em()
         };
         let kept = match (self.face(upright), self.face(italic)) {
@@ -778,7 +792,8 @@ impl Fonts {
         let configured = self.configured_emoji.filter(|&slot| {
             self.ensure_loaded(slot);
             let mut drawn = unit.chars().filter(|&c| !crate::text::emoji::ignorable(c));
-            self.face(slot).is_some_and(|face| drawn.all(|c| face.glyph(c) != 0))
+            self.face(slot)
+                .is_some_and(|face| drawn.all(|c| face.glyph(c) != 0))
         });
         let slot = configured.unwrap_or(self.emoji);
         self.ensure_loaded(slot);
@@ -814,7 +829,10 @@ impl Fonts {
         let own = entry.italic.filter(|_| italic);
         // Earlier fonts often carry a monochrome glyph for the same emoji.
         let emoji = [self.configured_emoji, Some(self.emoji)];
-        let emoji = emoji.into_iter().flatten().filter(|_| crate::text::emoji::presentation(c));
+        let emoji = emoji
+            .into_iter()
+            .flatten()
+            .filter(|_| crate::text::emoji::presentation(c));
         let chain = entry.chain.iter().copied();
         let order: Vec<u8> = emoji.chain(own).chain(chain).collect();
         if self.resolved.len() >= RESOLVED_ENTRIES {
@@ -863,8 +881,11 @@ impl Fonts {
 
     fn system_font_for(&mut self, shift: i16, c: char) -> Option<(u8, u16)> {
         // A face already open may show it: the system is asked only when none does.
-        if let Some(open) =
-            self.system.iter().filter(|(_, at, _)| *at == shift).find_map(|(_, _, slot)| {
+        if let Some(open) = self
+            .system
+            .iter()
+            .filter(|(_, at, _)| *at == shift)
+            .find_map(|(_, _, slot)| {
                 let glyph = self.face(*slot)?.glyph(c);
                 (glyph != 0).then_some((*slot, glyph))
             })
@@ -878,9 +899,15 @@ impl Fonts {
             return None;
         }
         let glyph_in = |face: &Face| Some(face.glyph(c)).filter(|&glyph| glyph != 0);
-        let known = self.system.iter().find(|(known, at, _)| *known == file && *at == shift);
+        let known = self
+            .system
+            .iter()
+            .find(|(known, at, _)| *known == file && *at == shift);
         if let Some(&(_, _, slot)) = known {
-            return self.face(slot).and_then(glyph_in).map(|glyph| (slot, glyph));
+            return self
+                .face(slot)
+                .and_then(glyph_in)
+                .map(|glyph| (slot, glyph));
         }
         if self.system.len() >= SYSTEM_FALLBACKS || self.slots.len() >= usize::from(u8::MAX) {
             return None;
@@ -920,7 +947,11 @@ impl Fonts {
 /// Resolves the first [`LISTED_FONTS`] configured fonts, skipping failures and duplicates.
 fn resolve_list(specs: &[FontSpec]) -> Vec<FontFile> {
     let mut files: Vec<FontFile> = Vec::new();
-    for file in specs.iter().take(LISTED_FONTS).filter_map(FontSpec::resolve) {
+    for file in specs
+        .iter()
+        .take(LISTED_FONTS)
+        .filter_map(FontSpec::resolve)
+    {
         if !files.contains(&file) {
             files.push(file);
         }
@@ -957,7 +988,10 @@ pub(crate) fn italic_candidates(file: &FontFile, face: &Face) -> Vec<FontFile> {
     };
 
     if ext.eq_ignore_ascii_case("ttc") {
-        let postscript = file.postscript.clone().or_else(|| postscript_name(face.font()));
+        let postscript = file
+            .postscript
+            .clone()
+            .or_else(|| postscript_name(face.font()));
         if let Some(name) = postscript {
             let base = name.strip_suffix("-Regular").unwrap_or(&name);
             out.push(FontFile {
@@ -1017,7 +1051,10 @@ impl Choices {
 
     /// Returns every candidate, best first.
     fn all(&self) -> Vec<FontFile> {
-        let mut files = self.query.as_deref().map_or_else(Vec::new, fontconfig::sorted);
+        let mut files = self
+            .query
+            .as_deref()
+            .map_or_else(Vec::new, fontconfig::sorted);
         files.extend(self.files.iter().cloned());
         files
     }
@@ -1025,7 +1062,10 @@ impl Choices {
     /// Opens, at weight `shift`, the first candidate containing [`Self::probe`], or the first
     /// that opens when there is no probe or none contains it.
     fn open(&self, shift: i16) -> Option<(Face, FontFile)> {
-        let asked = self.query.as_deref().map_or_else(Vec::new, fontconfig::sorted);
+        let asked = self
+            .query
+            .as_deref()
+            .map_or_else(Vec::new, fontconfig::sorted);
         let mut first = None;
         let faces = asked.iter().chain(&self.files);
         for (face, file) in

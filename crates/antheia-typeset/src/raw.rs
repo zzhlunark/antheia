@@ -85,7 +85,11 @@ impl Cx<'_, '_> {
                     let line = raw.block.get(raw.leaf.start..header).unwrap_or("");
                     let line_start = header - line.rsplit('\n').next().map_or(0, str::len);
                     if let Some(c) = cells::cells(&raw.block[line_start..header]).first() {
-                        found = Some((0, 0, line_start + c.segment.start..line_start + c.segment.end));
+                        found = Some((
+                            0,
+                            0,
+                            line_start + c.segment.start..line_start + c.segment.end,
+                        ));
                     }
                 }
             } else if !line.trim().is_empty() {
@@ -132,15 +136,27 @@ impl Cx<'_, '_> {
         };
         let html = self.raw.as_ref().is_some_and(|r| r.kind == RawKind::Html);
         // 公式和图的渲染结果放进一个淡淡的强调色框里，一眼看出这是正在写的内容的预览。
-        let framed = matches!(block, Block::Math(..)) || matches!(block, Block::Code { lang, .. } if lang == "mermaid");
+        let framed = matches!(block, Block::Math(..))
+            || matches!(block, Block::Code { lang, .. } if lang == "mermaid");
         let below = if framed { y + flow.height + gap } else { below };
-        let pad = if framed { (self.base * 0.5).round() } else { 0.0 };
+        let pad = if framed {
+            (self.base * 0.5).round()
+        } else {
+            0.0
+        };
         let first = out.items.len() as u32;
         let preview = match block {
-            Block::Math(..) => self.preview(block, x + pad, below + pad, width - pad * 2.0, env, out),
-            Block::Code { lang, text, .. } if lang == "mermaid" => {
-                self.diagram(text, x + pad, below + pad, width - pad * 2.0, env, &mut out.items)
+            Block::Math(..) => {
+                self.preview(block, x + pad, below + pad, width - pad * 2.0, env, out)
             }
+            Block::Code { lang, text, .. } if lang == "mermaid" => self.diagram(
+                text,
+                x + pad,
+                below + pad,
+                width - pad * 2.0,
+                env,
+                &mut out.items,
+            ),
             _ if html => self.preview(block, x, below, width, env, out),
             _ => None,
         };
@@ -153,8 +169,19 @@ impl Cx<'_, '_> {
         if framed {
             let rect = Rect::new(x, below, width, height);
             let radius = (self.base * 0.4).round();
-            out.items.insert(first as usize, Item::Fill { rect, color: self.accent.alpha(0.045), radius });
-            out.items.push(Item::path(crate::laid::rounded_frame(rect, radius), 1.0, self.accent.alpha(0.28)));
+            out.items.insert(
+                first as usize,
+                Item::Fill {
+                    rect,
+                    color: self.accent.alpha(0.045),
+                    radius,
+                },
+            );
+            out.items.push(Item::path(
+                crate::laid::rounded_frame(rect, radius),
+                1.0,
+                self.accent.alpha(0.28),
+            ));
         } else if !boxed {
             // 原文与渲染结果之间绘制一条细分隔线。
             out.items.push(Item::Fill {
@@ -236,12 +263,12 @@ impl Cx<'_, '_> {
 
     /// 排版光标所在的分隔线：原文（`---`）以次要色叠在横贯可用宽度的线条上。
     ///
-    /// 高度与排版后的分隔线相同，原文的一行在分隔线上下的外边距中垂直居中：光标移入、移出
-    /// 分隔线时其下方的内容不移动，修改原文时仍可看出这是一条分隔线。
+    /// 高度与排版后的分隔线相同（正文一行），线的位置不变，原文与正文一行的基线对齐：光标
+    /// 移入、移出分隔线时内容不移动，修改原文时仍可看出这是一条分隔线。
     pub(super) fn raw_rule(&mut self, x: f32, y: f32, width: f32, out: &mut Out) -> Flow {
-        let h = rule_height(self.base);
+        let line_h = rule_line(self.base);
         let flow = Flow {
-            height: h,
+            height: line_h,
             first_baseline: None,
         };
         let Some(raw) = &self.raw else {
@@ -265,18 +292,16 @@ impl Cx<'_, '_> {
         let source = u32::try_from(leaf.start).unwrap_or(0);
         let piece = self.code_piece(line, source, "markdown", language, &mut state, row);
         out.items.push(Item::Fill {
-            rect: Rect::new(x, y + h * 0.5 - rule_height(self.base) * 0.5, width, rule_height(self.base)),
+            rect: rule_rect(self.base, x, y, width),
             color: self.colors.border,
             radius: 0.0,
         });
+        // 基线与正文一行相同（见 `Cx::flow` 的行高分配）。
+        let main = self.frame.metrics(FontKind::Prose, self.base);
+        let baseline = y + main.ascent + ((line_h - main.ascent - main.descent) / 2.0).max(0.0);
+        let top = baseline - piece.first_baseline.unwrap_or(m.ascent);
         let first = out.items.len();
-        self.paste(
-            &piece,
-            x,
-            y + (h - piece.height) / 2.0,
-            source,
-            &mut out.items,
-        );
+        self.paste(&piece, x, top, source, &mut out.items);
         for item in &mut out.items[first..] {
             if let Item::Text { color, .. } = item {
                 *color = self.colors.muted;

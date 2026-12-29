@@ -246,9 +246,17 @@ pub fn enter<'a>(
             let parent = above.take(LOOKBACK).map(parse).find(|q| {
                 q.marker.is_some() && depth(q.quote) == depth(p.quote) && q.indent.len() < ind
             });
-            match parent.and_then(|q| q.marker.as_ref().map(|m| format!("\n{}{}{}", p.quote, q.indent, m.next()))) {
+            match parent.and_then(|q| {
+                q.marker
+                    .as_ref()
+                    .map(|m| format!("\n{}{}{}", p.quote, q.indent, m.next()))
+            }) {
                 Some(text) => Edit::insert(text),
-                None => Edit { before: 0, after: usize::from(after.is_empty() && next.is_some()), text: "\n\n".to_owned() },
+                None => Edit {
+                    before: 0,
+                    after: usize::from(after.is_empty() && next.is_some()),
+                    text: "\n\n".to_owned(),
+                },
             }
         }
         // 光标在一行文字的开头（标题在 # 之后）：上方多一行空行，这一行原样下移，光标随之
@@ -271,10 +279,10 @@ pub fn enter<'a>(
     }
 }
 
-mod lists;
 mod keys;
-pub use lists::*;
+mod lists;
 pub use keys::*;
+pub use lists::*;
 
 #[cfg(test)]
 mod tests;

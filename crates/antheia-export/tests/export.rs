@@ -121,3 +121,14 @@ fn pdf_with_cff_collection_preserves_chinese_and_all_pages() {
         std::fs::write(path, &pdf).unwrap();
     }
 }
+
+#[test]
+fn html_rule_uses_the_chosen_vector_style() {
+    // 卷草：内联 SVG，含曲线路径与叶片多边形，墨色取次要色、点缀取强调色。
+    antheia_export::set_rule_style(8);
+    let html = antheia_export::html("甲\n\n---\n\n乙\n", "t", &theme(), None);
+    antheia_export::set_rule_style(0);
+    assert!(html.contains("<svg class=\"hr\""), "分隔线导出为内联 SVG");
+    assert!(html.contains("<polygon") && html.contains("#59636e") && html.contains("#0969da"));
+    assert!(!html.contains("<hr>"));
+}

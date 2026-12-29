@@ -7,11 +7,21 @@ use crate::Engine;
 impl Engine {
     /// 内容坐标 `(x, y)` 下若有可横向滚动的表格，按 `dx` 滚动并返回 `true`。
     pub fn scroll_table(&mut self, x: f32, y: f32, dx: f32) -> bool {
-        let Some(laid) = self.laid.as_mut() else { return false };
+        let Some(laid) = self.laid.as_mut() else {
+            return false;
+        };
         let i = laid.block_at(y);
-        let Some((_, block)) = laid.blocks.get_mut(i) else { return false };
+        let Some((_, block)) = laid.blocks.get_mut(i) else {
+            return false;
+        };
         let top = laid.tops[i];
-        let Some(k) = block.scrolls.iter().position(|s| s.rect.contains(x, y - top)) else { return false };
+        let Some(k) = block
+            .scrolls
+            .iter()
+            .position(|s| s.rect.contains(x, y - top))
+        else {
+            return false;
+        };
         let target = block.scrolls[k].offset + dx;
         let moved = Arc::make_mut(block).scroll_to(k, target);
         let offsets = block.scrolls.iter().map(|s| s.offset).collect();
@@ -22,11 +32,23 @@ impl Engine {
     /// 让光标所在的格子露出来：光标落在滚动区可见范围之外时滚过去。
     pub fn reveal_caret_in_table(&mut self) {
         let head = self.buffer().selection().head;
-        let Some(laid) = self.laid.as_ref() else { return };
-        let Some((cx, cy, _)) = laid.point_of(head) else { return };
+        let Some(laid) = self.laid.as_ref() else {
+            return;
+        };
+        let Some((cx, cy, _)) = laid.point_of(head) else {
+            return;
+        };
         let i = laid.block_at(cy);
         let top = laid.tops[i];
-        let Some((k, s)) = laid.blocks[i].1.scrolls.iter().enumerate().find(|(_, s)| s.rect.contains(s.rect.x + 1.0, cy - top)) else { return };
+        let Some((k, s)) = laid.blocks[i]
+            .1
+            .scrolls
+            .iter()
+            .enumerate()
+            .find(|(_, s)| s.rect.contains(s.rect.x + 1.0, cy - top))
+        else {
+            return;
+        };
         let margin = 24.0;
         let dx = if cx < s.rect.x + margin {
             cx - s.rect.x - margin
@@ -45,9 +67,13 @@ impl Engine {
 
     /// 重新排版后按记下的偏移恢复各表格的滚动位置。
     pub(crate) fn restore_hscroll(&mut self) {
-        let Some(laid) = self.laid.as_mut() else { return };
+        let Some(laid) = self.laid.as_mut() else {
+            return;
+        };
         self.hscroll.retain(|&i, offsets| {
-            let Some((_, block)) = laid.blocks.get_mut(i) else { return false };
+            let Some((_, block)) = laid.blocks.get_mut(i) else {
+                return false;
+            };
             if block.scrolls.is_empty() {
                 return false;
             }
@@ -84,8 +110,13 @@ pub struct TableBar {
 impl TableBar {
     /// 滑块的左缘与长度。
     pub fn thumb(&self) -> (f32, f32) {
-        let len = (self.w * self.w / self.content.max(1.0)).max(28.0).min(self.w);
-        (self.x + (self.w - len) * (self.offset / self.max.max(1.0)).clamp(0.0, 1.0), len)
+        let len = (self.w * self.w / self.content.max(1.0))
+            .max(28.0)
+            .min(self.w);
+        (
+            self.x + (self.w - len) * (self.offset / self.max.max(1.0)).clamp(0.0, 1.0),
+            len,
+        )
     }
 
     /// 指针横移 `dx` 对应的滚动距离。
@@ -104,15 +135,32 @@ impl Engine {
         let block = &laid.blocks.get(i)?.1;
         block.scrolls.iter().enumerate().find_map(|(k, s)| {
             let bottom = top + s.rect.bottom();
-            let hit = s.max() > 0.0 && x >= s.rect.x && x <= s.rect.right() && y <= bottom && y >= bottom - TABLE_BAR_HIT;
-            hit.then(|| TableBar { block: i, index: k, x: s.rect.x, w: s.rect.w, bottom, offset: s.offset, max: s.max(), content: s.content })
+            let hit = s.max() > 0.0
+                && x >= s.rect.x
+                && x <= s.rect.right()
+                && y <= bottom
+                && y >= bottom - TABLE_BAR_HIT;
+            hit.then(|| TableBar {
+                block: i,
+                index: k,
+                x: s.rect.x,
+                w: s.rect.w,
+                bottom,
+                offset: s.offset,
+                max: s.max(),
+                content: s.content,
+            })
         })
     }
 
     /// 把第 `block` 块的第 `index` 个宽表格滚到 `offset`。
     pub fn set_table_offset(&mut self, block: usize, index: usize, offset: f32) -> bool {
-        let Some(laid) = self.laid.as_mut() else { return false };
-        let Some((_, b)) = laid.blocks.get_mut(block) else { return false };
+        let Some(laid) = self.laid.as_mut() else {
+            return false;
+        };
+        let Some((_, b)) = laid.blocks.get_mut(block) else {
+            return false;
+        };
         if index >= b.scrolls.len() {
             return false;
         }

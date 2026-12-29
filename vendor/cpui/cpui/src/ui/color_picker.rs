@@ -372,8 +372,12 @@ impl Widget for ColorPicker<'_> {
         let code = ui.push_text(Hex(color, alpha.then_some(color.a)));
         let frame = (Sizing::Fit, t.control_height, 8.0, 8.0);
         let (node, ()) = ui.popup_button_box(&button, frame, |ui| {
-            let swatch =
-                Style::default().w(16).h(16).rounded(t.radius_sm).bg(color).border(1, t.border);
+            let swatch = Style::default()
+                .w(16)
+                .h(16)
+                .rounded(t.radius_sm)
+                .bg(color)
+                .border(1, t.border);
             ui.leaf(swatch, (0.0, 0.0), Content::Box);
             ui.text_from(code.clone()).mono().text_sm();
         });
@@ -382,7 +386,10 @@ impl Widget for ColorPicker<'_> {
         let shown = ui.float_shown(button.id, open);
         if shown > 0.0 {
             let anchor = button.response.last_rect;
-            let style = ui.panel_style(t.spacing * 1.5).gap(t.spacing * 1.5).opacity(shown);
+            let style = ui
+                .panel_style(t.spacing * 1.5)
+                .gap(t.spacing * 1.5)
+                .opacity(shown);
             let edit = button.id.with("hex");
             let frames = ui.ctx.frames;
             ui.inert_unless(open, |ui| {

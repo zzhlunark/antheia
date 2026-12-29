@@ -17,7 +17,8 @@ fn store() -> History {
 
 fn writer() -> Option<&'static mpsc::Sender<HistoryRequest>> {
     static WRITER: OnceLock<Option<mpsc::Sender<HistoryRequest>>> = OnceLock::new();
-    WRITER.get_or_init(|| {
+    WRITER
+        .get_or_init(|| {
         let (sender, receiver) = mpsc::channel();
         match std::thread::Builder::new()
             .name("antheia-history".into())
@@ -39,15 +40,15 @@ fn writer() -> Option<&'static mpsc::Sender<HistoryRequest>> {
                         report(format!("历史版本操作失败：{error}"));
                     }
                 }
-            })
-        {
+                }) {
             Ok(_) => Some(sender),
             Err(error) => {
                 eprintln!("历史版本后台任务启动失败：{error}");
                 None
             }
         }
-    }).as_ref()
+        })
+        .as_ref()
 }
 
 /// 保存成功后在单一后台队列里记一份，按请求顺序执行。
@@ -69,7 +70,9 @@ fn send(request: HistoryRequest) {
 
 fn report_failure(request: HistoryRequest, error: String) {
     match request {
-        HistoryRequest::Record(_, _, _, report) | HistoryRequest::Move(_, _, _, report) => report(error),
+        HistoryRequest::Record(_, _, _, report) | HistoryRequest::Move(_, _, _, report) => {
+            report(error)
+        }
         HistoryRequest::Flush(done) => {
             let _ = done.send(());
         }
@@ -94,7 +97,8 @@ pub fn load(doc: &Path, at: u64) -> Option<String> {
 
 pub fn moved(from: &Path, to: &Path, report: impl FnOnce(String) + Send + 'static) {
     let root = crate::session::data_dir().join("history");
-    let request = HistoryRequest::Move(root, from.to_path_buf(), to.to_path_buf(), Box::new(report));
+    let request =
+        HistoryRequest::Move(root, from.to_path_buf(), to.to_path_buf(), Box::new(report));
     send(request);
 }
 

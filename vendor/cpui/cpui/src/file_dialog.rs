@@ -354,7 +354,10 @@ impl Ui<'_> {
         if input.file_dialog_unavailable == Some(id) {
             return Some(FileDialogOutcome::Unavailable);
         }
-        let (_, paths) = input.file_dialog.as_ref().filter(|(closed, _)| *closed == id)?;
+        let (_, paths) = input
+            .file_dialog
+            .as_ref()
+            .filter(|(closed, _)| *closed == id)?;
         Some(match paths.as_slice() {
             [] => FileDialogOutcome::Cancelled,
             paths => FileDialogOutcome::Chosen(paths),

@@ -11,7 +11,8 @@ struct Page {
 
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(360)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(360))
+            .children(|ui| {
             ui.text("hello world 你好").selectable();
             ui.text("不可选中的文字");
             self.input = ui.text_input(&mut self.name).response().rect();

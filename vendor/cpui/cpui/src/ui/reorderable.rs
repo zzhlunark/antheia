@@ -232,8 +232,11 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
         // is committed below, once the list and the pointer of this pass are known.
         let mut ended = None;
         if order.lift.is_some() {
-            let ours =
-                |d: &ActiveDrag| d.payload.downcast_ref::<Lifted>().is_some_and(|l| l.0 == id);
+            let ours = |d: &ActiveDrag| {
+                d.payload
+                    .downcast_ref::<Lifted>()
+                    .is_some_and(|l| l.0 == id)
+            };
             match ui.ctx.drag.as_ref().filter(|d| ours(d)).map(|d| d.dropped) {
                 Some(false) => {}
                 dropped => {
@@ -297,7 +300,10 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
         {
             let others = || laid.iter().filter(|l| l.item != lift.item).map(|l| l.size);
             let count = others().count();
-            let size = laid.iter().find(|l| l.item == lift.item).map_or(0.0, |l| l.size);
+            let size = laid
+                .iter()
+                .find(|l| l.item == lift.item)
+                .map_or(0.0, |l| l.size);
             let total = others().sum::<f32>() + size + gap * count as f32;
             lift.at = (along(pointer) - along(o) - lift.grab).clamp(0.0, (total - size).max(0.0));
             let start = |k: usize| others().take(k).map(|s| s + gap).sum::<f32>();
@@ -333,12 +339,17 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
             move_item(&mut shown, lift.from, lift.to);
         }
         let changed = !order.items.is_empty()
-            && !shown.iter().map(|&i| laid[i].item).eq(order.items.iter().map(|l| l.item));
+            && !shown
+                .iter()
+                .map(|&i| laid[i].item)
+                .eq(order.items.iter().map(|l| l.item));
         order.settling |= changed;
 
         let t = ui.ctx.theme;
         let disabled = ui.disabled;
-        let style = if row { Style::row() } else { Style::column() }.gap(gap).items_stretch();
+        let style = if row { Style::row() } else { Style::column() }
+            .gap(gap)
+            .items_stretch();
         let node = ui.open(if fill { style.w_fill() } else { style }, Content::Box);
         // Laid out as a widget, for where the items are; it takes no input itself.
         ui.ctx.widgets.push((id, node));
@@ -356,7 +367,8 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
                         at
                     }
                     None => {
-                        ui.ctx.animate_length_effect(item, 0, slot, REVEAL, MotionEffect::Reorder)
+                        ui.ctx
+                            .animate_length_effect(item, 0, slot, REVEAL, MotionEffect::Reorder)
                     }
                 };
                 let landed = carried.is_none() && (at - slot).abs() <= 0.5;
@@ -383,7 +395,9 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
                 continue;
             }
             let at = match order.settling {
-                true => ui.ctx.animate_length_effect(item, 0, slot, REVEAL, MotionEffect::Reorder),
+                true => ui
+                    .ctx
+                    .animate_length_effect(item, 0, slot, REVEAL, MotionEffect::Reorder),
                 false => {
                     ui.ctx.hold_length(item, 0, slot);
                     slot
@@ -423,13 +437,16 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
                 }
             }
             ui.ctx.tree.close();
-            ui.describe(item, item_node, accesskit::Role::ListItem).position_in_set = Some(place);
+            ui.describe(item, item_node, accesskit::Role::ListItem)
+                .position_in_set = Some(place);
             // The pointer picks it up, holding it where it pressed.
             let press_at = (ui.ctx.pending_drag)
                 .filter(|pending| pending.source == item)
                 .map(|pending| transform.inverse_point(pending.origin));
             if order.lift.is_none() && ui.drag_source(&response, || Lifted(id)) {
-                let grab = press_at.zip(origin).map_or(0.0, |(p, o)| along(p) - along(o) - slot);
+                let grab = press_at
+                    .zip(origin)
+                    .map_or(0.0, |(p, o)| along(p) - along(o) - slot);
                 let (from, to) = (index, index);
                 order.lift = Some(Lift {
                     item,
@@ -442,7 +459,9 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
             // Alt with an arrow along the list moves the focused item by one.
             if focused {
                 let to = index.checked_add_signed(keyboard_step(ui, row));
-                step = to.filter(|&to| to != index && to < items.len()).map(|to| (index, to));
+                step = to
+                    .filter(|&to| to != index && to < items.len())
+                    .map(|to| (index, to));
             }
             slot += size + gap;
         }
@@ -468,12 +487,17 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
                 if transform.is_identity() {
                     ui.nested(item, |ui| f(ui, &mut items[index], &response));
                 } else {
-                    ui.column().w(sw).h(sh).scale(transform.scale).children(|ui| {
+                    ui.column()
+                        .w(sw)
+                        .h(sh)
+                        .scale(transform.scale)
+                        .children(|ui| {
                         ui.nested(item, |ui| f(ui, &mut items[index], &response));
                     });
                 }
             });
-            ui.describe(item, node, accesskit::Role::ListItem).position_in_set = Some(shown_at);
+            ui.describe(item, node, accesskit::Role::ListItem)
+                .position_in_set = Some(shown_at);
             // A shadow raises the item as drawn, shaped by its surface: the first part of it with
             // a fill or a border, else its outermost. Without an opaque fill, it lies on the
             // surface color, so that the shadow does not show through it.
@@ -485,7 +509,9 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
             let surface = (first..end).find(drawn).or((first < end).then_some(first));
             let surface = surface.map(|k| nodes[k].style);
             let radius = surface.map_or(Corners::default(), |style| style.radius);
-            let opaque = surface.and_then(|style| style.background).is_some_and(|c| c.a >= 1.0);
+            let opaque = surface
+                .and_then(|style| style.background)
+                .is_some_and(|c| c.a >= 1.0);
             let shadow = t.shadow.alpha(t.shadow.a * raised);
             let style = &mut nodes[node as usize].style;
             *style = Style {
@@ -508,7 +534,9 @@ impl<'a, T, H: Hash, K: Fn(&T) -> H> Reorderable<'_, 'a, T, K> {
             moved = Some((from, to));
         }
         let frame = ui.ctx.frames;
-        ui.ctx.locals.insert(state_key, (order as Box<dyn std::any::Any>, frame));
+        ui.ctx
+            .locals
+            .insert(state_key, (order as Box<dyn std::any::Any>, frame));
         moved
     }
 }

@@ -21,8 +21,15 @@ struct Html<'a> {
 /// 把 `source` 导出成一页完整的 HTML。
 pub fn html(source: &str, title: &str, theme: &Theme, base_dir: Option<&Path>) -> String {
     let font = find_font();
-    let face = font.as_ref().and_then(|font| ttf_parser::Face::parse(&font.bytes, font.face_index).ok());
-    let mut h = Html { out: String::new(), theme, base_dir, m: FontMeasure::new(face) };
+    let face = font
+        .as_ref()
+        .and_then(|font| ttf_parser::Face::parse(&font.bytes, font.face_index).ok());
+    let mut h = Html {
+        out: String::new(),
+        theme,
+        base_dir,
+        m: FontMeasure::new(face),
+    };
     let md = antheia_md::parse(source);
     for b in &md.blocks {
         h.block(b);
@@ -66,6 +73,7 @@ table{{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}}\
 th,td{{border:1px solid color-mix(in srgb,{text} 12%,transparent);padding:6px 12px}}\
 th{{background:color-mix(in srgb,{text} 4%,transparent);font-weight:600}}\
 hr{{border:0;height:1px;background:color-mix(in srgb,{text} 14%,transparent);margin:2em 0}}\
+svg.hr{{display:block;width:100%;height:auto;margin:1em 0;overflow:visible}}\
 img{{max-width:100%;border-radius:6px}}\
 .math{{display:block;text-align:center;overflow-x:auto}}.math svg,.inline-math svg{{vertical-align:middle}}\
 mark{{background:color-mix(in srgb,#f5d90a 45%,transparent);color:inherit;border-radius:3px;padding:0 .1em}}\
@@ -91,17 +99,42 @@ impl Html<'_> {
                 let _ = writeln!(self.out, "</h{level}>");
             }
             Block::Code { lang, text, .. } => {
-                let l = lang.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+                let l = lang
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
                 if l == "mermaid"
-                    && let Some(svg) = crate::svg::snippet(&format!("```mermaid\n{text}\n```\n"), 700.0, 16.0, self.theme, &mut self.m)
+                    && let Some(svg) = crate::svg::snippet(
+                        &format!("```mermaid\n{text}\n```\n"),
+                        700.0,
+                        16.0,
+                        self.theme,
+                        &mut self.m,
+                    )
                 {
                     let _ = writeln!(self.out, "<figure class=\"math\">{svg}</figure>");
                     return;
                 }
-                let attr = if l.is_empty() { String::new() } else { format!(" data-lang=\"{}\"", escape(&l)) };
-                let _ = writeln!(self.out, "<pre{attr}><code class=\"language-{}\">{}</code></pre>", escape(&l), escape(text));
+                let attr = if l.is_empty() {
+                    String::new()
+                } else {
+                    format!(" data-lang=\"{}\"", escape(&l))
+                };
+                let _ = writeln!(
+                    self.out,
+                    "<pre{attr}><code class=\"language-{}\">{}</code></pre>",
+                    escape(&l),
+                    escape(text)
+                );
             }
-            Block::Math(tex, _) => match crate::svg::snippet(&format!("$$\n{tex}\n$$\n"), 700.0, 16.0, self.theme, &mut self.m) {
+            Block::Math(tex, _) => match crate::svg::snippet(
+                &format!("$$\n{tex}\n$$\n"),
+                700.0,
+                16.0,
+                self.theme,
+                &mut self.m,
+            ) {
                 Some(svg) => {
                     let _ = writeln!(self.out, "<div class=\"math\">{svg}</div>");
                 }
@@ -119,7 +152,10 @@ impl Html<'_> {
                             Alert::Warning => ("warning", "Warning"),
                             Alert::Caution => ("caution", "Caution"),
                         };
-                        let _ = writeln!(self.out, "<blockquote class=\"alert {class}\"><p class=\"title\">{title}</p>");
+                        let _ = writeln!(
+                            self.out,
+                            "<blockquote class=\"alert {class}\"><p class=\"title\">{title}</p>"
+                        );
                     }
                     None => self.out.push_str("<blockquote>\n"),
                 }
@@ -141,7 +177,11 @@ impl Html<'_> {
                 for item in items {
                     match item.task {
                         Some(done) => {
-                            let _ = write!(self.out, "<li class=\"task\"><input type=\"checkbox\" disabled{}>", if done { " checked" } else { "" });
+                            let _ = write!(
+                                self.out,
+                                "<li class=\"task\"><input type=\"checkbox\" disabled{}>",
+                                if done { " checked" } else { "" }
+                            );
                         }
                         None => self.out.push_str("<li>"),
                     }
@@ -176,16 +216,30 @@ impl Html<'_> {
                 }
                 self.out.push_str("</table>\n");
             }
-            Block::Rule(_) => self.out.push_str("<hr>\n"),
+            Block::Rule(_) => self
+                .out
+                .push_str(&crate::svg::rule_svg(crate::rule_style(), self.theme)),
             Block::Footnote(label, blocks) => {
-                let _ = writeln!(self.out, "<section class=\"footnotes\" id=\"fn-{0}\"><sup>{0}</sup>", escape(label));
+                let _ = writeln!(
+                    self.out,
+                    "<section class=\"footnotes\" id=\"fn-{0}\"><sup>{0}</sup>",
+                    escape(label)
+                );
                 for b in blocks {
                     self.block(b);
                 }
                 self.out.push_str("</section>\n");
             }
-            Block::Details { open, summary, blocks } => {
-                let _ = write!(self.out, "<details{}><summary>", if *open { " open" } else { "" });
+            Block::Details {
+                open,
+                summary,
+                blocks,
+            } => {
+                let _ = write!(
+                    self.out,
+                    "<details{}><summary>",
+                    if *open { " open" } else { "" }
+                );
                 self.inline(summary);
                 self.out.push_str("</summary>\n");
                 for b in blocks {
@@ -215,7 +269,13 @@ impl Html<'_> {
                 open_link = st.link;
             }
             if st.has(Style::MATH) {
-                match crate::svg::snippet(&format!("${text}$"), 2000.0, 16.0, self.theme, &mut self.m) {
+                match crate::svg::snippet(
+                    &format!("${text}$"),
+                    2000.0,
+                    16.0,
+                    self.theme,
+                    &mut self.m,
+                ) {
                     Some(svg) => {
                         let _ = write!(self.out, "<span class=\"inline-math\">{svg}</span>");
                     }
@@ -237,7 +297,11 @@ impl Html<'_> {
                 (Style::NOTE, "sup"),
                 (Style::SMALL, "small"),
             ];
-            let on: Vec<&str> = tags.iter().filter(|(f, _)| st.has(*f)).map(|(_, t)| *t).collect();
+            let on: Vec<&str> = tags
+                .iter()
+                .filter(|(f, _)| st.has(*f))
+                .map(|(_, t)| *t)
+                .collect();
             for t in &on {
                 let _ = write!(self.out, "<{t}>");
             }
@@ -249,7 +313,12 @@ impl Html<'_> {
                 self.out.push_str(&escape(words).replace('\n', "<br>\n"));
                 if let Some(img) = image {
                     let src = self.image_src(&img.url);
-                    let _ = write!(self.out, "<img src=\"{}\" alt=\"{}\">", escape(&src), escape(&img.alt));
+                    let _ = write!(
+                        self.out,
+                        "<img src=\"{}\" alt=\"{}\">",
+                        escape(&src),
+                        escape(&img.alt)
+                    );
                 }
             }
             for t in on.iter().rev() {
@@ -267,8 +336,15 @@ impl Html<'_> {
             return url.to_owned();
         }
         let path = crate::pdf::resolve(self.base_dir, url);
-        let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) else { return url.to_owned() };
-        let mime = match url.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
+        let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) else {
+            return url.to_owned();
+        };
+        let mime = match url
+            .rsplit('.')
+            .next()
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
             Some("png") => "image/png",
             Some("jpg" | "jpeg") => "image/jpeg",
             Some("gif") => "image/gif",
@@ -284,7 +360,9 @@ fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
         for k in 0..4 {
             if k <= chunk.len() {
                 out.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);

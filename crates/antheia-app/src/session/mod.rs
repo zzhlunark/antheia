@@ -1,10 +1,14 @@
-//! 编辑器会话与恢复数据。
+//! 超过 500 行：编辑器会话与恢复数据兼容旧设置，并保存窗口、文件夹、金句卡等用户状态。
 //!
 //! 会话文件只保存轻量状态，不把它混进文档模型，避免输入时序列化整篇文档。
 //! 所有写入都采用临时文件替换，进程异常时最多损失最后一次状态更新。
 
 use serde::{Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 mod recovery;
 
@@ -58,9 +62,12 @@ pub struct Settings {
     /// 公式字体。空串表示使用系统数学字体。
     #[serde(default)]
     pub math_font: String,
-    /// 摘抄卡片的花体字体。
+    /// 金句卡中文字体。空串表示沿用正文，兼容旧版花体字体设置。
+    #[serde(default, alias = "script_font")]
+    pub card_font: String,
+    /// 金句卡英文字体。空串表示沿用正文中的英文字体。
     #[serde(default)]
-    pub script_font: String,
+    pub card_english_font: String,
     /// 各类文字字重，取值为 100–900。
     #[serde(default = "default_font_weight")]
     pub prose_weight: u16,
@@ -72,8 +79,10 @@ pub struct Settings {
     pub math_weight: u16,
     #[serde(default = "default_font_weight")]
     pub ui_weight: u16,
+    #[serde(default = "default_font_weight", alias = "script_weight")]
+    pub card_weight: u16,
     #[serde(default = "default_font_weight")]
-    pub script_weight: u16,
+    pub card_english_weight: u16,
     /// 改过的快捷键：命令名 → 组合键（空串为清除），见 `shell::keymap`。
     #[serde(default)]
     pub keys: std::collections::BTreeMap<String, String>,
@@ -184,6 +193,73 @@ pub struct Settings {
     pub recent: Vec<RecentFile>,
     #[serde(default)]
     pub file_order: std::collections::BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// 正文宽度：0.5 经典版心，1.0 铺满。
+    #[serde(default = "default_body_width")]
+    pub body_width: f32,
+    /// 旧版分隔线样式（六种），只在没有 `divider` 时读来换算。
+    #[serde(default)]
+    pub rule_style: u8,
+    /// 分隔线样式：编号见 `antheia_typeset::RULE_STYLES`（0–7 简洁，8–13 华丽）。
+    #[serde(default)]
+    pub divider: Option<u8>,
+    /// 固定的工作区文件夹：下次启动自动载入。
+    #[serde(default)]
+    pub pinned_folders: Vec<String>,
+    /// 金句卡上次的选择。
+    #[serde(default)]
+    pub card: CardPrefs,
+}
+
+/// 金句卡的选择（下次打开沿用）。字号 0 为自动。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CardPrefs {
+    pub template: usize,
+    /// 旧版衬线/宋体/花体选择，打开卡片时迁移。
+    pub font: u8,
+    /// 空串表示跟随设置中的卡片字体。
+    pub chinese_font: String,
+    pub english_font: String,
+    /// 0 表示跟随对应的卡片字体设置。
+    #[serde(default)]
+    pub chinese_weight: u16,
+    /// 0 表示跟随对应的卡片字体设置。
+    #[serde(default)]
+    pub english_weight: u16,
+    pub size: f32,
+    pub align: u8,
+    pub ratio: u8,
+    pub background: u8,
+    pub image: String,
+}
+
+impl Settings {
+    /// 卡片默认字体和字重，未单独指定时沿用正文对应语言。
+    pub fn card_fonts(&self) -> [(&str, u16); 2] {
+        let chinese = if self.card_font.trim().is_empty() {
+            (self.font_family.as_str(), self.prose_weight)
+        } else {
+            (self.card_font.as_str(), self.card_weight)
+        };
+        let english = if !self.card_english_font.trim().is_empty() {
+            (self.card_english_font.as_str(), self.card_english_weight)
+        } else if !self.english_font.trim().is_empty() {
+            (self.english_font.as_str(), self.english_weight)
+        } else {
+            (self.font_family.as_str(), self.prose_weight)
+        };
+        [chinese, english]
+    }
+
+    /// 当前的分隔线样式：新字段优先，否则把旧编号换算过来。
+    pub fn divider(&self) -> u8 {
+        self.divider
+            .unwrap_or_else(|| antheia_engine::typeset::rule_from_legacy(self.rule_style))
+    }
+}
+
+fn default_body_width() -> f32 {
+    0.5
 }
 
 fn default_autosave_ms() -> u64 {
@@ -207,7 +283,9 @@ fn default_true() -> bool {
 /// 图片默认放在文档同目录的 `assets/` —— 与本功能加入之前的行为一致，
 /// 老用户升级后看不到任何变化。
 fn default_image_location() -> String {
-    crate::image_location::ImageLocation::default().key().to_string()
+    crate::image_location::ImageLocation::default()
+        .key()
+        .to_string()
 }
 
 impl Default for Settings {
@@ -225,13 +303,15 @@ impl Default for Settings {
             mono_font: String::new(),
             english_font: String::new(),
             math_font: String::new(),
-            script_font: String::new(),
+            card_font: String::new(),
+            card_english_font: String::new(),
             prose_weight: default_font_weight(),
             english_weight: default_font_weight(),
             mono_weight: default_font_weight(),
             math_weight: default_font_weight(),
             ui_weight: default_font_weight(),
-            script_weight: default_font_weight(),
+            card_weight: default_font_weight(),
+            card_english_weight: default_font_weight(),
             keys: Default::default(),
             dark_theme: true,
             typewriter: false,
@@ -256,6 +336,11 @@ impl Default for Settings {
             pdf_footer: String::new(),
             recent: Vec::new(),
             file_order: Default::default(),
+            pinned_folders: Vec::new(),
+            body_width: default_body_width(),
+            rule_style: 0,
+            divider: None,
+            card: CardPrefs::default(),
         }
     }
 }
@@ -341,8 +426,11 @@ pub fn data_dir() -> PathBuf {
             if let Some(v) = std::env::var_os("XDG_CONFIG_HOME") {
                 return PathBuf::from(v).join("antheia-md");
             }
-            std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
-                .join(".config").join("antheia-md")
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join(".config")
+                .join("antheia-md")
         }
     }
 }
@@ -353,32 +441,50 @@ fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
 
 pub fn load() -> Settings {
     let path = data_dir().join("settings.json");
-    fs::read(path).ok().and_then(|b| {
+    fs::read(path)
+        .ok()
+        .and_then(|b| {
         // 记事本等编辑器可能写出带 BOM 的 UTF-8；不剥掉的话
         // serde_json 解析失败，整套设置被静默重置成默认值
         // （窗口几何、字号、侧栏状态全丢）。
         let b: &[u8] = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&b);
         serde_json::from_slice(b).ok()
-    }).map(tidy_recent).unwrap_or_default()
+        })
+        .map(tidy_recent)
+        .unwrap_or_default()
 }
 
 /// 旧版本存下的最近文件可能带 `\\?\` 前缀：去掉并去重。
 fn tidy_recent(mut settings: Settings) -> Settings {
     let mut seen = std::collections::HashSet::new();
     for r in &mut settings.recent {
-        r.path = antheia_io::plain_path(Path::new(&r.path)).to_string_lossy().into_owned();
+        r.path = antheia_io::plain_path(Path::new(&r.path))
+            .to_string_lossy()
+            .into_owned();
     }
     settings.recent.retain(|r| seen.insert(r.path.clone()));
     settings
 }
 
 pub fn save(settings: &Settings) {
-    if let Ok(bytes) = serde_json::to_vec_pretty(settings) { let _ = atomic_write(&data_dir().join("settings.json"), &bytes); }
+    if let Ok(bytes) = serde_json::to_vec_pretty(settings) {
+        let _ = atomic_write(&data_dir().join("settings.json"), &bytes);
+    }
 }
 
-pub fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
 /// 当前 Unix 毫秒（图片文件名用）。
-pub fn now_millis() -> u128 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() }
+pub fn now_millis() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+}
 
 /// 把文件挪到最近列表最前并刷新时间戳，保留已记录的光标/滚动位置。
 ///
@@ -391,7 +497,16 @@ pub fn touch_recent(settings: &mut Settings, path: &Path, view_mode: u8) {
     let previous = settings.recent.iter().find(|r| r.path == key);
     let (cursor, scroll) = previous.map(|r| (r.cursor, r.scroll)).unwrap_or((0, 0.0));
     settings.recent.retain(|r| r.path != key);
-    settings.recent.insert(0, RecentFile { path: key, opened_at: now(), cursor, scroll, view_mode: Some(view_mode) });
+    settings.recent.insert(
+        0,
+        RecentFile {
+            path: key,
+            opened_at: now(),
+            cursor,
+            scroll,
+            view_mode: Some(view_mode),
+        },
+    );
     settings.recent.truncate(20);
 }
 

@@ -183,7 +183,8 @@ struct Drawn {
 
 impl App for Drawn {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.canvas(100, 40).paint(|p| self.hovered = p.response().hovered());
+        ui.canvas(100, 40)
+            .paint(|p| self.hovered = p.response().hovered());
     }
 }
 
@@ -215,7 +216,12 @@ impl App for Sizes {
             heights.push(ui.text_input(&mut self.text).small().response().rect().h);
             let options = [(0, "甲"), (1, "乙")];
             heights.push(ui.select(&mut self.choice, &options).response().rect().h);
-            heights.push(ui.number_input(&mut self.number, 0.0..=9.0).response().rect().h);
+            heights.push(
+                ui.number_input(&mut self.number, 0.0..=9.0)
+                    .response()
+                    .rect()
+                    .h,
+            );
             heights.push(ui.tabs(&mut self.choice, &options).response().rect().h);
         });
         self.heights = heights;

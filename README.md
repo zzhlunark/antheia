@@ -28,11 +28,13 @@
 
 ![公式与流程图](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
+**金句卡。** 选中一段喜欢的文字，做成一张可以分享的图片：六个模板，字号自动排好，中文标点不会跑到行首。
+
 **不容易丢内容。** 自动保存，写入时先写临时文件再替换，程序意外退出后可以找回没保存的内容。文件原来的编码和换行符，保存后保持不变。
 
 ## 占用
 
-界面在 CPU 上绘制并合成。Windows 不透明窗口可用 DXGI 提交已绘制帧以配合桌面合成器，透明窗口及其他平台走各自的呈现路径。Windows 版提供单文件 exe，macOS 版提供通用应用包，Linux 版支持 x86_64 和 ARM64 原生构建。
+界面在 CPU 上绘制并合成。各平台通过各自的原生窗口表面呈现已绘制帧。Windows 版提供单文件 exe，macOS 版提供通用应用包，Linux 版支持 x86_64 和 ARM64 原生构建。
 
 - 打开一篇上万字的长文档，内存占用约 20～30 MB。
 
@@ -42,7 +44,7 @@
 ## 技术栈
 
 - **Rust 2024** 原生程序，构建 Antheia-MD 需要 Rust 1.91 或更新版本，不使用 WebView。Linux 版使用系统图形库和字体配置。
-- **界面**。由 CPU 完成字形光栅化和像素合成。Windows 不透明窗口可用 DXGI 呈现已绘制的帧。底层使用 cpui。[cpui](https://github.com/DEEIX-AI/cpui)
+- **界面**。由 CPU 完成字形光栅化和像素合成。底层使用 cpui。[cpui](https://github.com/DEEIX-AI/cpui)
 - **文本**：[ropey](https://github.com/cessen/ropey) 存储正文，编辑时只重新解析、排版改动的那几块，长文档打字也不卡。
 - **解析**：[pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark)，支持 CommonMark 和 GFM，另外补上公式、Mermaid、提示块、pandoc 表格等扩展。
 - **排版**：自己写的排版器，公式和流程图都由它直接绘制。

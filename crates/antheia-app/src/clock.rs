@@ -9,7 +9,12 @@ pub fn offset_secs(seconds: i64) -> i64 {
         use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
         let mut tz = TIME_ZONE_INFORMATION::default();
         let id = unsafe { GetTimeZoneInformation(&mut tz) };
-        let bias = tz.Bias + if id == 2 { tz.DaylightBias } else { tz.StandardBias };
+        let bias = tz.Bias
+            + if id == 2 {
+                tz.DaylightBias
+            } else {
+                tz.StandardBias
+            };
         -(bias as i64) * 60
     }
     #[cfg(unix)]

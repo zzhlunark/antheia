@@ -41,19 +41,26 @@ impl History {
             key = key.to_lowercase();
         }
         // FNV-1a：稳定、够用，不必引入哈希库。
-        let hash = key.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+        let hash = key.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ b as u64).wrapping_mul(0x100000001b3)
+        });
         self.root.join(format!("{hash:016x}"))
     }
 
     /// `doc` 的所有快照，新的在前。
     pub fn list(&self, doc: &Path) -> Vec<Version> {
-        let Ok(rd) = std::fs::read_dir(self.dir(doc)) else { return Vec::new() };
+        let Ok(rd) = std::fs::read_dir(self.dir(doc)) else {
+            return Vec::new();
+        };
         let mut out: Vec<Version> = rd
             .flatten()
             .filter_map(|e| {
                 let name = e.file_name();
                 let at = name.to_str()?.strip_suffix(".gz")?.parse().ok()?;
-                Some(Version { at, size: e.metadata().map_or(0, |m| m.len()) })
+                Some(Version {
+                    at,
+                    size: e.metadata().map_or(0, |m| m.len()),
+                })
             })
             .collect();
         out.sort_by(|a, b| b.at.cmp(&a.at));
@@ -75,7 +82,9 @@ impl History {
 
     /// 同 [`record`](Self::record)，时刻由调用方给（测试用）。
     pub fn record_at(&self, doc: &Path, text: &str, at: u64) -> std::io::Result<()> {
-        let _guard = WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _guard = WRITE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let dir = self.dir(doc);
         std::fs::create_dir_all(&dir)?;
         let list = self.list(doc);
@@ -104,7 +113,10 @@ impl History {
         let bytes = gz.finish()?;
         let tmp = write_snapshot_temp(&dir, snapshot_at, &bytes)?;
         let snapshot_at = publish_snapshot(&tmp, &dir, snapshot_at)?;
-        std::fs::write(dir.join("path.txt"), crate::plain_path(doc).to_string_lossy().as_bytes())?;
+        std::fs::write(
+            dir.join("path.txt"),
+            crate::plain_path(doc).to_string_lossy().as_bytes(),
+        )?;
         if let Some(previous_at) = merge_last {
             std::fs::remove_file(dir.join(format!("{previous_at}.gz")))?;
         }
@@ -117,7 +129,13 @@ impl History {
         let mut seen = std::collections::HashSet::new();
         for (i, v) in self.list(doc).into_iter().enumerate() {
             let age = now.saturating_sub(v.at);
-            let bucket = if age < DAY_MS { None } else if age < 30 * DAY_MS { Some(v.at / HOUR_MS) } else { Some(1 << 40 | v.at / DAY_MS) };
+            let bucket = if age < DAY_MS {
+                None
+            } else if age < 30 * DAY_MS {
+                Some(v.at / HOUR_MS)
+            } else {
+                Some(1 << 40 | v.at / DAY_MS)
+            };
             let keep = i < MAX && bucket.is_none_or(|b| seen.insert(b));
             if !keep {
                 std::fs::remove_file(dir.join(format!("{}.gz", v.at)))?;
@@ -133,7 +151,9 @@ impl History {
 
     /// 文件改名或移动后，历史跟着走，并报告任何失败。
     pub fn try_moved(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        let _guard = WRITE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _guard = WRITE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let (a, b) = (self.dir(from), self.dir(to));
         if a == b || !a.exists() {
             return Ok(());
@@ -145,7 +165,10 @@ impl History {
             ));
         }
         std::fs::rename(&a, &b)?;
-        std::fs::write(b.join("path.txt"), crate::plain_path(to).to_string_lossy().as_bytes())
+        std::fs::write(
+            b.join("path.txt"),
+            crate::plain_path(to).to_string_lossy().as_bytes(),
+        )
     }
 }
 
@@ -183,7 +206,11 @@ fn write_snapshot_temp(dir: &Path, at: u64, bytes: &[u8]) -> std::io::Result<Pat
     let (path, mut file) = loop {
         let nonce = NEXT.fetch_add(1, Ordering::Relaxed);
         let path = dir.join(format!(".{at}.{}.{}.tmp", std::process::id(), nonce));
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
             Ok(file) => break (path, file),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error),
@@ -203,5 +230,7 @@ fn write_snapshot_temp(dir: &Path, at: u64, bytes: &[u8]) -> std::io::Result<Pat
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }

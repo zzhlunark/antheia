@@ -1293,7 +1293,9 @@ impl<'u, 'a> Container<'u, 'a> {
                     ui.subtree_scale = total_scale;
                 }
                 if self.col_weights.1 > 0 || self.row_weights.1 > 0 {
-                    ui.ctx.tree.set_grid_weights(node, self.col_weights, self.row_weights);
+                    ui.ctx
+                        .tree
+                        .set_grid_weights(node, self.col_weights, self.row_weights);
                 }
                 let (widgets, focusables) = (ui.ctx.widgets.len(), ui.ctx.focusables.len());
                 let interactive = respond || states || self.drag_window;
@@ -1579,7 +1581,11 @@ impl<'a> Ui<'a> {
         };
         let color = t.secondary.alpha(t.secondary.a * strength);
         let line = self.glyph_height(t.font_size);
-        let style = Style::default().w_fill().h(line).rounded(t.radius).bg(color);
+        let style = Style::default()
+            .w_fill()
+            .h(line)
+            .rounded(t.radius)
+            .bg(color);
         Container::new(self, style, Mode::Plain)
     }
 

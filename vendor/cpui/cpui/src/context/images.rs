@@ -42,7 +42,8 @@ impl Images {
         } else if visible {
             let source = self.source(bitmap, size);
             let (w, h) = source.size();
-            self.copies.insert(key, (source.scaled((0, 0, w, h), size), true));
+            self.copies
+                .insert(key, (source.scaled((0, 0, w, h), size), true));
         }
         if let Some((_, shown)) = self.halved.get_mut(&bitmap.key()) {
             *shown = true;
@@ -55,7 +56,10 @@ impl Images {
         let (width, height) = bitmap.size();
         // Halvings that keep it at least as large.
         let times = |from: u32, to: u32| (from / to.max(1)).checked_ilog2();
-        let Some(n) = times(width, size.0).min(times(height, size.1)).filter(|&n| n > 0) else {
+        let Some(n) = times(width, size.0)
+            .min(times(height, size.1))
+            .filter(|&n| n > 0)
+        else {
             return bitmap.clone();
         };
         let wanted = (width >> n, height >> n);
@@ -90,8 +94,14 @@ impl Context {
     /// no longer shows.
     pub(super) fn shrink_images(&mut self) {
         let images = &mut self.images;
-        images.copies.values_mut().for_each(|(_, shown)| *shown = false);
-        images.halved.values_mut().for_each(|(_, shown)| *shown = false);
+        images
+            .copies
+            .values_mut()
+            .for_each(|(_, shown)| *shown = false);
+        images
+            .halved
+            .values_mut()
+            .for_each(|(_, shown)| *shown = false);
         for (i, content) in self.elements.iter().enumerate() {
             let Content::Image(bitmap) = content else {
                 continue;

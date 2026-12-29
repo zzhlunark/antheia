@@ -4,9 +4,9 @@
 //! 路径分层，跨层的连线插入虚节点，连线文字占用其中一个虚节点；逐层按邻居的平均位置排序以减少
 //! 交叉，再按邻居对齐确定横坐标。时序图、饼图见子模块。坐标单位均为逻辑像素。
 
+use crate::geom::{Color, FontKind, Rect, Stroke};
 use antheia_md::mermaid::{self, Diagram, Dir, Edge, Flow, Head, Line, Shape};
 use antheia_md::{Align, Inline, Run, Style};
-use crate::geom::{Color, FontKind, Rect, Stroke};
 
 use super::math::polyline;
 use super::memo::Piece;
@@ -428,7 +428,6 @@ impl Cx<'_, '_> {
         let h = piece.height;
         Label { piece, w, h }
     }
-
 }
 
 mod draw;

@@ -40,8 +40,11 @@ mod inline;
 mod math;
 mod memo;
 mod raw;
-mod table;
+mod rule;
+mod rule_ornate;
+pub use rule::{RULE_STYLES, rule_from_legacy, rule_items};
 mod laid;
+mod table;
 pub use laid::*;
 mod item;
 pub use item::*;
@@ -76,6 +79,17 @@ fn rule_height(base: f32) -> f32 {
     (base * 0.25).round()
 }
 
+/// 分隔线块的高度：与正文一行相同（字号 × 段落行距），显示原文时高度不变。
+fn rule_line(base: f32) -> f32 {
+    base * 1.5
+}
+
+/// 分隔线在块内的矩形：线居中于一行，上边缘取整像素（绘制时再对齐物理像素）。
+fn rule_rect(base: f32, x: f32, y: f32, width: f32) -> geom::Rect {
+    let h = rule_height(base);
+    geom::Rect::new(x, y + ((rule_line(base) - h) / 2.0).round(), width, h)
+}
+
 /// 块上下的外边距（逻辑像素）。
 ///
 /// `tight` 为真时在列表项里：段落之间不额外留空，嵌套的列表之前只留出列表项之间的间距。
@@ -85,7 +99,8 @@ pub fn margins(block: &Block, base: f32, tight: bool) -> (f32, f32) {
         Block::List(..) if tight => (base * LIST_GAP, 0.0),
         Block::Paragraph(_) => (0.0, 0.0),
         Block::Heading(..) => (base * 1.5, base),
-        Block::Rule(_) => (base * 1.5, base * 1.5),
+        // 线上下的总留白与线只占线宽时相同。
+        Block::Rule(_) => (base * 0.875, base * 0.875),
         Block::Footnote(..) => (0.0, base * 0.5),
         _ => (0.0, base),
     }

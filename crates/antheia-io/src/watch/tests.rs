@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Duration;
 
 fn test_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("antheia-watch-{name}-{}", std::process::id()));
@@ -84,7 +85,10 @@ fn rescan_precedes_event_kind_and_path_filters() {
 fn watcher_error_requests_a_disk_recheck() {
     let target = Path::new("target.md");
     let error = notify::Error::generic("synthetic watcher error");
-    assert_eq!(change_from_result(Err(error), target).unwrap().path, target);
+    assert_eq!(
+        change_from_result(&Err(error), target).unwrap().path,
+        target
+    );
 }
 
 #[test]
@@ -235,14 +239,13 @@ fn relative_path_events_match_the_registered_path() {
 
 /// drop 一个 watcher 必须很快返回（回归测试）。
 ///
-/// 这条测的是真机上一个致命 bug：后台线程用无超时的 `recv()` 等文件
-/// 事件，而停止信号只有在「下一条事件到来」时才被看到。于是
-/// `Drop for NotifyHandle` 的 `join()` 会一直等下去 —— 文件不动就永不
-/// 返回。真机表现是「Ctrl+N（新建标签）直接卡死」：换文档要停掉旧
-/// watcher。
+/// 这条测的是真机上一个致命 bug：后台线程等文件事件时看不到停止信号，
+/// 撤销时的 `join()` 会一直等下去 —— 文件不动就永不返回。真机表现是
+/// 「Ctrl+N（新建标签）直接卡死」：换文档要停掉旧 watcher。现在停止是
+/// 通道里的一条消息，线程立刻醒来。
 ///
 /// 用一个真实文件（watcher 要读目录）但没有后续改动，然后测 drop 耗时。
-/// 阈值取 3 秒：修好后实测在 200ms 量级（`IDLE_POLL`），离阈值很远；
+/// 阈值取 3 秒：修好后实测在毫秒量级，离阈值很远；
 /// 而 bug 状态下是永不返回。
 #[test]
 fn dropping_a_watcher_returns_promptly() {
@@ -261,4 +264,72 @@ fn dropping_a_watcher_returns_promptly() {
         took < std::time::Duration::from_secs(3),
         "drop watcher 花了 {took:?} —— 后台线程大概又卡在无超时的 recv 上了"
     );
+}
+
+#[test]
+fn files_and_directory_share_one_watch_per_directory() {
+    let dir = test_dir("shared");
+    let (a, b) = (dir.join("a.md"), dir.join("b.md"));
+    std::fs::write(&a, "a").unwrap();
+    std::fs::write(&b, "b").unwrap();
+    let wa = FileWatcher::watch(&a).unwrap();
+    let wb = FileWatcher::watch(&b).unwrap();
+    let wd = crate::DirWatcher::watch(&dir, || {}).unwrap();
+    assert_eq!(hub::refs(&dir), 3);
+    std::thread::sleep(Duration::from_millis(150));
+
+    // 改 a 只报给 a。
+    std::fs::write(&a, "a2").unwrap();
+    assert_eq!(wait_for_change(&wa).path, a);
+    std::thread::sleep(hub::QUIET * 2);
+    assert!(wb.try_recv().is_none());
+    assert!(!wd.take_changed(), "内容修改不影响列表");
+
+    drop((wa, wb, wd));
+    assert_eq!(hub::refs(&dir), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn directory_changes_are_debounced_into_one_wake() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let dir = test_dir("burst");
+    let other = test_dir("burst-other");
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&wakes);
+    let watcher = crate::DirWatcher::watch(&dir, move || {
+        count.fetch_add(1, Ordering::Relaxed);
+    })
+    .unwrap();
+    let _elsewhere = crate::DirWatcher::watch(&other, || {}).unwrap();
+    std::thread::sleep(Duration::from_millis(150));
+
+    // 别的目录和非 Markdown 文件不算。
+    std::fs::write(other.join("x.md"), "x").unwrap();
+    std::fs::write(dir.join("image.png"), "png").unwrap();
+    std::thread::sleep(hub::QUIET * 3);
+    assert!(!watcher.take_changed());
+    assert_eq!(wakes.load(Ordering::Relaxed), 0);
+
+    // 一阵新增、改名只叫醒一次。
+    for i in 0..5 {
+        std::fs::write(dir.join(format!("n{i}.md")), "n").unwrap();
+    }
+    std::fs::rename(dir.join("n0.md"), dir.join("m0.md")).unwrap();
+    let mut changed = false;
+    for _ in 0..80 {
+        std::thread::sleep(Duration::from_millis(25));
+        if watcher.take_changed() {
+            changed = true;
+            break;
+        }
+    }
+    assert!(changed, "目录改动未在测试窗口内到达");
+    std::thread::sleep(hub::QUIET * 2);
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&other);
 }

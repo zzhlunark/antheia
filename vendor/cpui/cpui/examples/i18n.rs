@@ -64,7 +64,10 @@ fn main() -> Result<(), cpui::Error> {
     translations().install();
     let current = cpui::i18n::language().unwrap_or_default();
     let app = Notes {
-        language: LANGUAGES.iter().position(|(tag, _)| *tag == current).unwrap_or(0),
+        language: LANGUAGES
+            .iter()
+            .position(|(tag, _)| *tag == current)
+            .unwrap_or(0),
         ..Notes::default()
     };
     cpui::run(Options::new(t!("title").to_string()).size(420, 260), app)

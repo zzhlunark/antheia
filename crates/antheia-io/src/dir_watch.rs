@@ -1,17 +1,20 @@
 //! 目录级改动侦测：一个目录里的 Markdown 文件新增、删除或改名时置位，供侧栏重读列表。
 //! 只关心「列表可能变了」，不上报具体文件；内容修改由 [`crate::FileWatcher`] 负责。
+//! 事件归属哪个目录由监视服务按路径判断，这里只看事件种类与扩展名。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use notify::{EventKind, RecursiveMode, Watcher as _};
+use notify::EventKind;
 
 use crate::is_markdown_path;
+use crate::watch::Subscription;
 
-/// 盯住一个目录（不递归）。drop 掉就停止侦测。
+/// 盯住一个目录（不递归）。drop 掉就撤销订阅。与 [`crate::FileWatcher`] 共用一个监视服务，
+/// 事件同样去抖：一阵改动只置位、叫醒一次。
 pub struct DirWatcher {
-    _watcher: notify::RecommendedWatcher,
+    _sub: Subscription,
     changed: Arc<AtomicBool>,
     dir: PathBuf,
 }
@@ -21,17 +24,13 @@ impl DirWatcher {
     pub fn watch(dir: &Path, on_change: impl Fn() + Send + 'static) -> std::io::Result<Self> {
         let changed = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&changed);
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if lists_change(&res) && !flag.swap(true, Ordering::Relaxed) {
+        let sub = Subscription::dir(dir, move || {
+            if !flag.swap(true, Ordering::Relaxed) {
                 on_change();
             }
-        })
-        .map_err(|e| std::io::Error::other(e.to_string()))?;
-        watcher
-            .watch(dir, RecursiveMode::NonRecursive)
-            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        })?;
         Ok(Self {
-            _watcher: watcher,
+            _sub: sub,
             changed,
             dir: dir.to_path_buf(),
         })
@@ -49,7 +48,7 @@ impl DirWatcher {
 }
 
 /// 新增、删除或改名会影响 Markdown 列表，通知丢失和监听错误也需要重新读取目录。
-fn lists_change(result: &notify::Result<notify::Event>) -> bool {
+pub(crate) fn lists_change(result: &notify::Result<notify::Event>) -> bool {
     use notify::event::ModifyKind;
     let Ok(event) = result else {
         return true;

@@ -12,7 +12,8 @@ struct Page {
 
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(12).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(12).w(300))
+            .children(|ui| {
             ui.text_input(&mut self.secret).password().revealable();
             ui.textarea(&mut self.notes);
         });
@@ -54,7 +55,17 @@ fn the_button_shows_the_password_and_hides_it_again() {
 #[test]
 fn a_text_area_has_three_rows() {
     let harness = page();
-    let line = harness.only(Role::PasswordInput).node.bounds().unwrap().height();
-    let area = harness.only(Role::MultilineTextInput).node.bounds().unwrap().height();
+    let line = harness
+        .only(Role::PasswordInput)
+        .node
+        .bounds()
+        .unwrap()
+        .height();
+    let area = harness
+        .only(Role::MultilineTextInput)
+        .node
+        .bounds()
+        .unwrap()
+        .height();
     assert!(area > 2.0 * line, "{area} against one line of {line}");
 }

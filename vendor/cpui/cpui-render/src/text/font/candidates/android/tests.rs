@@ -42,7 +42,12 @@ const LIST: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 fn the_list_gives_each_familys_regular_font_in_order() {
     let files = fallback_fonts(LIST, "/system/fonts");
     let names: Vec<&str> = (files.iter())
-        .map(|file| file.path.file_name().and_then(|name| name.to_str()).unwrap_or_default())
+        .map(|file| {
+            file.path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+        })
         .collect();
     assert_eq!(
         names,
@@ -54,7 +59,11 @@ fn the_list_gives_each_familys_regular_font_in_order() {
             "NotoSansSymbols-Regular-Subsetted.ttf",
         ]
     );
-    assert!(files.iter().all(|file| file.path.starts_with("/system/fonts")));
+    assert!(
+        files
+            .iter()
+            .all(|file| file.path.starts_with("/system/fonts"))
+    );
     // A variable font is opened at its regular instance, a collection at its index.
     assert_eq!(
         files[2].postscript.as_deref(),

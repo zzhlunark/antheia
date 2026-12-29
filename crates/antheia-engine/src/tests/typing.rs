@@ -1,7 +1,10 @@
 use super::*;
 use crate::Typing;
 
-const ON: Typing = Typing { auto_pair: true, smart_punct: true };
+const ON: Typing = Typing {
+    auto_pair: true,
+    smart_punct: true,
+};
 
 #[test]
 fn brackets_pair_skip_and_delete() {

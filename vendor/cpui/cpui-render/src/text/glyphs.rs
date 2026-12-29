@@ -25,11 +25,15 @@ use crate::text::squeeze::{self, Blank, Mark};
 use crate::text::system_outline::GlyphPath;
 use crate::text::{BOLD_RATIO, FontStyle, Metrics, OBLIQUE_DEGREES, fontconfig};
 
-/// Soft limit of one glyph cache generation, in bytes.
+/// Soft limit of one glyph cache generation at 1× scale, in bytes.
 ///
 /// The two generations swap at frame start. A frame needing more (dense CJK) keeps all of it, up
-/// to four times this per generation.
+/// to four times this per generation. Higher display scales raise the limit up to
+/// [`MAX_GLYPH_CACHE_BYTES`].
 pub(crate) const GLYPH_CACHE_BYTES: usize = 2 << 20;
+
+/// Ceiling for one glyph cache generation at high DPI (e.g. 2× 4K with CJK).
+const MAX_GLYPH_CACHE_BYTES: usize = 4 << 20;
 
 /// Maximum advance cache entries; cleared when full.
 pub(crate) const ADVANCE_CACHE_ENTRIES: usize = 1 << 16;
@@ -107,8 +111,9 @@ pub(crate) struct GlyphCache {
     pub(crate) hinting: bool,
     /// Outline scalers, hinted ones kept for their programs.
     scalers: Scalers,
-    /// Each generation is limited to [`GLYPH_CACHE_BYTES`].
+    /// Each generation is limited to [`GLYPH_CACHE_BYTES`] (scaled up with display DPI).
     glyphs: Generations<(GlyphKey, i16), Glyph>,
+    glyph_cap: usize,
     /// (slot, glyph, size × 4) to advance in logical pixels.
     pub(crate) advances: FastMap<(u8, u16, u32), f32>,
     /// (slot, optical, features, character) to the glyph its kind's OpenType features draw it
@@ -135,6 +140,8 @@ pub(crate) struct GlyphCache {
     last_text: LastText,
     /// Defaults for the system's settings; see [`GlyphCache::set_desktop`].
     desktop: DesktopTextSettings,
+    /// Optional `ClearType` contrast (`1000..=2200`); see [`GlyphCache::set_contrast`].
+    contrast: Option<u16>,
     /// (slot, size × 4) to the system's settings for drawing it, the last one apart.
     renderings: FastMap<(u8, u32), Rendering>,
     last_rendering: Option<((u8, u32), Rendering)>,
@@ -229,6 +236,7 @@ impl GlyphCache {
             hinting: HINTING,
             scalers: Scalers::default(),
             glyphs: Generations::per_frame(GLYPH_CACHE_BYTES),
+            glyph_cap: GLYPH_CACHE_BYTES,
             advances: FastMap::default(),
             feature_glyphs: FastMap::default(),
             shaper: Shaper::default(),
@@ -242,6 +250,7 @@ impl GlyphCache {
             opticals: FastMap::default(),
             last_text: LastText::default(),
             desktop: DesktopTextSettings::default(),
+            contrast: None,
             renderings: FastMap::default(),
             last_rendering: None,
             grid_fits: FastMap::default(),
@@ -522,7 +531,10 @@ impl GlyphCache {
                 let mut index = 0;
                 for i in cut.clusters {
                     let cluster = &line.clusters[i];
-                    while starts.next_if(|&at| at < cluster.range.start as usize).is_some() {
+                    while starts
+                        .next_if(|&at| at < cluster.range.start as usize)
+                        .is_some()
+                    {
                         index += 1;
                     }
                     let next = line.clusters.get(i + 1).map_or(line.width, |next| next.pen);
@@ -601,6 +613,17 @@ impl GlyphCache {
         self.bidi.new_frame();
     }
 
+    /// Scales the per-generation glyph cache budget up with display `scale` (area grows as
+    /// `scale²`), capped at [`MAX_GLYPH_CACHE_BYTES`].
+    pub(crate) fn note_scale(&mut self, scale: f32) {
+        let factor = (scale * scale).clamp(1.0, 4.0);
+        let target = ((GLYPH_CACHE_BYTES as f32 * factor) as usize).min(MAX_GLYPH_CACHE_BYTES);
+        if target > self.glyph_cap {
+            self.glyph_cap = target;
+            self.glyphs.set_cap(target);
+        }
+    }
+
     /// Returns the metrics of `kind` at `size` logical pixels; see
     /// [`FontSystem::metrics`](crate::FontSystem::metrics). Italics share them, as an italic with
     /// other advances is never used.
@@ -619,11 +642,17 @@ impl GlyphCache {
     }
 
     fn compute_metrics(&self, kind: FontKind, size: f32) -> Metrics {
-        let face = self.fonts.primary_face(kind).expect("the primary font is always loaded");
+        let face = self
+            .fonts
+            .primary_face(kind)
+            .expect("the primary font is always loaded");
         let font = face.at(face.optical_size(size));
         let scale = size / face.units_per_em();
         let line = font.metrics().h_line().unwrap_or_default();
-        let cell = font.glyph_metrics().h_advance(GlyphId::new(face.glyph('0').into())) * scale;
+        let cell = font
+            .glyph_metrics()
+            .h_advance(GlyphId::new(face.glyph('0').into()))
+            * scale;
         let (x_height, cap_height) = heights(&font, size);
         Metrics {
             ascent: line.ascender.to_f32() * scale,
@@ -666,7 +695,8 @@ impl GlyphCache {
         c: char,
     ) -> Resolved {
         let found = if style.step != 0 {
-            self.fonts.resolve_weighted(kind, style.step, style.italic, c)
+            self.fonts
+                .resolve_weighted(kind, style.step, style.italic, c)
         } else {
             let (slot, glyph) = self.fonts.resolve(kind, style.italic, c);
             (slot, glyph, 0)
@@ -721,7 +751,8 @@ impl GlyphCache {
         let mut text = [0u8; 4];
         let text = c.encode_utf8(&mut text);
         let (mut glyph, mut count) = (0u16, 0usize);
-        self.shaper.shape(&font, settings, extra, text, 1.0, |_, shaped| {
+        self.shaper
+            .shape(&font, settings, extra, text, 1.0, |_, shaped| {
             count += shaped.len();
             if let Some(&(id, ..)) = shaped.first() {
                 glyph = id;
@@ -746,8 +777,10 @@ impl GlyphCache {
             Some(&known) => known,
             None => {
                 let optical = self.optical(slot, size);
-                let advance =
-                    self.fonts.face(slot).map_or(0.0, |face| face.advance(optical, glyph, size));
+                let advance = self
+                    .fonts
+                    .face(slot)
+                    .map_or(0.0, |face| face.advance(optical, glyph, size));
                 self.advances.insert(key, advance);
                 advance
             }
@@ -795,6 +828,22 @@ impl GlyphCache {
         self.renderings.clear();
         self.last_rendering = None;
         true
+    }
+
+    /// Sets the text contrast override (`1000..=2200`, or `None` for the default); returns
+    /// whether it changed.
+    pub(crate) fn set_contrast(&mut self, contrast: Option<u16>) -> bool {
+        let contrast = contrast.map(|c| c.clamp(1000, 2200));
+        if contrast == self.contrast {
+            return false;
+        }
+        self.contrast = contrast;
+        self.glyphs.clear();
+        true
+    }
+
+    pub(crate) fn contrast(&self) -> Option<u16> {
+        self.contrast
     }
 
     /// The system's settings for drawing `slot` at `quarters`, cached.
@@ -851,7 +900,10 @@ impl GlyphCache {
         if self.opticals.len() >= OPTICAL_ENTRIES && !self.opticals.contains_key(&key) {
             self.opticals.clear();
         }
-        *self.opticals.entry(key).or_insert_with(|| face.optical_size(size))
+        *self
+            .opticals
+            .entry(key)
+            .or_insert_with(|| face.optical_size(size))
     }
 
     /// Returns the cached glyph, rasterizing if needed; `None` if it has no visible pixels.
@@ -937,7 +989,9 @@ pub(crate) fn heights(font: &Font, size: f32) -> (f32, f32) {
             return stated * scale;
         }
         let glyph = GlyphId::new(crate::text::font::glyph(font, c).into());
-        font.glyph_metrics().extents(glyph).map_or(0.0, |ink| ink.y_bearing * scale)
+        font.glyph_metrics()
+            .extents(glyph)
+            .map_or(0.0, |ink| ink.y_bearing * scale)
     };
     (top(metrics.x_height, 'x'), top(metrics.cap_height, 'H'))
 }
@@ -950,8 +1004,8 @@ struct Scalers(Vec<(ScalerKey, ScalerFont)>);
 /// Slot, optical-size coordinate, pixels per em and whether hinted.
 type ScalerKey = (u8, i16, u32, bool);
 
-/// Maximum scalers kept.
-const SCALERS: usize = 8;
+/// Maximum scalers kept: covers UI, monospace and CJK fallbacks across weights and sizes.
+const SCALERS: usize = 24;
 
 impl Scalers {
     /// The scaler of `font`, in `slot` at `optical`, at `ppem` pixels per em.

@@ -139,7 +139,9 @@ fn show(hwnd: HWND, badge: Option<&Badge>) {
             .map_or(ptr::null_mut(), |pixels| icon(&pixels, size))
     });
     // Read aloud for the button, as the badge's text.
-    let description: Vec<u16> = (badge.map_or("", |b| &b.text).encode_utf16()).chain([0]).collect();
+    let description: Vec<u16> = (badge.map_or("", |b| &b.text).encode_utf16())
+        .chain([0])
+        .collect();
     with_taskbar(|taskbar| {
         // SAFETY: `taskbar` is a live `ITaskbarList3`; the taskbar copies the icon, and the
         // description is NUL-terminated and outlives the call.

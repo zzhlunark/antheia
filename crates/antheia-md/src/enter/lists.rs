@@ -173,4 +173,3 @@ pub fn task(before: &str, after: &str) -> Option<Edit> {
         },
     })
 }
-

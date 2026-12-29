@@ -118,6 +118,9 @@ impl Element {
 
 /// How `elements` read in a message: their names, in the order they are declared.
 pub(crate) fn names(elements: &[Element]) -> String {
-    let name = |e: &Element| e.name().map_or("(unnamed)".to_owned(), |n| format!("{n:?}"));
+    let name = |e: &Element| {
+        e.name()
+            .map_or("(unnamed)".to_owned(), |n| format!("{n:?}"))
+    };
     elements.iter().map(name).collect::<Vec<_>>().join(", ")
 }

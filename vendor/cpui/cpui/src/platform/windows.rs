@@ -183,7 +183,9 @@ pub(crate) fn set_image(image: &ClipboardImage) {
     let name: Vec<u16> = "PNG".encode_utf16().chain([0]).collect();
     // SAFETY: a NUL-terminated name, copied by the call; registering a known name returns its id.
     let png = unsafe { RegisterClipboardFormatW(name.as_ptr()) };
-    let dib = crate::ui::png_rgba(image.png()).ok().map(|(w, h, rgba)| rgba_dib(w, h, &rgba));
+    let dib = crate::ui::png_rgba(image.png())
+        .ok()
+        .map(|(w, h, rgba)| rgba_dib(w, h, &rgba));
     with_clipboard(|| {
         // SAFETY: the clipboard is open.
         unsafe { EmptyClipboard() };
@@ -236,7 +238,9 @@ pub(crate) fn image() -> Option<ClipboardImage> {
             return Some(Read::Png(image));
         }
         // The system makes each of these from the other; the first keeps alpha.
-        let pixels = [CF_DIBV5, CF_DIB].into_iter().find_map(|format| dib_rgba(&data(format)?));
+        let pixels = [CF_DIBV5, CF_DIB]
+            .into_iter()
+            .find_map(|format| dib_rgba(&data(format)?));
         pixels.map(|(width, height, rgba)| Read::Pixels(width, height, rgba))
     })?;
     match read {

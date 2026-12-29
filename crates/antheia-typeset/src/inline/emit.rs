@@ -146,7 +146,12 @@ impl Cx<'_, '_> {
                 // 链接下划线：细、半透明，主题把链接色设成与正文相同时也能看出可点。
                 if st.flags & Style::UNDERLINE == 0 && end > start {
                     out.push(Item::Fill {
-                        rect: Rect::new(start, baseline + st.size * 0.14, end - start, (st.size / 18.0).max(1.0)),
+                        rect: Rect::new(
+                            start,
+                            baseline + st.size * 0.14,
+                            end - start,
+                            (st.size / 18.0).max(1.0),
+                        ),
                         color: st.color.alpha(0.45),
                         radius: 0.0,
                     });

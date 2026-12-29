@@ -161,7 +161,7 @@ impl<'a> Ui<'a> {
         Element::new(self, icon)
     }
 
-    /// Draws an icon without making it an interactive widget. Pointer events are handled by the
+    /// antheia patch: draws an icon without making it an interactive widget. Pointer events are handled by the
     /// containing control.
     pub fn glyph(&mut self, name: IconName, size: f32, color: Color) {
         self.icon_leaf(name, size, color);
@@ -177,7 +177,11 @@ impl<'a> Ui<'a> {
         let (w, h) = bitmap.size();
         let fit = size / (w.max(h).max(1) as f32);
         let (w, h) = (w as f32 * fit, h as f32 * fit);
-        let style = Style::default().w(w).h(h).mx((size - w) / 2.0).my((size - h) / 2.0);
+        let style = Style::default()
+            .w(w)
+            .h(h)
+            .mx((size - w) / 2.0)
+            .my((size - h) / 2.0);
         self.leaf(style, (0.0, 0.0), Content::Image(bitmap.clone()))
     }
 
@@ -215,7 +219,7 @@ impl Shapes {
             source.len() <= MOST,
             "an icon of more shapes than are drawn"
         );
-        // Every icon of this size is drawn with strokes of one width.
+        // antheia patch: every icon of this size uses one clamped stroke width.
         let width = (cpui_icons::STROKE_WIDTH * rect.w / cpui_icons::GRID).clamp(1.5, 2.0);
         let place = placement(name, rect.w * scale, width * scale);
         let unit = place.side / scale / cpui_icons::GRID;

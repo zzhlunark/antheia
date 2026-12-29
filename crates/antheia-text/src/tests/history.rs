@@ -3,7 +3,10 @@ use crate::*;
 fn type_str(b: &mut Buffer, s: &str) {
     for ch in s.chars() {
         let at = b.selection().head;
-        b.apply(Transaction::single(Edit::insert(at, ch.to_string())), EditKind::Type);
+        b.apply(
+            Transaction::single(Edit::insert(at, ch.to_string())),
+            EditKind::Type,
+        );
     }
 }
 
@@ -40,7 +43,10 @@ fn backspace_run_merges_and_restores() {
     b.set_selection(Selection::caret(6));
     for _ in 0..3 {
         let h = b.selection().head;
-        b.apply(Transaction::single(Edit::delete(h - 1..h)), EditKind::Delete);
+        b.apply(
+            Transaction::single(Edit::delete(h - 1..h)),
+            EditKind::Delete,
+        );
     }
     assert_eq!(b.text(), "abc");
     assert_eq!(b.history().undo_len(), 1);

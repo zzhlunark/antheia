@@ -98,7 +98,12 @@ fn partial_redraws_during_zoom_and_pan_match_full_frames() {
                     ui.card().absolute().left(20).top(20).w(180).children(|ui| {
                         ui.heading("Node");
                         ui.slider(&mut self.value, 0.0..=1.0);
-                        ui.row().h(24).rounded_md().overflow_hidden().bg_muted().children(|ui| {
+                        ui.row()
+                            .h(24)
+                            .rounded_md()
+                            .overflow_hidden()
+                            .bg_muted()
+                            .children(|ui| {
                             ui.button("Apply").primary();
                         });
                     });
@@ -312,9 +317,18 @@ fn slider_text_input_ime_and_cursor_work_inside_transformed_subtree() {
                 .scale(self.scale)
                 .translate(self.pan.0, self.pan.1)
                 .children(|ui| {
-                    ui.card().absolute().left(20).top(20).w(200).gap(8).children(|ui| {
-                        self.slider_rect =
-                            ui.slider(&mut self.gain, 0.0..=100.0).w(160).response().rect();
+                    ui.card()
+                        .absolute()
+                        .left(20)
+                        .top(20)
+                        .w(200)
+                        .gap(8)
+                        .children(|ui| {
+                            self.slider_rect = ui
+                                .slider(&mut self.gain, 0.0..=100.0)
+                                .w(160)
+                                .response()
+                                .rect();
                         self.input_rect = ui
                             .text_input(&mut self.name)
                             .w(160)
@@ -376,7 +390,11 @@ fn drag_and_drop_and_track_pointer_work_inside_transformed_subtree() {
     }
     impl App for DragApp {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.stack().fill().scale(0.5).translate(40.0, 20.0).children(|ui| {
+            ui.stack()
+                .fill()
+                .scale(0.5)
+                .translate(40.0, 20.0)
+                .children(|ui| {
                 ui.row().absolute().left(20).top(20).gap(40).children(|ui| {
                     let src = ui.button("Source").w(100).response();
                     self.source = src.rect();
@@ -442,7 +460,10 @@ fn a_divider_drag_changes_the_pane_size_in_local_pixels() {
     impl App for Panes {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().scale(2.0).fill().children(|ui| {
-                ui.resizable(&mut self.0).min(20).first(|_| {}).second(|_| {});
+                ui.resizable(&mut self.0)
+                    .min(20)
+                    .first(|_| {})
+                    .second(|_| {});
             });
         }
     }
@@ -469,9 +490,19 @@ fn keyboard_focus_and_scrolling_work_inside_transformed_subtree() {
                 .scale(self.scale)
                 .translate(30.0, 20.0)
                 .children(|ui| {
-                    ui.column().absolute().left(10).top(10).w(180).gap(8).children(|ui| {
-                        let (_, area) =
-                            ui.scroll().w(180).h(120).gap(4).children_with_response(|ui| {
+                    ui.column()
+                        .absolute()
+                        .left(10)
+                        .top(10)
+                        .w(180)
+                        .gap(8)
+                        .children(|ui| {
+                            let (_, area) = ui
+                                .scroll()
+                                .w(180)
+                                .h(120)
+                                .gap(4)
+                                .children_with_response(|ui| {
                                 for i in 0..12 {
                                     if ui.button(format!("Item {i}")).w_fill().clicked() {
                                         self.clicked = Some(i);
@@ -521,7 +552,11 @@ fn popups_open_in_window_coordinates_anchored_to_transformed_triggers() {
     }
     impl App for PopupApp {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.stack().fill().scale(0.5).translate(100.0, 50.0).children(|ui| {
+            ui.stack()
+                .fill()
+                .scale(0.5)
+                .translate(100.0, 50.0)
+                .children(|ui| {
                 ui.column().absolute().left(40).top(20).children(|ui| {
                     let btn = ui.button("Options").w(120).response();
                     self.trigger_rect = btn.rect();
@@ -629,7 +664,10 @@ fn non_finite_and_out_of_range_transform_values_are_sanitized() {
     }
     impl App for EdgeApp {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.column().scale(self.scale).translate(self.pan.0, self.pan.1).children(|ui| {
+            ui.column()
+                .scale(self.scale)
+                .translate(self.pan.0, self.pan.1)
+                .children(|ui| {
                 ui.button("OK").w(100);
             });
         }
@@ -657,8 +695,17 @@ fn rich_text_links_selectable_text_and_custom_area_work_when_transformed() {
     }
     impl App for RichCustomApp {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.stack().fill().scale(0.5).translate(40.0, 20.0).children(|ui| {
-                ui.column().absolute().left(20).top(20).gap(12).children(|ui| {
+            ui.stack()
+                .fill()
+                .scale(0.5)
+                .translate(40.0, 20.0)
+                .children(|ui| {
+                    ui.column()
+                        .absolute()
+                        .left(20)
+                        .top(20)
+                        .gap(12)
+                        .children(|ui| {
                     let clicked = ui
                         .rich_text(|t| {
                             t.text("See ");
@@ -706,10 +753,18 @@ fn scroll_areas_and_overlays_ignore_scale_and_translate_on_themselves() {
     struct IgnoredApp;
     impl App for IgnoredApp {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.scroll().w(200).h(100).scale(0.5).translate(80, 40).children(|ui| {
+            ui.scroll()
+                .w(200)
+                .h(100)
+                .scale(0.5)
+                .translate(80, 40)
+                .children(|ui| {
                 ui.button("InsideScroll").w(100);
             });
-            ui.overlay(Place::At(20.0, 140.0)).scale(0.5).translate(80, 40).children(|ui| {
+            ui.overlay(Place::At(20.0, 140.0))
+                .scale(0.5)
+                .translate(80, 40)
+                .children(|ui| {
                 ui.button("InsideOverlay").w(100);
             });
         }
@@ -769,7 +824,10 @@ fn collapsible_animates_along_scaled_trajectory() {
     }
 
     let sample = |logical: (f32, f32), dpi: f32, zoom: f32| {
-        let setup = Setup::new().size(logical.0, logical.1).scale(dpi).motion(true);
+        let setup = Setup::new()
+            .size(logical.0, logical.1)
+            .scale(dpi)
+            .motion(true);
         let mut h = Harness::with(setup, Fold { zoom, open: false });
         h.settle();
         let mut ys = vec![h.get(Role::Button, "Below").rect().y / zoom];
@@ -804,8 +862,12 @@ fn select_and_combobox_work_inside_scaled_subtree() {
             ui.column().fill().scale(self.scale).children(|ui| {
                 ui.column().p(8).gap(8).children(|ui| {
                     ui.select(&mut self.picked, &FRUITS).w(160);
-                    ui.combobox(&mut self.single, &FRUITS).w(160).placeholder("Single");
-                    ui.multi_combobox(&mut self.multi, &FRUITS).w(160).placeholder("Multi");
+                    ui.combobox(&mut self.single, &FRUITS)
+                        .w(160)
+                        .placeholder("Single");
+                    ui.multi_combobox(&mut self.multi, &FRUITS)
+                        .w(160)
+                        .placeholder("Multi");
                 });
             });
         }
@@ -907,7 +969,10 @@ fn table_and_tree_interact_inside_scaled_subtree() {
             ui.column().fill().scale(2.0).children(|ui| {
                 ui.column().w(220).gap(8).children(|ui| {
                     let columns = [TableColumn::new("Name"), TableColumn::new("Action").w(80)];
-                    ui.table(&columns, 30).row_height(24.0).h(80).show(|row, i| {
+                    ui.table(&columns, 30)
+                        .row_height(24.0)
+                        .h(80)
+                        .show(|row, i| {
                         row.text(format_args!("Item {i}"));
                         row.cell(|ui| {
                             if ui.button(format_args!("Open {i}")).clicked() {
@@ -956,13 +1021,14 @@ fn reorderable_reorders_items_inside_scaled_subtree() {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().fill().scale(2.0).children(|ui| {
                 ui.column().w(160).children(|ui| {
-                    ui.reorderable(&mut self.items, |item| *item).w_fill().gap(4).show(
-                        |ui, item, _| {
+                    ui.reorderable(&mut self.items, |item| *item)
+                        .w_fill()
+                        .gap(4)
+                        .show(|ui, item, _| {
                             ui.row().w_fill().h(28).px(8).bg_muted().children(|ui| {
                                 ui.text(*item);
                             });
-                        },
-                    );
+                        });
                 });
             });
         }
@@ -1059,7 +1125,11 @@ fn scaled_widgets_match_equivalent_display_scale_pixel_for_pixel() {
     impl App for Showcase {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().fill().scale(self.zoom).children(|ui| {
-                ui.column().w(180).p(8).gap(6).children(|ui| match self.widget {
+                ui.column()
+                    .w(180)
+                    .p(8)
+                    .gap(6)
+                    .children(|ui| match self.widget {
                     "button" => {
                         ui.button("Run");
                     }
@@ -1067,7 +1137,9 @@ fn scaled_widgets_match_equivalent_display_scale_pixel_for_pixel() {
                         ui.text("Hello world");
                     }
                     "wrap" => {
-                        ui.text("One two three four five six seven eight nine ten eleven twelve");
+                            ui.text(
+                                "One two three four five six seven eight nine ten eleven twelve",
+                            );
                     }
                     "checkbox" => {
                         ui.checkbox(&mut self.on, "Guides");
@@ -1131,8 +1203,12 @@ fn scaled_widgets_match_equivalent_display_scale_pixel_for_pixel() {
                         });
                     }
                     "table" => {
-                        let columns = [TableColumn::new("Name"), TableColumn::new("Size").w(60)];
-                        ui.table(&columns, 100).row_height(20.0).h(100).show(|row, i| {
+                            let columns =
+                                [TableColumn::new("Name"), TableColumn::new("Size").w(60)];
+                            ui.table(&columns, 100)
+                                .row_height(20.0)
+                                .h(100)
+                                .show(|row, i| {
                             row.text(format_args!("Item {i}"));
                             row.text(i);
                         });
@@ -1165,7 +1241,10 @@ fn scaled_widgets_match_equivalent_display_scale_pixel_for_pixel() {
                         });
                     }
                     "reorderable" => {
-                        ui.reorderable(&mut self.order, |s| *s).w_fill().gap(4).show(|ui, s, _| {
+                            ui.reorderable(&mut self.order, |s| *s)
+                                .w_fill()
+                                .gap(4)
+                                .show(|ui, s, _| {
                             ui.row().w_fill().h(24).px(6).bg_muted().children(|ui| {
                                 ui.text(*s);
                             });
@@ -1197,7 +1276,9 @@ fn scaled_widgets_match_equivalent_display_scale_pixel_for_pixel() {
     ] {
         for &widget in WIDGETS {
             let mut reference = Harness::with(
-                Setup::new().size(logical.0 / zoom, logical.1 / zoom).scale(dpi * zoom),
+                Setup::new()
+                    .size(logical.0 / zoom, logical.1 / zoom)
+                    .scale(dpi * zoom),
                 Showcase::new(widget, 1.0),
             );
             let mut zoomed = Harness::with(

@@ -80,15 +80,40 @@ pub(crate) fn lay_out(
     old: Option<&Laid>,
 ) -> (Laid, Vec<(PathBuf, String)>) {
     if input.key.source {
-        return (crate::source::lay_out_source(&input, measure, memo, old), Vec::new());
+        return (
+            crate::source::lay_out_source(&input, measure, memo, old),
+            Vec::new(),
+        );
     }
-    let LayoutInput { parsed, buffer, key, theme, live, preedit, doc_path, images, changed, phantom } = input;
+    let LayoutInput {
+        parsed,
+        buffer,
+        key,
+        theme,
+        live,
+        preedit,
+        doc_path,
+        images,
+        changed,
+        phantom,
+    } = input;
     let mut slot = None;
     // 只有图片版本不同时仍可复用：没用到变化图片的块照旧。
-    let same = |a: &Key| Key { images: key.images, ..*a } == key;
+    let same = |a: &Key| {
+        Key {
+            images: key.images,
+            ..*a
+        } == key
+    };
     let reuse: HashMap<u64, Arc<LaidBlock>> = old
         .filter(|o| same(&o.key))
-        .map(|o| o.blocks.iter().filter(|(_, b)| !b.uses_any(changed)).cloned().collect())
+        .map(|o| {
+            o.blocks
+                .iter()
+                .filter(|(_, b)| !b.uses_any(changed))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
     let raw = live.map(|l| live_raw(buffer, l, preedit.clone()));
     memo.prepare(memo_key(|h| {
@@ -98,10 +123,19 @@ pub(crate) fn lay_out(
         theme.signature().hash(h);
         key.images.hash(h);
         key.numbers.hash(h);
+        key.rule.hash(h);
     }));
     let token = |kind| (theme.token)(kind);
     let image_path = |url: &str| crate::images::image_path(doc_path, url);
     let source_line_of = |at: usize| buffer.line_of(at);
+    // 非正文叶子（代码块、公式等）按起点排好并带前缀最大终点：判断某行是否在其中只需二分。
+    let raw_leaves = raw_intervals(
+        parsed
+            .leaves
+            .iter()
+            .filter(|l| !l.prose)
+            .map(|l| l.range.clone()),
+    );
     let source_blank_at = |line: usize| {
         let range = buffer.line_range(line);
         let text = buffer.slice(range.clone());
@@ -118,9 +152,7 @@ pub(crate) fn lay_out(
             }
             range.end
         };
-        let result = (!parsed.leaves.iter().any(|leaf| !leaf.prose && leaf.range.start < range.start && range.start < leaf.range.end))
-            .then_some(at);
-        result
+        (!inside_raw(&raw_leaves, range.start)).then_some(at)
     };
     let toggled = HashSet::new();
     let colors = theme.colors();
@@ -150,8 +182,12 @@ pub(crate) fn lay_out(
         repeat: 0,
         toggles: HashMap::new(),
         bleed: key.bleed,
+        rule: key.rule,
     };
-    let env = Env { color: colors.text, depth: 0 };
+    let env = Env {
+        color: colors.text,
+        depth: 0,
+    };
     let n = parsed.blocks.len();
     let mut blocks: Vec<(u64, Arc<LaidBlock>)> = Vec::with_capacity(n);
     let (mut tops, mut starts) = (Vec::with_capacity(n), Vec::with_capacity(n));
@@ -160,14 +196,23 @@ pub(crate) fn lay_out(
     let mut previous_line = None::<usize>;
     let mut previous_block: Option<usize> = None;
     let blank_height = cx.source_blank_height();
-    let append_blank_rows = |lines: Range<usize>, block: usize, laid: &LaidBlock, y: &mut f32, rows: &mut Vec<BlankRow>| {
+    let append_blank_rows = |lines: Range<usize>,
+                             block: usize,
+                             laid: &LaidBlock,
+                             y: &mut f32,
+                             rows: &mut Vec<BlankRow>| {
         for at in lines.filter_map(source_blank_at) {
             let already_laid = laid.items.iter().any(|item| {
                 matches!(item, antheia_typeset::Item::Text { text, span: Some(span), .. }
                     if text.is_empty() && span.source.is_some_and(|source| parsed.ranges[block].start + source as usize == at))
             });
             if !already_laid {
-                rows.push(BlankRow { at, y: *y, height: blank_height, block });
+                rows.push(BlankRow {
+                    at,
+                    y: *y,
+                    height: blank_height,
+                    block,
+                });
                 *y += blank_height;
             }
         }
@@ -181,29 +226,51 @@ pub(crate) fn lay_out(
         };
         let range = &parsed.ranges[i];
         cx.source_start = range.start;
-        let cut = phantom.filter(|&p| range.start < p && p < range.end).and_then(|p| {
+        let cut = phantom
+            .filter(|&p| range.start < p && p < range.end)
+            .and_then(|p| {
             let text = buffer.slice(range.clone()).into_owned();
             crate::phantom::split(block, &text, p - range.start).map(|halves| (p, halves))
         });
         let laid = match (&cut, reuse.get(&hash)) {
             (Some((p, (upper, lower))), _) => {
-                let (laid, (x, sy, h)) = crate::phantom::lay_split(&mut cx, (upper, lower), p - range.start, preedit.as_ref(), key.width, env);
+                let (laid, (x, sy, h)) = crate::phantom::lay_split(
+                    &mut cx,
+                    (upper, lower),
+                    p - range.start,
+                    preedit.as_ref(),
+                    key.width,
+                    env,
+                );
                 slot = Some((i, *p, x, sy, h));
                 Arc::new(laid)
             }
             (None, Some(laid)) => Arc::clone(laid),
             (None, None) => Arc::new(lay_block(&mut cx, block, key.width, env, raw)),
         };
-        let hash = if cut.is_some() { memo_key(|h| (hash, "phantom").hash(h)) } else { hash };
+        let hash = if cut.is_some() {
+            memo_key(|h| (hash, "phantom").hash(h))
+        } else {
+            hash
+        };
         starts.push(chars);
         chars += laid.chars;
         if let (Some(previous_line), Some(previous_block)) = (previous_line, previous_block) {
-            append_blank_rows(previous_line + 1..parsed.lines[i], previous_block,
-                &blocks[previous_block].1, &mut y, &mut blank_rows);
+            append_blank_rows(
+                previous_line + 1..parsed.lines[i],
+                previous_block,
+                &blocks[previous_block].1,
+                &mut y,
+                &mut blank_rows,
+            );
         }
         tops.push(y);
         y += laid.height;
-        let last_line = if range.is_empty() { parsed.lines[i] } else { buffer.line_of(range.end - 1) };
+        let last_line = if range.is_empty() {
+            parsed.lines[i]
+        } else {
+            buffer.line_of(range.end - 1)
+        };
         previous_line = Some(
             (parsed.lines[i]..=last_line)
                 .rev()
@@ -214,8 +281,13 @@ pub(crate) fn lay_out(
         previous_block = Some(i);
     }
     if let (Some(previous_line), Some(previous_block)) = (previous_line, previous_block) {
-        append_blank_rows(previous_line + 1..buffer.line_count(), previous_block,
-            &blocks[previous_block].1, &mut y, &mut blank_rows);
+        append_blank_rows(
+            previous_line + 1..buffer.line_count(),
+            previous_block,
+            &blocks[previous_block].1,
+            &mut y,
+            &mut blank_rows,
+        );
     }
     cx.memo.sweep(blocks.iter().map(|(_, b)| &*b.memo));
     let wanted = std::mem::take(&mut cx.wanted);
@@ -274,14 +346,28 @@ fn live_raw(buffer: &Buffer, live: &LiveLeaf, preedit: Option<Arc<str>>) -> Live
 }
 
 /// 排一个顶层块；`raw` 是光标所在时的原文。
-pub(crate) fn lay_block(cx: &mut Cx<'_, '_>, block: &Block, width: f32, env: Env, raw: Option<&LiveRaw>) -> LaidBlock {
+pub(crate) fn lay_block(
+    cx: &mut Cx<'_, '_>,
+    block: &Block,
+    width: f32,
+    env: Env,
+    raw: Option<&LiveRaw>,
+) -> LaidBlock {
     let mut out = Out::default();
     cx.text.clear();
     cx.chars = 0;
     cx.toggles.clear();
     cx.memo.take_touched();
     cx.raw = raw.map(|r| {
-        Raw::new(Arc::clone(&r.text), r.leaf.clone(), r.parsed_end, Drift::NONE, r.caret, r.prose, r.preedit.clone())
+        Raw::new(
+            Arc::clone(&r.text),
+            r.leaf.clone(),
+            r.parsed_end,
+            Drift::NONE,
+            r.caret,
+            r.prose,
+            r.preedit.clone(),
+        )
     });
     cx.preedit = false;
     cx.cell = None;
@@ -297,9 +383,34 @@ pub(crate) fn lay_block(cx: &mut Cx<'_, '_>, block: &Block, width: f32, env: Env
         flow = cx.raw_with_preview(block, 0.0, 0.0, width, env, &mut out);
     }
     cx.raw = None;
-    let mut laid = LaidBlock::new(flow.height, out.items, out.anchors, cx.text.as_str().into(), cx.chars, cx.memo.take_touched());
+    let mut laid = LaidBlock::new(
+        flow.height,
+        out.items,
+        out.anchors,
+        cx.text.as_str().into(),
+        cx.chars,
+        cx.memo.take_touched(),
+    );
     laid.preedit = cx.preedit;
     laid.scrolls = out.scrolls;
     laid.preview = out.preview;
     laid
+}
+
+/// 按起点排序的区间与「到此为止最大终点」。
+fn raw_intervals(ranges: impl Iterator<Item = Range<usize>>) -> Vec<(usize, usize)> {
+    let mut v: Vec<(usize, usize)> = ranges.map(|r| (r.start, r.end)).collect();
+    v.sort_unstable();
+    let mut max = 0;
+    for item in &mut v {
+        max = max.max(item.1);
+        item.1 = max;
+    }
+    v
+}
+
+/// 是否有区间满足 start < at < end。
+fn inside_raw(intervals: &[(usize, usize)], at: usize) -> bool {
+    let n = intervals.partition_point(|&(start, _)| start < at);
+    n > 0 && intervals[n - 1].1 > at
 }

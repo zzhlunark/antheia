@@ -15,21 +15,47 @@ use crate::session;
 #[derive(Clone, Debug)]
 pub(crate) enum Pending {
     Open,
+    Folder { pin: bool },
     SaveAs(u64),
     Image,
     Export { pdf: bool },
+    CardPng,
+    CardImage,
 }
 
 const DIALOG: &str = "antheia-file-dialog";
 
 impl Workbench {
-    fn push_tab(&mut self, text: &str, path: Option<PathBuf>, encoding: Encoding, eol: Eol, mode: super::view_mode::ViewMode) {
+    fn push_tab(
+        &mut self,
+        text: &str,
+        path: Option<PathBuf>,
+        encoding: Encoding,
+        eol: Eol,
+        mode: super::view_mode::ViewMode,
+    ) {
         let mut editor = DocEditor::new(text, path);
         self.configure(&mut editor);
-        let watcher = editor.path.as_deref().and_then(|p| antheia_io::FileWatcher::watch(p).ok());
+        let watcher = editor
+            .path
+            .as_deref()
+            .and_then(|p| antheia_io::FileWatcher::watch(p).ok());
         let seen_gen = editor.engine.buffer().generation();
         let id = self.alloc_id();
-        self.tabs.push(Tab { editor, mode, encoding, eol, preview: None, base: text.to_string(), watcher, slot: None, draft_snapshot: None, id, seen_gen, autosave_at: None });
+        self.tabs.push(Tab {
+            editor,
+            mode,
+            encoding,
+            eol,
+            preview: None,
+            base: text.to_string(),
+            watcher,
+            slot: None,
+            draft_snapshot: None,
+            id,
+            seen_gen,
+            autosave_at: None,
+        });
         self.activate_tab(self.tabs.len() - 1);
     }
 
@@ -42,16 +68,22 @@ impl Workbench {
     /// 打开 `path`；已打开时切过去。
     pub(crate) fn open_path(&mut self, path: PathBuf) {
         let path = antheia_io::canonical(&path);
-        if let Some(dir) = path.parent() {
-            antheia_io::index::add_root(dir);
-        }
-        if let Some(i) = self.tabs.iter().position(|t| t.editor.path.as_deref() == Some(path.as_path())) {
+        self.reveal_in_folders(&path);
+        if let Some(i) = self
+            .tabs
+            .iter()
+            .position(|t| t.editor.path.as_deref() == Some(path.as_path()))
+        {
             self.activate_tab(i);
             return;
         }
         let plain_path = antheia_io::plain_path(&path);
         let recent_path = plain_path.to_string_lossy();
-        let remembered_mode = self.settings.recent.iter().find(|recent| recent.path == recent_path)
+        let remembered_mode = self
+            .settings
+            .recent
+            .iter()
+            .find(|recent| recent.path == recent_path)
             .and_then(|recent| recent.view_mode)
             .and_then(super::view_mode::ViewMode::from_code);
         match antheia_io::read_text(&path) {
@@ -64,8 +96,16 @@ impl Workbench {
                 if blank {
                     self.tabs.clear();
                 }
-                let mode = remembered_mode.unwrap_or_else(|| super::view_mode::ViewMode::from_key(&self.settings.view_mode));
-                self.push_tab(&text.replace("\r\n", "\n"), Some(path.clone()), encoding, eol, mode);
+                let mode = remembered_mode.unwrap_or_else(|| {
+                    super::view_mode::ViewMode::from_key(&self.settings.view_mode)
+                });
+                self.push_tab(
+                    &text.replace("\r\n", "\n"),
+                    Some(path.clone()),
+                    encoding,
+                    eol,
+                    mode,
+                );
                 session::touch_recent(&mut self.settings, &path, self.mode.code());
                 self.save_settings();
             }
@@ -84,8 +124,12 @@ impl Workbench {
 
     /// 对话框关了：按当初的用途处理选中的路径。
     pub(crate) fn dialog_results(&mut self, ui: &mut Ui<'_>) {
-        let Some(paths) = completed_dialog_paths(ui.file_dialog_outcome(DIALOG)) else { return };
-        let Some(what) = self.dialogs.pop() else { return };
+        let Some(paths) = completed_dialog_paths(ui.file_dialog_outcome(DIALOG)) else {
+            return;
+        };
+        let Some(what) = self.dialogs.pop() else {
+            return;
+        };
         let Some(paths) = paths else { return };
         match what {
             Pending::Open => {
@@ -93,8 +137,18 @@ impl Workbench {
                     self.open_path(p);
                 }
             }
+            Pending::Folder { pin } => {
+                for p in paths {
+                    let dir = antheia_io::canonical(&p);
+                    self.open_folder(p);
+                    if pin && dir.is_dir() && !self.is_pinned(&dir) {
+                        self.toggle_pin(&dir);
+                    }
+                }
+            }
             Pending::SaveAs(id) => {
-                if let (Some(path), Some(i)) = (paths.first(), self.tabs.iter().position(|t| t.id == id))
+                if let (Some(path), Some(i)) =
+                    (paths.first(), self.tabs.iter().position(|t| t.id == id))
                     && self.write_tab(i, path)
                 {
                     self.toast("已保存");
@@ -103,6 +157,12 @@ impl Workbench {
             Pending::Image => {
                 for p in paths.iter().filter(|p| super::paste::is_image(p)) {
                     self.insert_image_file(p);
+                }
+            }
+            Pending::CardPng => self.card_export(paths.first().cloned()),
+            Pending::CardImage => {
+                if let Some(p) = paths.first() {
+                    self.card_set_image(p);
                 }
             }
             Pending::Export { pdf } => {
@@ -115,8 +175,17 @@ impl Workbench {
 
     /// 弹出「打开」对话框。
     pub(crate) fn choose_files(&mut self, ui: &mut Ui<'_>) {
-        let dir = self.editor().path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(home);
-        let d = FileDialog::open_files().title("打开").directory(dir).filter("Markdown", &["md", "markdown", "mdown", "txt"]).filter("所有文件", &["*"]);
+        let dir = self
+            .editor()
+            .path
+            .as_ref()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(home);
+        let d = FileDialog::open_files()
+            .title("打开")
+            .directory(dir)
+            .filter("Markdown", &["md", "markdown", "mdown", "txt"])
+            .filter("所有文件", &["*"]);
         self.dialog(ui, Pending::Open, d);
     }
 
@@ -133,24 +202,17 @@ impl Workbench {
         let tab = &self.tabs[i];
         let saved = tab.editor.text();
         let text = tab.eol.apply(&saved);
-        let same_file = tab
-            .editor
-            .path
-            .as_deref()
-            .is_some_and(|current| antheia_io::canonical(current) == antheia_io::canonical(path));
+        let same_file =
+            tab.editor.path.as_deref().is_some_and(|current| {
+                antheia_io::canonical(current) == antheia_io::canonical(path)
+            });
         let encoding = if !same_file && tab.encoding == Encoding::Unknown {
             Encoding::Utf8
         } else {
             tab.encoding
         };
         let result = if same_file {
-            antheia_io::write_atomic_encoded_if_unchanged(
-                path,
-                &text,
-                encoding,
-                &tab.base,
-                tab.eol,
-            )
+            antheia_io::write_atomic_encoded_if_unchanged(path, &text, encoding, &tab.base, tab.eol)
             .map_err(|error| error.to_string())
         } else {
             antheia_io::write_atomic_encoded(path, &text, encoding)
@@ -175,7 +237,9 @@ impl Workbench {
                 session::touch_recent(&mut self.settings, path, mode);
                 self.save_settings();
                 let post = self.post();
-                crate::history::record(path, self.tabs[i].base.clone(), move |error| post(super::Job::Toast(error)));
+                crate::history::record(path, self.tabs[i].base.clone(), move |error| {
+                    post(super::Job::Toast(error))
+                });
                 true
             }
             Err(err) => {
@@ -189,9 +253,19 @@ impl Workbench {
     pub(crate) fn save_as(&mut self, ui: &mut Ui<'_>) {
         let tab = &self.tabs[self.active];
         let current = tab.editor.path.clone();
-        let dir = current.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(home);
-        let name = current.as_ref().and_then(|p| p.file_name()).map_or("未命名.md".into(), |n| n.to_string_lossy().into_owned());
-        let d = FileDialog::save_file().title("另存为").directory(dir).file_name(name).filter("Markdown", &["md"]);
+        let dir = current
+            .as_ref()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(home);
+        let name = current
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map_or("未命名.md".into(), |n| n.to_string_lossy().into_owned());
+        let d = FileDialog::save_file()
+            .title("另存为")
+            .directory(dir)
+            .file_name(name)
+            .filter("Markdown", &["md"]);
         self.dialog(ui, Pending::SaveAs(tab.id), d);
     }
 
@@ -202,8 +276,14 @@ impl Workbench {
         }
         let name = self.tab_name(i);
         let id = self.tabs[i].id;
-        let c = Confirm::choices(&format!("「{name}」还没有保存"), "关闭后改动会丢失。", &["保存", "不保存"], move |w, choice, _| {
-            let Some(i) = w.tabs.iter().position(|t| t.id == id) else { return };
+        let c = Confirm::choices(
+            &format!("「{name}」还没有保存"),
+            "关闭后改动会丢失。",
+            &["保存", "不保存"],
+            move |w, choice, _| {
+                let Some(i) = w.tabs.iter().position(|t| t.id == id) else {
+                    return;
+                };
             match choice {
                 Choice::Button(0) => {
                     if let Some(path) = w.tabs[i].editor.path.clone() {
@@ -218,7 +298,8 @@ impl Workbench {
                 Choice::Button(_) => w.remove_tab(i),
                 Choice::Cancel => {}
             }
-        });
+            },
+        );
         self.ask(c);
     }
 
@@ -242,7 +323,9 @@ impl Workbench {
 
     /// 关窗前：有未保存的标签就问一次。返回是否允许直接关闭。
     pub(crate) fn request_close_window(&mut self) -> bool {
-        let dirty: Vec<usize> = (0..self.tabs.len()).filter(|&i| self.tabs[i].editor.dirty()).collect();
+        let dirty: Vec<usize> = (0..self.tabs.len())
+            .filter(|&i| self.tabs[i].editor.dirty())
+            .collect();
         if dirty.is_empty() {
             self.save_settings();
             crate::history::flush();
@@ -251,7 +334,11 @@ impl Workbench {
             #[cfg(not(windows))]
             return true;
         }
-        let c = Confirm::choices(&format!("有 {} 个文档还没有保存", dirty.len()), "关闭后改动会丢失。", &["全部保存", "不保存"], move |w, choice, _| match choice {
+        let c = Confirm::choices(
+            &format!("有 {} 个文档还没有保存", dirty.len()),
+            "关闭后改动会丢失。",
+            &["全部保存", "不保存"],
+            move |w, choice, _| match choice {
             Choice::Button(0) => {
                 for i in 0..w.tabs.len() {
                     if w.tabs[i].editor.dirty()
@@ -264,9 +351,13 @@ impl Workbench {
                     w.save_settings();
                     crate::history::flush();
                     #[cfg(windows)]
-                    { w.closing = w.start_staged_update(); }
+                        {
+                            w.closing = w.start_staged_update();
+                        }
                     #[cfg(not(windows))]
-                    { w.closing = true; }
+                        {
+                            w.closing = true;
+                        }
                 } else {
                     w.toast("未命名的文档请先另存为");
                 }
@@ -278,36 +369,30 @@ impl Workbench {
                 w.save_settings();
                 crate::history::flush();
                 #[cfg(windows)]
-                { w.closing = w.start_staged_update(); }
+                    {
+                        w.closing = w.start_staged_update();
+                    }
                 #[cfg(not(windows))]
-                { w.closing = true; }
+                    {
+                        w.closing = true;
+                    }
             }
             Choice::Cancel => {}
-        });
+            },
+        );
         self.ask(c);
         false
     }
 
-    /// 记住窗口位置与大小（下次启动还原）。
-    pub(crate) fn remember_window(&mut self, ui: &mut Ui<'_>) {
-        if let Some((x, y)) = ui.window_position() {
-            let (w, h) = ui.window_size();
-            let maximized = ui.window_maximized();
-            let keep = self.settings.window.clone().filter(|_| maximized);
-            self.settings.window = Some(match keep {
-                Some(mut g) => {
-                    g.maximized = true;
-                    g
-                }
-                None => session::WindowGeom { x, y, w, h, maximized },
-            });
-        }
-        self.save_settings();
-    }
-
     /// 标签显示名。
     pub(crate) fn tab_name(&self, i: usize) -> String {
-        self.tabs[i].editor.path.as_ref().map_or("未命名".into(), |p| session::display_file_name(p, self.settings.show_file_extensions))
+        self.tabs[i]
+            .editor
+            .path
+            .as_ref()
+            .map_or("未命名".into(), |p| {
+                session::display_file_name(p, self.settings.show_file_extensions)
+            })
     }
 
     pub(crate) fn window_title(&self) -> String {
@@ -342,18 +427,29 @@ mod tests {
 
     #[test]
     fn cancelled_file_dialog_is_completed_without_paths() {
-        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Cancelled)), Some(None));
-        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Unavailable)), Some(None));
+        assert_eq!(
+            completed_dialog_paths(Some(FileDialogOutcome::Cancelled)),
+            Some(None)
+        );
+        assert_eq!(
+            completed_dialog_paths(Some(FileDialogOutcome::Unavailable)),
+            Some(None)
+        );
     }
 
     #[test]
     fn pending_file_dialog_waits_and_chosen_paths_are_copied() {
         assert_eq!(completed_dialog_paths(None), None);
         let paths = [PathBuf::from("a.md"), PathBuf::from("b.md")];
-        assert_eq!(completed_dialog_paths(Some(FileDialogOutcome::Chosen(&paths))), Some(Some(paths.to_vec())));
+        assert_eq!(
+            completed_dialog_paths(Some(FileDialogOutcome::Chosen(&paths))),
+            Some(Some(paths.to_vec()))
+        );
     }
 }
 
 pub(crate) fn home() -> PathBuf {
-    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map_or_else(|| PathBuf::from("."), PathBuf::from)
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
 }

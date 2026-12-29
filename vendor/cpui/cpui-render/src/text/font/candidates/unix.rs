@@ -35,7 +35,10 @@ pub(super) fn defaults(configured: (bool, bool), language: Option<&str>) -> Cand
     });
     // The primary is still the best match: equally ranked fonts may sort in any order.
     let rest = |chain: Vec<FontFile>, first: &Option<FontFile>| -> Vec<FontFile> {
-        chain.into_iter().filter(|file| Some(file) != first.as_ref()).collect()
+        chain
+            .into_iter()
+            .filter(|file| Some(file) != first.as_ref())
+            .collect()
     };
     let (mono_rest, ui_rest) = (rest(mono_chain, &asked_mono), rest(ui_chain, &asked_ui));
     mono.extend(asked_mono);

@@ -442,14 +442,17 @@ fn extra_blank_lines_become_empty_paragraphs() {
     assert_eq!(md.blocks.len(), 5);
 }
 
-
 /// 0.13.4 里一串空别名的 wikilink（`[[a|]]`）会让事件数成倍爆炸，编辑器卡死。
 #[test]
 fn empty_wikilink_aliases_stay_linear() {
     let line = "[[a|]]".repeat(40);
     let start = std::time::Instant::now();
     let _ = crate::parse(&format!("{line}\n\n{line}"));
-    assert!(start.elapsed() < std::time::Duration::from_millis(200), "{:?}", start.elapsed());
+    assert!(
+        start.elapsed() < std::time::Duration::from_millis(200),
+        "{:?}",
+        start.elapsed()
+    );
     let events = pulldown_cmark::Parser::new_ext(&line, crate::syntax::options()).count();
     assert!(events < 1000, "{events} 个事件");
 }

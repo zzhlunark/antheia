@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 
-
 use super::Workbench;
 use super::confirm::Confirm;
 
@@ -57,15 +56,16 @@ impl Workbench {
         match act {
             FileAct::Open => self.open_path(path),
             FileAct::Rename => {
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 self.renaming = Some(Renaming { path, name });
             }
-            FileAct::Duplicate => {
-                match duplicate(&path) {
+            FileAct::Duplicate => match duplicate(&path) {
                     Ok(_) => self.side_files.invalidate(),
                     Err(e) => self.toast(format!("无法创建副本：{e}")),
-                }
-            }
+            },
             FileAct::CopyPath => {
                 cpui::clipboard::set_text(&antheia_io::display_path(&path));
                 self.toast("已复制路径");
@@ -78,7 +78,9 @@ impl Workbench {
 
     /// 改名框里按了 Enter。
     pub(crate) fn commit_rename(&mut self) {
-        let Some(r) = self.renaming.take() else { return };
+        let Some(r) = self.renaming.take() else {
+            return;
+        };
         let name = r.name.trim().to_string();
         self.finish_rename(&r.path, &name);
         self.focus_editor();
@@ -108,8 +110,15 @@ impl Workbench {
     }
 
     fn ask_delete(&mut self, path: PathBuf) {
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut c = Confirm::new(&format!("删除「{name}」？"), "文件会移到回收站，需要时可以还原。", "删除", move |w, _| match antheia_io::trash(&path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let mut c = Confirm::new(
+            &format!("删除「{name}」？"),
+            "文件会移到回收站，需要时可以还原。",
+            "删除",
+            move |w, _| match antheia_io::trash(&path) {
             Ok(()) => {
                 w.retarget_tabs(&path, None);
                 w.side_files.invalidate();
@@ -119,7 +128,8 @@ impl Workbench {
                 w.toast("已移到回收站");
             }
             Err(e) => w.toast(format!("删除失败：{e}")),
-        });
+            },
+        );
         c.danger = true;
         self.ask(c);
     }
@@ -141,7 +151,11 @@ pub(crate) fn rename_target(from: &Path, name: &str) -> Result<Option<PathBuf>, 
     if name.is_empty() {
         return Err("文件名不能为空".into());
     }
-    if name.chars().any(|c| matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|')) || name.ends_with(['.', ' ']) {
+    if name
+        .chars()
+        .any(|c| matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        || name.ends_with(['.', ' '])
+    {
         return Err("文件名不能包含 \\ / : * ? \" < > |，也不能以点或空格结尾".into());
     }
     let mut name = name.to_string();
@@ -165,11 +179,21 @@ pub(crate) fn rename_target(from: &Path, name: &str) -> Result<Option<PathBuf>, 
 
 /// 在同一目录复制一份，名字后加「副本」。
 pub(crate) fn duplicate(path: &Path) -> std::io::Result<PathBuf> {
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
     let mut n = 1;
     let target = loop {
-        let name = if n == 1 { format!("{stem} 副本{ext}") } else { format!("{stem} 副本 {n}{ext}") };
+        let name = if n == 1 {
+            format!("{stem} 副本{ext}")
+        } else {
+            format!("{stem} 副本 {n}{ext}")
+        };
         let p = path.with_file_name(name);
         if !p.exists() {
             break p;

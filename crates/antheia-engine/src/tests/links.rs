@@ -30,7 +30,10 @@ fn selection_inside_one_block_keeps_source_view() {
     let r = e.laid().unwrap().ranges[1].clone();
     e.set_selection(text::Selection::new(r.start + 1, r.start + 5));
     relayout(&mut e);
-    assert!(e.laid().unwrap().live.is_none(), "有选区（非拖选中）时显示渲染结果");
+    assert!(
+        e.laid().unwrap().live.is_none(),
+        "有选区（非拖选中）时显示渲染结果"
+    );
     e.dragging = true;
     relayout(&mut e);
     assert!(e.laid().unwrap().live.is_some(), "拖选中保持原文");
@@ -39,11 +42,17 @@ fn selection_inside_one_block_keeps_source_view() {
 /// `ANTHEIA_STRESS=文件` 时：整篇排版、每个位置点回、逐段选区、随机编辑，都不应 panic。
 #[test]
 fn stress_file_if_given() {
-    let Ok(path) = std::env::var("ANTHEIA_STRESS") else { return };
+    let Ok(path) = std::env::var("ANTHEIA_STRESS") else {
+        return;
+    };
     let text = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
     let t = std::time::Instant::now();
     let mut e = open(&text, 0);
-    eprintln!("首次排版 {:?}，{} 块", t.elapsed(), e.laid().unwrap().blocks.len());
+    eprintln!(
+        "首次排版 {:?}，{} 块",
+        t.elapsed(),
+        e.laid().unwrap().blocks.len()
+    );
     let n = e.laid().unwrap().blocks.len();
     for i in 0..n {
         let r = e.laid().unwrap().ranges[i].clone();
@@ -64,7 +73,13 @@ fn stress_file_if_given() {
         relayout(&mut e);
         if e.buffer().selection().head == before && i + 1 < e.laid().unwrap().blocks.len() {
             stuck += 1;
-            eprintln!("卡住 {i}: {:?}", &e.buffer().text()[r.clone()].chars().take(60).collect::<String>());
+            eprintln!(
+                "卡住 {i}: {:?}",
+                &e.buffer().text()[r.clone()]
+                    .chars()
+                    .take(60)
+                    .collect::<String>()
+            );
         }
         e.move_vertical(false, false, None);
         relayout(&mut e);

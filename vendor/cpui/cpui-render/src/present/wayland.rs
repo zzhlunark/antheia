@@ -260,7 +260,8 @@ impl WaylandShm {
                 }
             }
             if !damaged {
-                self.surface.damage_buffer(0, 0, width as i32, height as i32);
+                self.surface
+                    .damage_buffer(0, 0, width as i32, height as i32);
             }
         } else {
             self.surface.damage(0, 0, i32::MAX, i32::MAX);

@@ -25,7 +25,8 @@ struct Controls {
 
 impl App for Controls {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(16).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(16).w(300))
+            .children(|ui| {
             let r = ui.slider(&mut self.value, 0.0..=10.0).step(1.0).response();
             self.slider = r.rect();
             self.changed += u32::from(r.changed());
@@ -159,8 +160,16 @@ fn bitmaps_check_their_size_and_draw_without_redrawing_when_unchanged() {
     assert_eq!(out.damaged, 0.0, "the same bitmap is not redrawn");
     // Scaled to 4×2: left red, right green.
     let image = harness.snapshot();
-    let reds = image.pixels.iter().filter(|&&p| p & 0xffffff == 0xff0000).count();
-    let greens = image.pixels.iter().filter(|&&p| p & 0xffffff == 0x00ff00).count();
+    let reds = image
+        .pixels
+        .iter()
+        .filter(|&&p| p & 0xffffff == 0xff0000)
+        .count();
+    let greens = image
+        .pixels
+        .iter()
+        .filter(|&&p| p & 0xffffff == 0x00ff00)
+        .count();
     assert_eq!((reds, greens), (4, 4));
 }
 
@@ -178,8 +187,9 @@ fn bitmaps_drawn_smaller_average_the_pixels_they_cover() {
     // Black, white and black two pixels wide: each covers one and a half.
     let thirds = [gray(0), gray(255), gray(0)].concat();
     // A 4 × 4 checkerboard 2 × 2: each covers two white pixels of four.
-    let board: Vec<u8> =
-        (0..16).flat_map(|i| gray(if (i + i / 4) % 2 == 0 { 255 } else { 0 })).collect();
+    let board: Vec<u8> = (0..16)
+        .flat_map(|i| gray(if (i + i / 4) % 2 == 0 { 255 } else { 0 }))
+        .collect();
     // Red beside clear, one pixel wide: half covered, and still red.
     let edge = [[255, 0, 0, 255], [0, 0, 0, 0]].concat();
     let images = vec![
@@ -282,8 +292,9 @@ struct Files {
 
 impl App for Files {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let tabs: Vec<(u8, String)> =
-            (self.open.iter()).map(|&n| (n, format!("文件 {n}"))).collect();
+        let tabs: Vec<(u8, String)> = (self.open.iter())
+            .map(|&n| (n, format!("文件 {n}")))
+            .collect();
         let mut closed = None;
         ui.tabs(&mut self.file, &tabs).closable(&mut closed);
         self.asked = closed.or(self.asked);

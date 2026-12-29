@@ -138,7 +138,11 @@ impl<T: 'static> DropTarget<'_, T> {
         if !self.hovered {
             return None;
         }
-        let ready = self.ctx.drag.as_ref().is_some_and(|d| d.dropped && d.payload.is::<T>());
+        let ready = self
+            .ctx
+            .drag
+            .as_ref()
+            .is_some_and(|d| d.dropped && d.payload.is::<T>());
         if !ready {
             return None;
         }
@@ -393,7 +397,10 @@ impl<'a> Ui<'a> {
     /// # });
     /// ```
     pub fn drag_outside_window(&self) -> bool {
-        self.ctx.drag.as_ref().is_some_and(|d| !d.dropped && d.outside)
+        self.ctx
+            .drag
+            .as_ref()
+            .is_some_and(|d| !d.dropped && d.outside)
     }
 
     /// Takes a `T` dropped outside the window this frame, such as a tab to open in a window of
@@ -478,7 +485,11 @@ impl<'a> Ui<'a> {
         let mut hovered = false;
         let mut relative = None;
         if !self.disabled
-            && self.ctx.drag.as_ref().is_some_and(|d| !d.outside && d.payload.is::<T>())
+            && self
+                .ctx
+                .drag
+                .as_ref()
+                .is_some_and(|d| !d.outside && d.payload.is::<T>())
             && let Some((x, y)) = self.ctx.input.pointer
             && let Some((visible, full)) = self.ctx.pointer_in_widget(response.id, x, y)
             && visible.contains(x, y)

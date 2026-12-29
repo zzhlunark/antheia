@@ -78,8 +78,13 @@ fn notches_in_a_run_glide_on_at_an_even_pace_and_add_up() {
         assert!((steps.iter().sum::<f32>() - 240.0).abs() < 0.01);
         // The first notch moves at once, and so does the second; after the first, the speed never
         // jumps from frame to frame, and nothing stands still from the second to the last.
-        let jump = steps[1..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
-        let flows = steps[apart as usize + 1..=3 * apart as usize].iter().all(|&step| step > 0.0);
+        let jump = steps[1..]
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max);
+        let flows = steps[apart as usize + 1..=3 * apart as usize]
+            .iter()
+            .all(|&step| step > 0.0);
         let second = steps[apart as usize + 1];
         assert!(
             steps[1] > 8.0 && jump < 1.5 && flows && second > 0.5,

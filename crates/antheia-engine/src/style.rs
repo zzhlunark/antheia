@@ -44,7 +44,10 @@ impl Theme {
     /// 参与缓存键的部分。
     pub(crate) fn signature(&self) -> [u32; 17] {
         let mut out = [0u32; 17];
-        for (i, c) in [self.text, self.muted, self.accent, self.surface].iter().enumerate() {
+        for (i, c) in [self.text, self.muted, self.accent, self.surface]
+            .iter()
+            .enumerate()
+        {
             for (j, v) in [c.r, c.g, c.b, c.a].iter().enumerate() {
                 out[i * 4 + j] = v.to_bits();
             }
@@ -73,10 +76,22 @@ pub struct Key {
     pub theme: u64,
     /// 源码模式：整篇按原文显示（等宽、Markdown 着色）。
     pub source: bool,
+    /// 分隔线样式。
+    pub rule: u8,
 }
 
 impl Default for Key {
     fn default() -> Self {
-        Key { width: 720.0, base: 16.0, images: 0, numbers: false, tall: 600.0, bleed: (0.0, 0.0), theme: 0, source: false }
+        Key {
+            width: 720.0,
+            base: 16.0,
+            images: 0,
+            numbers: false,
+            tall: 600.0,
+            bleed: (0.0, 0.0),
+            theme: 0,
+            source: false,
+            rule: 0,
+        }
     }
 }

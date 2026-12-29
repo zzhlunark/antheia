@@ -391,40 +391,67 @@ fn html_images_keep_percent_widths() {
     assert!(styles.contains(&("小", Style::SMALL)));
 }
 
-
 #[test]
 fn backslash_escapes_collapse_like_commonmark() {
     let md = crate::parse(r"\\ \` \* \_ { } \[ \] ( ) \# + - . ! \| \>");
-    let crate::Block::Paragraph(inline) = &md.blocks[0] else { panic!("{:?}", md.blocks) };
+    let crate::Block::Paragraph(inline) = &md.blocks[0] else {
+        panic!("{:?}", md.blocks)
+    };
     assert_eq!(inline.text, r"\ ` * _ { } [ ] ( ) # + - . ! | >");
 }
 
 #[test]
 fn pandoc_attributes_are_hidden() {
     let md = crate::parse("[邮件](mailto:a@b.c){.uri} 与 `<b>`{=html}粗`</b>`{=html}字");
-    let crate::Block::Paragraph(inline) = &md.blocks[0] else { panic!("{:?}", md.blocks) };
+    let crate::Block::Paragraph(inline) = &md.blocks[0] else {
+        panic!("{:?}", md.blocks)
+    };
     assert_eq!(inline.text, "邮件 与 粗字");
-    let bold: String = inline.runs().filter(|(_, s)| s.has(crate::Style::STRONG)).map(|(r, _)| inline.text[r].to_owned()).collect();
+    let bold: String = inline
+        .runs()
+        .filter(|(_, s)| s.has(crate::Style::STRONG))
+        .map(|(r, _)| inline.text[r].to_owned())
+        .collect();
     assert_eq!(bold, "粗");
 }
 
 #[test]
 fn pandoc_escaped_alert_is_an_alert() {
     let md = crate::parse("> \\[!NOTE\\] 这是提示块。");
-    assert!(matches!(md.blocks[0], crate::Block::Quote(Some(crate::Alert::Note), _)), "{:?}", md.blocks);
+    assert!(
+        matches!(
+            md.blocks[0],
+            crate::Block::Quote(Some(crate::Alert::Note), _)
+        ),
+        "{:?}",
+        md.blocks
+    );
 }
 
 #[test]
 fn cjk_punctuation_bold() {
     let md = crate::parse("**粗体：**说明，\\*\\*不是\\*\\*，`**代码**`");
-    let crate::Block::Paragraph(inline) = &md.blocks[0] else { panic!() };
+    let crate::Block::Paragraph(inline) = &md.blocks[0] else {
+        panic!()
+    };
     assert_eq!(inline.text, "粗体：说明，**不是**，**代码**");
-    let bold: String = inline.runs().filter(|(_, s)| s.has(crate::Style::STRONG)).map(|(r, _)| inline.text[r].to_owned()).collect();
+    let bold: String = inline
+        .runs()
+        .filter(|(_, s)| s.has(crate::Style::STRONG))
+        .map(|(r, _)| inline.text[r].to_owned())
+        .collect();
     assert_eq!(bold, "粗体：");
 }
 
 #[test]
 fn lowercase_alert_marker() {
     let md = crate::parse("> [!tip] 小写也算\n");
-    assert!(matches!(&md.blocks[0], crate::Block::Quote(Some(crate::Alert::Tip), _)), "{:?}", md.blocks);
+    assert!(
+        matches!(
+            &md.blocks[0],
+            crate::Block::Quote(Some(crate::Alert::Tip), _)
+        ),
+        "{:?}",
+        md.blocks
+    );
 }

@@ -18,7 +18,10 @@ struct Page {
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.row().gap(8).children(|ui| {
-            let icon = ui.icon(IconName::Folder).text_color(Color::hex(0xff0000)).response();
+            let icon = ui
+                .icon(IconName::Folder)
+                .text_color(Color::hex(0xff0000))
+                .response();
             (self.icon, self.hovered) = (icon.rect(), icon.hovered());
             let button = ui.button("新建").icon(IconName::Plus).response();
             self.button = button.rect();
@@ -98,7 +101,9 @@ fn every_icon_draws_within_its_square_at_every_size() {
         impl App for One {
             fn ui(&mut self, ui: &mut Ui<'_>) {
                 ui.column().p(4).children(|ui| {
-                    ui.icon(self.0).size(self.1).text_color(Color::hex(0x000000));
+                    ui.icon(self.0)
+                        .size(self.1)
+                        .text_color(Color::hex(0x000000));
                 });
             }
         }
@@ -126,7 +131,9 @@ fn a_straight_line_of_an_icon_falls_on_whole_pixels() {
     struct Dash;
     impl App for Dash {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.icon(IconName::Minus).size(16).text_color(Color::hex(0x000000));
+            ui.icon(IconName::Minus)
+                .size(16)
+                .text_color(Color::hex(0x000000));
         }
     }
     for scale in [1.0, 1.25] {

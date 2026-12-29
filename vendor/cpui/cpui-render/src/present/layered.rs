@@ -177,7 +177,10 @@ impl Layered {
         paint: impl FnOnce(Canvas<'_>, Option<u32>) -> Option<Region>,
     ) -> bool {
         let size = (self.width, self.height);
-        let fresh = self.bitmap.as_ref().is_none_or(|bitmap| (bitmap.width, bitmap.height) != size);
+        let fresh = self
+            .bitmap
+            .as_ref()
+            .is_none_or(|bitmap| (bitmap.width, bitmap.height) != size);
         if fresh {
             self.bitmap = Bitmap::new(self.width, self.height);
         }

@@ -72,7 +72,11 @@ impl Presenter {
     fn configure(&self) {
         let (width, height) = (self.width as i32, self.height as i32);
         let opaque = Some(Format::R8G8B8X8_UNORM);
-        if self.window.set_buffers_geometry(width, height, opaque).is_err() {
+        if self
+            .window
+            .set_buffers_geometry(width, height, opaque)
+            .is_err()
+        {
             let format = Some(Format::R8G8B8A8_UNORM);
             let _ = self.window.set_buffers_geometry(width, height, format);
         }
@@ -100,7 +104,10 @@ impl Presenter {
         let painted = paint(canvas, self.current.then_some(1));
         let all = IRect::new(0, 0, width as i32, height as i32);
         let bounds = painted.filter(|_| self.current).and_then(|region| {
-            let mut rects = region.iter().map(|r| r.intersect(all)).filter(|r| !r.is_empty());
+            let mut rects = region
+                .iter()
+                .map(|r| r.intersect(all))
+                .filter(|r| !r.is_empty());
             let first = rects.next()?;
             Some(rects.fold(first, IRect::union))
         });

@@ -131,7 +131,8 @@ struct InRow(bool, f64);
 
 impl App for InRow {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::row().p(20)).children(|ui| match self.0 {
+        ui.container(Style::row().p(20))
+            .children(|ui| match self.0 {
             true => _ = ui.number_input(&mut self.1, 0.0..=1000.0).decimals(2),
             false => _ = ui.number_input(&mut self.1, 0.0..=9.0),
         });

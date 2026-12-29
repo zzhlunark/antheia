@@ -52,9 +52,18 @@ mod file_name_tests {
     #[test]
     fn markdown_extensions_are_hidden_only_when_requested() {
         assert!(!crate::session::Settings::default().show_file_extensions);
-        assert_eq!(display_file_name(Path::new("notes/蛇我其谁.MD"), false), "蛇我其谁");
-        assert_eq!(display_file_name(Path::new("notes/蛇我其谁.MD"), true), "蛇我其谁.MD");
-        assert_eq!(display_file_name(Path::new("notes/image.png"), false), "image.png");
+        assert_eq!(
+            display_file_name(Path::new("notes/蛇我其谁.MD"), false),
+            "蛇我其谁"
+        );
+        assert_eq!(
+            display_file_name(Path::new("notes/蛇我其谁.MD"), true),
+            "蛇我其谁.MD"
+        );
+        assert_eq!(
+            display_file_name(Path::new("notes/image.png"), false),
+            "image.png"
+        );
     }
 }
 
@@ -68,7 +77,10 @@ mod auto_update_setting_tests {
         let old_settings = r#"{"autosave":true,"sidebar":true,"sidebar_tab":"outline","view_mode":"edit","font_size":16.0,"recent":[]}"#;
         let loaded: Settings = serde_json::from_str(old_settings).unwrap();
         assert!(loaded.auto_update);
-        let disabled = old_settings.replace("\"autosave\":true", "\"autosave\":true,\"auto_update\":false");
+        let disabled = old_settings.replace(
+            "\"autosave\":true",
+            "\"autosave\":true,\"auto_update\":false",
+        );
         let loaded: Settings = serde_json::from_str(&disabled).unwrap();
         assert!(!loaded.auto_update);
     }
@@ -88,7 +100,8 @@ mod font_setting_tests {
         assert_eq!(loaded.mono_font, "Consolas");
         assert!(loaded.english_font.is_empty());
         assert!(loaded.math_font.is_empty());
-        assert!(loaded.script_font.is_empty());
+        assert!(loaded.card_font.is_empty());
+        assert!(loaded.card_english_font.is_empty());
         assert_eq!(
             [
                 loaded.prose_weight,
@@ -96,10 +109,39 @@ mod font_setting_tests {
                 loaded.mono_weight,
                 loaded.math_weight,
                 loaded.ui_weight,
-                loaded.script_weight,
+                loaded.card_weight,
+                loaded.card_english_weight,
             ],
-            [400; 6]
+            [400; 7]
         );
+    }
+
+    #[test]
+    fn legacy_script_font_settings_load_as_chinese_card_font() {
+        let mut legacy = serde_json::to_value(Settings::default()).unwrap();
+        let object = legacy.as_object_mut().unwrap();
+        object.remove("card_font");
+        object.remove("card_weight");
+        object.insert("script_font".into(), "KaiTi".into());
+        object.insert("script_weight".into(), 500.into());
+        let loaded: Settings = serde_json::from_value(legacy).unwrap();
+
+        assert_eq!(loaded.card_font, "KaiTi");
+        assert_eq!(loaded.card_weight, 500);
+        assert!(loaded.card_english_font.is_empty());
+    }
+
+    #[test]
+    fn card_font_defaults_follow_matching_prose_roles() {
+        let settings = Settings {
+            font_family: "Chinese".into(),
+            english_font: "Latin".into(),
+            prose_weight: 500,
+            english_weight: 600,
+            ..Settings::default()
+        };
+
+        assert_eq!(settings.card_fonts(), [("Chinese", 500), ("Latin", 600)]);
     }
 }
 
@@ -109,9 +151,8 @@ mod recent_view_mode_tests {
 
     #[test]
     fn older_recent_file_records_default_to_no_view_mode() {
-        let recent: RecentFile = serde_json::from_str(
-            r#"{"path":"notes.md","opened_at":1,"cursor":5,"scroll":0.25}"#,
-        )
+        let recent: RecentFile =
+            serde_json::from_str(r#"{"path":"notes.md","opened_at":1,"cursor":5,"scroll":0.25}"#)
         .unwrap();
 
         assert_eq!(recent.view_mode, None);
@@ -132,4 +173,3 @@ mod recent_view_mode_tests {
         assert_eq!(loaded.view_mode, Some(2));
     }
 }
-

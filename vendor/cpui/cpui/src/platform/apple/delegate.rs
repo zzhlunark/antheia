@@ -16,7 +16,7 @@ type Callback = OnceLock<Box<dyn Fn() + Send + Sync>>;
 static QUIT: Callback = OnceLock::new();
 /// Called when the application is opened again, such as from the Dock.
 static REOPEN: Callback = OnceLock::new();
-/// Documents opened through Finder, including the initial launch event.
+/// antheia patch: documents opened through Finder, including the initial launch event.
 static OPEN_FILES: OnceLock<Box<dyn Fn(Vec<PathBuf>) + Send + Sync>> = OnceLock::new();
 /// Called when the screens or their work areas change.
 static SCREENS: Callback = OnceLock::new();
@@ -106,12 +106,7 @@ extern "C-unwind" fn open_documents(
     }
 }
 
-extern "C-unwind" fn open_urls(
-    _: *mut AnyObject,
-    _: Sel,
-    _: *mut AnyObject,
-    urls: *mut AnyObject,
-) {
+extern "C-unwind" fn open_urls(_: *mut AnyObject, _: Sel, _: *mut AnyObject, urls: *mut AnyObject) {
     // SAFETY: AppKit owns the URL array for the duration of this callback. File paths are copied.
     unsafe {
         let count: usize = msg_send![urls, count];

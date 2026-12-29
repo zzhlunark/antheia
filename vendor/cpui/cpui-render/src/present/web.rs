@@ -162,7 +162,9 @@ impl Presenter {
         let image =
             ImageData::new_with_u8_clamped_array_and_sh(Clamped(&self.rgba), w as u32, h as u32);
         if let Ok(image) = image {
-            let _ = self.context.put_image_data(&image, f64::from(rect.x0), f64::from(rect.y0));
+            let _ = self
+                .context
+                .put_image_data(&image, f64::from(rect.x0), f64::from(rect.y0));
             self.presented = true;
         }
     }

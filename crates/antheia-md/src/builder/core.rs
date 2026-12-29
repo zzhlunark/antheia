@@ -184,7 +184,9 @@ impl Builder<'_> {
         let body = block.strip_suffix('\n').unwrap_or(block);
         let Some(cut) = body.rfind('\n') else { return };
         let last = &body[cut + 1..];
-        let blank = |l: &str| l.trim_start().starts_with('>') && l.trim_start_matches([' ', '\t', '>']).is_empty();
+        let blank = |l: &str| {
+            l.trim_start().starts_with('>') && l.trim_start_matches([' ', '\t', '>']).is_empty()
+        };
         let nested = matches!(self.stack.last(), Some(Container::Quote(_, b)) if matches!(b.last(), Some(Block::Quote(..))));
         if blank(last) && !nested {
             self.anchor(self.start + cut + 1 + last.trim_end_matches(['\r']).len());
@@ -294,13 +296,14 @@ impl Builder<'_> {
         self.finish_inline();
         self.inline = Some((leaf, Inline::default()));
     }
-
 }
 
 /// 引用的第一段以 `[!NOTE]` 这类标记开头而 GFM 没认出来（被 pandoc 转义成 `\\[!NOTE\\]`、写成小写）：
 /// 记为提示块，去掉标记。
 fn escaped_alert(stack: &mut [Container], inline: &mut Inline) {
-    let Some(Container::Quote(kind @ None, blocks)) = stack.last_mut() else { return };
+    let Some(Container::Quote(kind @ None, blocks)) = stack.last_mut() else {
+        return;
+    };
     if !blocks.is_empty() {
         return;
     }
@@ -312,7 +315,10 @@ fn escaped_alert(stack: &mut [Container], inline: &mut Inline) {
         ("[!CAUTION]", Alert::Caution),
     ] {
         // GitHub 不分大小写：`[!tip]` 也算。
-        let head = inline.text.get(..mark.len()).filter(|h| h.eq_ignore_ascii_case(mark));
+        let head = inline
+            .text
+            .get(..mark.len())
+            .filter(|h| h.eq_ignore_ascii_case(mark));
         if let Some(rest) = head.map(|h| &inline.text[h.len()..]) {
             let n = inline.text.len() - rest.trim_start().len();
             *kind = Some(alert);

@@ -33,7 +33,15 @@ const CONTEXT: usize = 3;
 /// 快照 `old` 到当前 `new` 的逐行对比，只保留改动和前后 `CONTEXT` 行。
 pub(crate) fn diff_lines(old: &str, new: &str) -> Vec<Line> {
     let diff = TextDiff::from_lines(old, new);
-    let all: Vec<(ChangeTag, String)> = diff.iter_all_changes().map(|c| (c.tag(), c.value().trim_end_matches(['\n', '\r']).to_string())).collect();
+    let all: Vec<(ChangeTag, String)> = diff
+        .iter_all_changes()
+        .map(|c| {
+            (
+                c.tag(),
+                c.value().trim_end_matches(['\n', '\r']).to_string(),
+            )
+        })
+        .collect();
     let near: Vec<bool> = (0..all.len())
         .map(|i| {
             let lo = i.saturating_sub(CONTEXT);
@@ -80,7 +88,13 @@ impl Workbench {
         if versions.is_empty() {
             return self.toast("这个文件还没有历史版本：保存后会自动记录");
         }
-        self.history = Some(HistoryView { path, versions, selected: 0, text: None, lines: Vec::new() });
+        self.history = Some(HistoryView {
+            path,
+            versions,
+            selected: 0,
+            text: None,
+            lines: Vec::new(),
+        });
         self.pick_version(0);
     }
 
@@ -92,11 +106,16 @@ impl Workbench {
     }
 
     fn pick_version(&mut self, i: usize) {
-        let Some(h) = self.history.as_ref() else { return };
+        let Some(h) = self.history.as_ref() else {
+            return;
+        };
         let (path, at) = (h.path.clone(), h.versions.get(i).map(|v| v.at));
         let old = at.and_then(|at| crate::history::load(&path, at));
         let now = self.current_text(&path);
-        let lines = old.as_deref().map(|o| diff_lines(o, &now)).unwrap_or_default();
+        let lines = old
+            .as_deref()
+            .map(|o| diff_lines(o, &now))
+            .unwrap_or_default();
         if let Some(h) = self.history.as_mut() {
             h.selected = i;
             h.text = old;
@@ -105,10 +124,14 @@ impl Workbench {
     }
 
     fn restore_version(&mut self) {
-        let Some(h) = self.history.take() else { return };
-        let Some(text) = h.text else { return };
-        self.open_path(h.path.clone());
-        if self.editor().path.as_deref() == Some(h.path.as_path()) {
+        let Some(mut h) = self.history.take() else {
+            return;
+        };
+        let (text, path) = (h.text.take(), h.path.clone());
+        self.ghosts.history = Some(h);
+        let Some(text) = text else { return };
+        self.open_path(path.clone());
+        if self.editor().path.as_deref() == Some(path.as_path()) {
             self.editor_mut().set_text(&text);
             self.toast("已恢复，Ctrl+Z 可撤回");
         }
@@ -117,13 +140,12 @@ impl Workbench {
 
     /// 历史面板的按键：上下选版本，Enter 恢复，Esc 关闭。
     pub(crate) fn history_key(&mut self, s: Shortcut) {
-        let Some(h) = self.history.as_ref() else { return };
+        let Some(h) = self.history.as_ref() else {
+            return;
+        };
         let (sel, n) = (h.selected, h.versions.len());
         match s.key {
-            KeyCode::Named(Key::Escape) => {
-                self.history = None;
-                self.focus_editor();
-            }
+            KeyCode::Named(Key::Escape) => self.close_history(),
             KeyCode::Named(Key::Up) => self.pick_version(sel.saturating_sub(1)),
             KeyCode::Named(Key::Down) => self.pick_version((sel + 1).min(n - 1)),
             KeyCode::Named(Key::Enter) => self.restore_version(),
@@ -131,15 +153,38 @@ impl Workbench {
         }
     }
 
+    /// 关上历史面板：内容留作残影淡出。
+    fn close_history(&mut self) {
+        self.ghosts.history = self.history.take();
+        self.focus_editor();
+    }
+
     pub(crate) fn history_panel(&mut self, ui: &mut Ui<'_>) {
-        let Some(h) = self.history.as_ref() else { return };
+        let open = self.history.is_some();
+        if open {
+            self.ghosts.history = None;
+        }
+        let Some(h) = self.history.as_ref().or(self.ghosts.history.as_ref()) else {
+            return;
+        };
         let t = self.theme.clone();
         let now = crate::clock::now_ms();
-        let k = super::controls::appear(ui, "history-in");
-        let name = h.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let empty = h.lines.iter().all(|l| matches!(l, Line::Same(_) | Line::Skip(_)));
+        let name = h
+            .path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let empty = h
+            .lines
+            .iter()
+            .all(|l| matches!(l, Line::Same(_) | Line::Skip(_)));
         let (mut pick, mut close, mut restore, mut on_card) = (None, false, false, false);
-        let (_, scrim) = ui.overlay(Place::Fill).fill().center().bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k)).children_with_response(|ui| {
+        let shown = super::fade::fade(ui, "history-in", open, |ui, k| {
+            ui.overlay(Place::Fill)
+                .fill()
+                .center()
+                .bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k))
+                .children_with_response(|ui| {
             let (_, card) = ui
                 .column()
                 .size(820, 540)
@@ -151,14 +196,30 @@ impl Workbench {
                 .opacity(k)
                 .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - k))
                 .children_with_response(|ui| {
-                    ui.row().w_fill().px(18).py(12).gap(8).items_center().children(|ui| {
-                        ui.text(format_args!("「{name}」的历史版本")).text_size(15).text_color(rgb(t.text));
+                            ui.row()
+                                .w_fill()
+                                .px(18)
+                                .py(12)
+                                .gap(8)
+                                .items_center()
+                                .children(|ui| {
+                                    ui.text(format_args!("「{name}」的历史版本"))
+                                        .text_size(15)
+                                        .text_color(rgb(t.text));
                         ui.spacer();
-                        ui.text("红色是该版本有、现在没有的，绿色是现在新增的").text_size(12).text_color(rgb(t.text_faint));
+                                    ui.text("红色是该版本有、现在没有的，绿色是现在新增的")
+                                        .text_size(12)
+                                        .text_color(rgb(t.text_faint));
                     });
                     ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
                     ui.row().fill().items_stretch().children(|ui| {
-                        ui.scroll().w(200).h_fill().p(8).gap(2).bg(rgb(t.surface)).children(|ui| {
+                                ui.scroll()
+                                    .w(200)
+                                    .h_fill()
+                                    .p(8)
+                                    .gap(2)
+                                    .bg(rgb(t.surface))
+                                    .children(|ui| {
                             for (i, v) in h.versions.iter().enumerate() {
                                 let on = i == h.selected;
                                 let (hv, sel) = (hover(&t), selected_bg(&t));
@@ -171,9 +232,17 @@ impl Workbench {
                                     .when(on, |c| c.bg(sel))
                                     .hover(move |s| if on { s } else { s.bg(hv) })
                                     .children_with_response(|ui| {
-                                        ui.text(crate::clock::describe(v.at, now)).text_size(13).text_color(if on { rgb(t.accent) } else { rgb(t.text) });
+                                                    ui.text(crate::clock::describe(v.at, now))
+                                                        .text_size(13)
+                                                        .text_color(if on {
+                                                            rgb(t.accent)
+                                                        } else {
+                                                            rgb(t.text)
+                                                        });
                                         if i == 0 {
-                                            ui.text("最近一次保存").text_size(11).text_color(rgb(t.text_faint));
+                                                        ui.text("最近一次保存")
+                                                            .text_size(11)
+                                                            .text_color(rgb(t.text_faint));
                                         }
                                     });
                                 if r.clicked() {
@@ -185,19 +254,41 @@ impl Workbench {
                         let rows = if empty { 0 } else { h.lines.len() };
                         if empty {
                             ui.column().fill().p(16).children(|ui| {
-                                ui.text("和当前内容一样").text_size(13).text_color(rgb(t.text_faint));
+                                        ui.text("和当前内容一样")
+                                            .text_size(13)
+                                            .text_color(rgb(t.text_faint));
                             });
                         } else {
                             ui.list(rows).row_height(20).fill().show(|ui, i| {
                                 let (mark, text, bg, fg) = match &h.lines[i] {
                                     Line::Same(s) => (" ", s.clone(), None, t.text_muted),
-                                    Line::Added(s) => ("+", s.clone(), Some(t.success), t.text),
-                                    Line::Removed(s) => ("−", s.clone(), Some(t.danger), t.text),
-                                    Line::Skip(n) => ("", format!("⋯ {n} 行未改动"), None, t.text_faint),
+                                            Line::Added(s) => {
+                                                ("+", s.clone(), Some(t.success), t.text)
+                                            }
+                                            Line::Removed(s) => {
+                                                ("−", s.clone(), Some(t.danger), t.text)
+                                            }
+                                            Line::Skip(n) => {
+                                                ("", format!("⋯ {n} 行未改动"), None, t.text_faint)
+                                            }
                                 };
-                                ui.row().w_fill().h(20).px(10).items_center().when_some(bg, |c, b| c.bg(rgb(b).alpha(0.12))).children(|ui| {
-                                    ui.text(mark).mono().text_size(12.5).w(16).text_color(rgb(bg.unwrap_or(t.text_faint)));
-                                    ui.text(&text).mono().text_size(12.5).text_color(rgb(fg)).truncate();
+                                        ui.row()
+                                            .w_fill()
+                                            .h(20)
+                                            .px(10)
+                                            .items_center()
+                                            .when_some(bg, |c, b| c.bg(rgb(b).alpha(0.12)))
+                                            .children(|ui| {
+                                                ui.text(mark)
+                                                    .mono()
+                                                    .text_size(12.5)
+                                                    .w(16)
+                                                    .text_color(rgb(bg.unwrap_or(t.text_faint)));
+                                                ui.text(&text)
+                                                    .mono()
+                                                    .text_size(12.5)
+                                                    .text_color(rgb(fg))
+                                                    .truncate();
                                 });
                             });
                         }
@@ -210,15 +301,23 @@ impl Workbench {
                     });
                 });
             on_card = card.hovered();
+                })
+                .1
         });
+        let Some(scrim) = shown else {
+            self.ghosts.history = None;
+            return;
+        };
+        if !open {
+            return;
+        }
         if let Some(i) = pick {
             self.pick_version(i);
         }
         if restore {
             self.restore_version();
         } else if close || (scrim.clicked() && !on_card) {
-            self.history = None;
-            self.focus_editor();
+            self.close_history();
         }
     }
 }

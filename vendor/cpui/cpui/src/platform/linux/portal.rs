@@ -46,7 +46,9 @@ static TEXT_SCALE: Answer<f32> = Answer::new();
 pub(crate) fn watch(changed: impl Fn() + Send + 'static) {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("cpui-portal".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("cpui-portal".into())
+            .spawn(move || {
             let _ = follow(&changed);
             // No portal or disconnected: keep any value, else record unavailable.
             unavailable();
@@ -96,8 +98,9 @@ impl<T: Copy + PartialEq> Answer<T> {
     /// Waits up to `wait` for the first answer, then records unavailable.
     pub(super) fn read(&self, wait: Duration) -> Option<T> {
         let value = self.value.lock().ok()?;
-        let (mut value, _) =
-            (self.answered).wait_timeout_while(value, wait, |value| value.is_none()).ok()?;
+        let (mut value, _) = (self.answered)
+            .wait_timeout_while(value, wait, |value| value.is_none())
+            .ok()?;
         *value.get_or_insert(None)
     }
 
@@ -147,7 +150,8 @@ fn follow(changed: &dyn Fn()) -> Option<()> {
         bus.write_all(&read(serial, INTERFACE, key)).ok()?;
     }
     bus.write_all(&read(READ_SERIAL, NAMESPACE, KEY)).ok()?;
-    bus.write_all(&read(TEXT_SERIAL, INTERFACE, TEXT_KEY)).ok()?;
+    bus.write_all(&read(TEXT_SERIAL, INTERFACE, TEXT_KEY))
+        .ok()?;
     // No timeout when waiting for signals.
     bus.set_read_timeout(None).ok()?;
     // The font settings, published once all are read; and the reads that failed.
@@ -166,8 +170,12 @@ fn follow(changed: &dyn Fn()) -> Option<()> {
     };
     loop {
         let message = Message::read(&mut bus)?;
-        let font_read = message.reply_to.and_then(|serial| serial.checked_sub(FONT_SERIAL));
-        let font_read = font_read.map(|i| i as usize).filter(|&i| i < FONT_KEYS.len());
+        let font_read = message
+            .reply_to
+            .and_then(|serial| serial.checked_sub(FONT_SERIAL));
+        let font_read = font_read
+            .map(|i| i as usize)
+            .filter(|&i| i < FONT_KEYS.len());
         let appearance_read = message.reply_to == Some(READ_SERIAL);
         let text_read = message.reply_to == Some(TEXT_SERIAL);
         match (message.kind, font_read) {

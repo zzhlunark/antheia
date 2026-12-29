@@ -28,6 +28,12 @@ impl Workbench {
                 }
                 continue;
             }
+            if self.card.is_some() {
+                if named(Key::Escape) {
+                    self.close_card();
+                }
+                continue;
+            }
             if self.history.is_some() {
                 self.history_key(shortcut);
                 continue;

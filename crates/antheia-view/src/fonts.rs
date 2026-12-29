@@ -51,7 +51,11 @@ impl Default for Fonts {
 impl Fonts {
     /// cpui 要加载的整套字体。
     pub fn font_set(&self) -> FontSet {
-        let names = |v: &[String]| v.iter().map(|n| FontSpec::Name(n.clone())).collect::<Vec<_>>();
+        let names = |v: &[String]| {
+            v.iter()
+                .map(|n| FontSpec::Name(n.clone()))
+                .collect::<Vec<_>>()
+        };
         let mut set = FontSet::default();
         // 都是本机字体：用户选的在最前，其后是各平台常见的候选，缺字时依次往后找。
         set.ui = names(&self.ui);
@@ -59,7 +63,9 @@ impl Fonts {
         set.weights = FontWeights::uniform(FontWeight(self.ui_weight));
         set.weights.mono = FontWeight(self.mono_weight);
         set.add(FontStack::proportional(names(&self.prose)).weight(FontWeight(self.prose_weight)));
-        set.add(FontStack::proportional(names(&self.english)).weight(FontWeight(self.english_weight)));
+        set.add(
+            FontStack::proportional(names(&self.english)).weight(FontWeight(self.english_weight)),
+        );
         set.add(FontStack::proportional(names(&self.math)).weight(FontWeight(self.math_weight)));
         set.cjk_language = Some("zh-cn".into());
         set
@@ -100,7 +106,11 @@ impl Fonts {
     }
 
     /// 正文有两种字体时，按较高者留行高，避免混排字体的上下笔画被裁切。
-    pub fn metrics(fonts: &cpui::FontSystem, kind: FontKind, size: f32) -> antheia_engine::typeset::Metrics {
+    pub fn metrics(
+        fonts: &cpui::FontSystem,
+        kind: FontKind,
+        size: f32,
+    ) -> antheia_engine::typeset::Metrics {
         let base = fonts.metrics(Self::font(kind, Faux::default(), size));
         if kind != FontKind::Prose {
             return antheia_engine::typeset::Metrics {

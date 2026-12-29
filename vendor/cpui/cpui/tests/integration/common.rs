@@ -10,7 +10,9 @@ pub fn highlight(harness: &Harness<impl App>, x: f32, top: f32, bottom: f32) -> 
     let ys: Vec<usize> = (top.ceil() as usize..bottom.floor() as usize)
         .filter(|&y| image.pixels[y * width + x as usize] & 0x00ff_ffff == 0x00f4_f4f5)
         .collect();
-    ys.first().zip(ys.last()).map(|(&a, &b)| (a as f32, (b + 1) as f32))
+    ys.first()
+        .zip(ys.last())
+        .map(|(&a, &b)| (a as f32, (b + 1) as f32))
 }
 
 /// The vertical span of `rect`, as [`highlight`] reports one.

@@ -21,7 +21,10 @@ fn switch_owns_its_enlarged_target_without_stretching_the_track() {
     impl App for Settings {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             let (_, row) = ui.row().w(120).h(64).center().children_with_response(|ui| {
-                let switch = ui.switch(&mut self.on, "").aria_label("Sync").disabled(self.disabled);
+                let switch = ui
+                    .switch(&mut self.on, "")
+                    .aria_label("Sync")
+                    .disabled(self.disabled);
                 let switch = if self.large {
                     switch.min_w(72).min_h(40)
                 } else {
@@ -101,7 +104,8 @@ struct Page {
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         self.cells.clear();
-        ui.container(Style::column().p(20).gap(10).w(360)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(360))
+            .children(|ui| {
             for (value, name) in [(0u8, "免费"), (1, "专业"), (2, "团队")] {
                 ui.radio(&mut self.plan, value, name);
             }
@@ -344,8 +348,11 @@ struct Locked {
 
 impl App for Locked {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(360)).children(|ui| {
-            ui.container(Style::default()).disabled(self.off).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(360))
+            .children(|ui| {
+                ui.container(Style::default())
+                    .disabled(self.off)
+                    .children(|ui| {
                 ui.text_input(&mut self.name).placeholder("名字");
                 ui.checkbox(&mut self.agree, "同意");
                 ui.radio(&mut self.plan, 1, "专业");
@@ -436,7 +443,10 @@ impl App for Filled {
             let slider = ui.slider(&mut self.level, 0.0..=1.0).w_fill().response();
             let options = [(0, "甲"), (1, "乙")];
             let select = ui.select(&mut self.choice, &options).w_fill().response();
-            let number = ui.number_input(&mut self.number, 0.0..=9.0).w_fill().response();
+            let number = ui
+                .number_input(&mut self.number, 0.0..=9.0)
+                .w_fill()
+                .response();
             self.widths = [button, text, slider, select, number].map(|r| r.rect().w);
         });
     }

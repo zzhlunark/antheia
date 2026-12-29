@@ -71,9 +71,14 @@ impl Workbench {
         let s = &self.settings;
         e.set_theme(&self.theme);
         e.set_font_size(if s.font_size > 0.0 { s.font_size } else { 16.0 });
-        e.typing = antheia_engine::Typing { auto_pair: s.auto_pair, smart_punct: s.smart_punct };
+        e.typing = antheia_engine::Typing {
+            auto_pair: s.auto_pair,
+            smart_punct: s.smart_punct,
+        };
         e.waker = self.waker.clone();
         e.passthrough = super::keymap::taken_from_editor();
+        e.body_width = s.body_width.clamp(0.5, 1.0);
+        e.rule_style = s.divider();
     }
 
     /// 设置变了：所有编辑器重新套一遍，并记下设置。
@@ -91,7 +96,11 @@ impl Workbench {
     }
 
     pub(crate) fn set_mode(&mut self, mode: ViewMode) {
-        let mode = if self.tabs[self.active].mode == mode && mode != ViewMode::Edit { ViewMode::Edit } else { mode };
+        let mode = if self.tabs[self.active].mode == mode && mode != ViewMode::Edit {
+            ViewMode::Edit
+        } else {
+            mode
+        };
         self.tabs[self.active].mode = mode;
         self.mode = mode;
         self.settings.view_mode = self.mode.key().into();
@@ -114,7 +123,8 @@ impl Workbench {
             self.tabs[i].preview = Some(preview);
         }
         let tab = &mut self.tabs[i];
-        tab.editor.set_source_mode(matches!(mode, ViewMode::Source | ViewMode::Split));
+        tab.editor
+            .set_source_mode(matches!(mode, ViewMode::Source | ViewMode::Split));
         tab.editor.set_readonly(mode == ViewMode::Read);
         if mode == ViewMode::Split {
             if let Some(preview) = &mut tab.preview {
@@ -146,7 +156,9 @@ impl Workbench {
     /// 分栏：预览跟着源码的正文与滚动位置走。
     pub(crate) fn sync_preview(&mut self, i: usize) {
         let tab = &mut self.tabs[i];
-        let Some(preview) = &mut tab.preview else { return };
+        let Some(preview) = &mut tab.preview else {
+            return;
+        };
         preview.sync_text_from(&tab.editor);
     }
 
@@ -155,11 +167,18 @@ impl Workbench {
         let border = rgb(self.theme.border);
         let tab = &mut self.tabs[self.active];
         match &mut tab.preview {
-            None => tab.editor.show(ui, TAG_EDITOR, Sizing::FILL, Sizing::FILL).1,
+            None => {
+                tab.editor
+                    .show(ui, TAG_EDITOR, Sizing::FILL, Sizing::FILL)
+                    .1
+            }
             Some(preview) => {
                 let mut keys = Vec::new();
                 ui.row().fill().items_stretch().children(|ui| {
-                    keys = tab.editor.show(ui, TAG_EDITOR, Sizing::FILL, Sizing::FILL).1;
+                    keys = tab
+                        .editor
+                        .show(ui, TAG_EDITOR, Sizing::FILL, Sizing::FILL)
+                        .1;
                     ui.row().w(1).h_fill().bg(border).children(|_| {});
                     let (_, more) = preview.show(ui, TAG_PREVIEW, Sizing::FILL, Sizing::FILL);
                     if !tab.editor.is_focused() {
@@ -213,9 +232,15 @@ mod tests {
 
         workbench.activate_tab(0);
         assert_eq!(workbench.mode, ViewMode::Source);
-        assert_eq!(workbench.sync_ratio, -1.0, "切换标签后预览滚动同步从当前编辑器重新建立");
+        assert_eq!(
+            workbench.sync_ratio, -1.0,
+            "切换标签后预览滚动同步从当前编辑器重新建立"
+        );
         assert_eq!(workbench.tabs[0].id, first);
-        assert!(workbench.tabs[1].preview.is_none(), "非活动标签不保留分栏预览内存");
+        assert!(
+            workbench.tabs[1].preview.is_none(),
+            "非活动标签不保留分栏预览内存"
+        );
 
         workbench.move_tab(0, 1);
         assert_eq!(workbench.tabs[workbench.active].id, first);
@@ -223,6 +248,9 @@ mod tests {
         workbench.activate_tab(0);
         assert_eq!(workbench.tabs[0].id, second);
         assert_eq!(workbench.mode, ViewMode::Split);
-        assert!(workbench.tabs[0].preview.is_some(), "再次激活分栏标签时按需重建预览");
+        assert!(
+            workbench.tabs[0].preview.is_some(),
+            "再次激活分栏标签时按需重建预览"
+        );
     }
 }

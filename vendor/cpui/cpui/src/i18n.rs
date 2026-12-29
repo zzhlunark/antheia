@@ -113,7 +113,11 @@ impl Translations {
     /// ```
     pub fn add(mut self, tag: &str, file: impl Into<Cow<'static, str>>) -> Translations {
         let file = file.into();
-        match self.sources.iter_mut().find(|s| s.tag.eq_ignore_ascii_case(tag)) {
+        match self
+            .sources
+            .iter_mut()
+            .find(|s| s.tag.eq_ignore_ascii_case(tag))
+        {
             Some(source) => source.files.push(file),
             None => self.sources.push(Source {
                 tag: tag.to_owned(),
@@ -141,7 +145,11 @@ impl Translations {
     ///     .locale("de-DE", german);
     /// ```
     pub fn locale(mut self, tag: &str, locale: Locale) -> Translations {
-        if let Some(source) = self.sources.iter_mut().find(|s| s.tag.eq_ignore_ascii_case(tag)) {
+        if let Some(source) = self
+            .sources
+            .iter_mut()
+            .find(|s| s.tag.eq_ignore_ascii_case(tag))
+        {
             source.locale = Some(locale);
         }
         self
@@ -330,10 +338,14 @@ fn list(variables: &BTreeSet<String>) -> String {
 
 /// Index of the language that best matches `requested`, in its order of preference.
 fn choose(languages: &[Language], requested: &[impl AsRef<str>]) -> Option<usize> {
-    let available: Vec<LanguageIdentifier> =
-        languages.iter().map(|l| l.tag.parse().unwrap_or_default()).collect();
-    let requested: Vec<LanguageIdentifier> =
-        requested.iter().filter_map(|tag| tag.as_ref().parse().ok()).collect();
+    let available: Vec<LanguageIdentifier> = languages
+        .iter()
+        .map(|l| l.tag.parse().unwrap_or_default())
+        .collect();
+    let requested: Vec<LanguageIdentifier> = requested
+        .iter()
+        .filter_map(|tag| tag.as_ref().parse().ok())
+        .collect();
     let chosen = negotiate_languages(&requested, &available, None, NegotiationStrategy::Lookup);
     let chosen = chosen.first()?;
     available.iter().position(|id| &id == chosen)
@@ -360,7 +372,10 @@ pub fn language() -> Option<String> {
 /// language setting.
 pub fn languages() -> Vec<String> {
     let catalog = CATALOG.read().unwrap_or_else(PoisonError::into_inner);
-    let languages = catalog.as_ref().map(|c| c.languages.as_slice()).unwrap_or_default();
+    let languages = catalog
+        .as_ref()
+        .map(|c| c.languages.as_slice())
+        .unwrap_or_default();
     languages.iter().map(|l| l.tag.clone()).collect()
 }
 
@@ -395,8 +410,13 @@ pub(crate) fn locale_since(seen: &mut u64) -> Option<Locale> {
 /// The framework's text for the current language.
 pub(crate) fn current_locale() -> Option<Locale> {
     let catalog = CATALOG.read().unwrap_or_else(PoisonError::into_inner);
-    let language = catalog.as_ref()?.languages.get(CURRENT.load(Ordering::Relaxed))?;
-    let locale = language.locale.or_else(|| Locale::for_language(&language.tag));
+    let language = catalog
+        .as_ref()?
+        .languages
+        .get(CURRENT.load(Ordering::Relaxed))?;
+    let locale = language
+        .locale
+        .or_else(|| Locale::for_language(&language.tag));
     Some(locale.unwrap_or_default())
 }
 
@@ -447,7 +467,9 @@ impl<'a> Message<'a> {
 
     /// Adds the argument `$name`.
     pub fn arg(mut self, name: &'a str, value: impl Into<Arg<'a>>) -> Message<'a> {
-        self.args.get_or_insert_with(FluentArgs::new).set(name, value.into().0);
+        self.args
+            .get_or_insert_with(FluentArgs::new)
+            .set(name, value.into().0);
         self
     }
 }
@@ -487,6 +509,8 @@ impl fmt::Display for Message<'_> {
 
 impl fmt::Debug for Message<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Message").field("id", &self.id).finish_non_exhaustive()
+        f.debug_struct("Message")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
     }
 }

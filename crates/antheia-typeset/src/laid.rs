@@ -136,7 +136,9 @@ impl LaidBlock {
     /// 把第 `k` 个横向滚动区滚到 `offset`（自动夹在范围内），里面的项一起平移，光标、选区、
     /// 点击随之对齐。返回是否有变化。
     pub fn scroll_to(&mut self, k: usize, offset: f32) -> bool {
-        let Some(s) = self.scrolls.get_mut(k) else { return false };
+        let Some(s) = self.scrolls.get_mut(k) else {
+            return false;
+        };
         let offset = offset.clamp(0.0, s.max()).round();
         let dx = s.offset - offset;
         if dx == 0.0 {

@@ -26,7 +26,11 @@ fn right_arrow_skips_delimiter_row_and_hidden_marks() {
     e.move_horizontal(true, Step::Char, false);
     e.move_horizontal(true, Step::Char, false);
     let strong = DOC.find("强").unwrap();
-    assert!(caret(&e) >= DOC.find("**").unwrap() && caret(&e) <= strong, "进第二格：{}", caret(&e));
+    assert!(
+        caret(&e) >= DOC.find("**").unwrap() && caret(&e) <= strong,
+        "进第二格：{}",
+        caret(&e)
+    );
     while caret(&e) < DOC.find("\n\n").unwrap() {
         e.move_horizontal(true, Step::Char, false);
     }
@@ -70,7 +74,11 @@ fn source_mode_edits_tables_as_plain_text() {
     for _ in 0..table_end {
         e.backspace();
     }
-    assert_eq!(e.buffer().text(), "\n\n后文", "源码模式下退格能一路删掉整张表");
+    assert_eq!(
+        e.buffer().text(),
+        "\n\n后文",
+        "源码模式下退格能一路删掉整张表"
+    );
 
     let mut e = open(DOC, 0);
     e.source = true;
@@ -81,8 +89,15 @@ fn source_mode_edits_tables_as_plain_text() {
 
 #[test]
 fn deleting_any_selection_in_a_table_is_safe() {
-    for doc in ["| a | b |\n|---|---|\n| 1 | 2 |", "| a | b |\n|---|---|\n| 1 | 2 |\n", "| 甲 | 乙 |\n|:-|-:|\n| 1 | **2** |\n| 3 | 4 |\n\n尾", "前\n\n| a |\n|---|\n| 1 |"] {
-        let ends: Vec<usize> = (0..=doc.len()).filter(|&i| doc.is_char_boundary(i)).collect();
+    for doc in [
+        "| a | b |\n|---|---|\n| 1 | 2 |",
+        "| a | b |\n|---|---|\n| 1 | 2 |\n",
+        "| 甲 | 乙 |\n|:-|-:|\n| 1 | **2** |\n| 3 | 4 |\n\n尾",
+        "前\n\n| a |\n|---|\n| 1 |",
+    ] {
+        let ends: Vec<usize> = (0..=doc.len())
+            .filter(|&i| doc.is_char_boundary(i))
+            .collect();
         for &a in &ends {
             for &b in &ends {
                 if a >= b {
@@ -92,7 +107,11 @@ fn deleting_any_selection_in_a_table_is_safe() {
                     let mut e = open(doc, a);
                     e.set_selection(Selection::new(a, b));
                     let _ = e.doomed_rows();
-                    if fwd { e.delete_forward() } else { e.backspace() }
+                    if fwd {
+                        e.delete_forward()
+                    } else {
+                        e.backspace()
+                    }
                     let _ = e.laid();
                     e.undo();
                     assert_eq!(e.buffer().text(), doc, "撤销回原文 {a}..{b}");
@@ -106,7 +125,10 @@ fn deleting_any_selection_in_a_table_is_safe() {
 fn whole_table_selection_deletes_the_table() {
     let doc = "| a | b |\n|---|---|\n| 1 | 2 |";
     let mut e = open(doc, 2);
-    e.set_selection(Selection::new(doc.find('a').unwrap(), doc.find('2').unwrap() + 1));
+    e.set_selection(Selection::new(
+        doc.find('a').unwrap(),
+        doc.find('2').unwrap() + 1,
+    ));
     assert_eq!(e.doomed_rows().map(|d| d.1), Some(0..2));
     e.backspace();
     assert_eq!(e.buffer().text(), "");

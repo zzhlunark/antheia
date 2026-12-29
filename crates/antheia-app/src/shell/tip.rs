@@ -9,7 +9,9 @@ use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use antheia_theme::Theme;
-use antheia_theme::motion::{self, TIP_FADE_IN, TIP_FADE_OUT, TIP_REST, TIP_TYPING_QUIET, TIP_WARM};
+use antheia_theme::motion::{
+    self, TIP_FADE_IN, TIP_FADE_OUT, TIP_REST, TIP_TYPING_QUIET, TIP_WARM,
+};
 use cpui::{Place, Rect, Response, Ui};
 
 use super::look::rgb;
@@ -42,7 +44,16 @@ pub(crate) struct Tips<K> {
 
 impl<K: Clone + PartialEq> Tips<K> {
     pub(crate) fn new(now: Instant) -> Self {
-        Self { over: None, rest: now, pointer: None, shown: None, fading: None, closed_at: None, muted: None, typed_at: None }
+        Self {
+            over: None,
+            rest: now,
+            pointer: None,
+            shown: None,
+            fading: None,
+            closed_at: None,
+            muted: None,
+            typed_at: None,
+        }
     }
 
     /// 正在显示的提示与它出现的时刻（用来淡入）。
@@ -75,15 +86,23 @@ impl<K: Clone + PartialEq> Tips<K> {
         if s.typed {
             self.typed_at = Some(now);
         }
-        let typing = self.typed_at.is_some_and(|t| now.saturating_duration_since(t) < TIP_TYPING_QUIET);
+        let typing = self
+            .typed_at
+            .is_some_and(|t| now.saturating_duration_since(t) < TIP_TYPING_QUIET);
         if s.hover != self.over {
             // 换了控件或离开：亮着的收起并开始预热窗口。
             self.close(now, true);
             self.over = s.hover.clone();
             self.rest = now;
             self.muted = None;
-            let warm = self.closed_at.is_some_and(|t| now.saturating_duration_since(t) < TIP_WARM);
-            if warm && !s.blocked && !typing && let Some(k) = s.hover.clone() {
+            let warm = self
+                .closed_at
+                .is_some_and(|t| now.saturating_duration_since(t) < TIP_WARM);
+            if warm
+                && !s.blocked
+                && !typing
+                && let Some(k) = s.hover.clone()
+            {
                 self.open(k, now);
             }
         } else if s.pointer != self.pointer && self.shown.is_none() {
@@ -109,7 +128,8 @@ impl<K: Clone + PartialEq> Tips<K> {
             && let Some(k) = self.over.clone()
             && self.muted.as_ref() != Some(&k)
         {
-            let ready = (self.rest + TIP_REST).max(self.typed_at.map_or(now, |t| t + TIP_TYPING_QUIET));
+            let ready =
+                (self.rest + TIP_REST).max(self.typed_at.map_or(now, |t| t + TIP_TYPING_QUIET));
             if now >= ready {
                 self.open(k, now);
             } else {
@@ -144,7 +164,12 @@ thread_local! {
 /// 控件 `r` 被悬停时登记提示文字。
 pub(crate) fn tip(r: &Response, text: &str) {
     if r.hovered() && !text.is_empty() {
-        NOW.with(|n| *n.borrow_mut() = Some(Key { text: text.to_string(), rect: r.rect() }));
+        NOW.with(|n| {
+            *n.borrow_mut() = Some(Key {
+                text: text.to_string(),
+                rect: r.rect(),
+            })
+        });
     }
 }
 
@@ -161,7 +186,10 @@ pub(crate) fn panel(ui: &mut Ui<'_>, t: &Theme, blocked: bool) {
         now,
         hover: NOW.with(|n| n.borrow_mut().take()),
         pointer: input.pointer,
-        press: input.pressed || input.secondary || input.middle_pressed || !input.shortcuts.is_empty(),
+        press: input.pressed
+            || input.secondary
+            || input.middle_pressed
+            || !input.shortcuts.is_empty(),
         blocked: blocked || input.down || input.middle_down,
         typed: !input.text.is_empty() || !input.preedit.is_empty() || !input.keys.is_empty(),
     };
@@ -170,11 +198,19 @@ pub(crate) fn panel(ui: &mut Ui<'_>, t: &Theme, blocked: bool) {
         let tips = s.get_or_insert_with(|| Tips::new(now));
         let wake = tips.step(sense);
         let bubble = match (tips.shown(), tips.fading()) {
-            (Some((k, at)), _) => Some((k.clone(), motion::progress(now - *at, fade(TIP_FADE_IN), motion::ease_out_cubic))),
-            (None, Some((k, at))) => Some((k.clone(), 1.0 - motion::progress(now - *at, fade(TIP_FADE_OUT), motion::ease_out))),
+            (Some((k, at)), _) => Some((
+                k.clone(),
+                motion::progress(now - *at, fade(TIP_FADE_IN), motion::ease_out_cubic),
+            )),
+            (None, Some((k, at))) => Some((
+                k.clone(),
+                1.0 - motion::progress(now - *at, fade(TIP_FADE_OUT), motion::ease_out),
+            )),
             _ => None,
         };
-        let fading_in = tips.shown().is_some_and(|(_, at)| now - *at < fade(TIP_FADE_IN));
+        let fading_in = tips
+            .shown()
+            .is_some_and(|(_, at)| now - *at < fade(TIP_FADE_IN));
         (bubble, if fading_in { Some(now) } else { wake })
     });
     if let Some(at) = wake {
@@ -182,10 +218,20 @@ pub(crate) fn panel(ui: &mut Ui<'_>, t: &Theme, blocked: bool) {
     }
     let Some((tip, k)) = bubble else { return };
     let (ww, wh) = ui.window_size();
-    let width = (tip.text.chars().map(|c| if c.is_ascii() { 6.6 } else { 12.0 }).sum::<f32>() + 14.0).min(320.0);
+    let width = (tip
+        .text
+        .chars()
+        .map(|c| if c.is_ascii() { 6.6 } else { 12.0 })
+        .sum::<f32>()
+        + 14.0)
+        .min(320.0);
     let x = (tip.rect.x + tip.rect.w / 2.0 - width / 2.0).clamp(6.0, (ww - width - 6.0).max(6.0));
     let below = tip.rect.y + tip.rect.h + 5.0;
-    let y = if below + 26.0 > wh { tip.rect.y - 27.0 } else { below };
+    let y = if below + 26.0 > wh {
+        tip.rect.y - 27.0
+    } else {
+        below
+    };
     // 跟着主题：浅色主题白底细边深字，深色主题反过来。
     ui.overlay(Place::At(x, y + motion::ENTER_SHIFT * 0.5 * (1.0 - k)))
         .w(width)
@@ -197,7 +243,11 @@ pub(crate) fn panel(ui: &mut Ui<'_>, t: &Theme, blocked: bool) {
         .shadow_md()
         .opacity(k)
         .children(|ui| {
-            ui.text(&tip.text).text_size(12).text_color(rgb(t.tooltip_fg)).text_align(cpui::Align::Center).w_fill();
+            ui.text(&tip.text)
+                .text_size(12)
+                .text_color(rgb(t.tooltip_fg))
+                .text_align(cpui::Align::Center)
+                .w_fill();
         });
 }
 

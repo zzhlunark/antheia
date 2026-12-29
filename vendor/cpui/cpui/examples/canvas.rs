@@ -22,7 +22,10 @@ impl App for Waves {
             self.fps = self.fps * 0.9 + 0.1 / dt;
         }
         ui.row().w_fill().px(16).py(10).gap(12).children(|ui| {
-            if ui.button(if self.paused { "Resume" } else { "Pause" }).clicked() {
+            if ui
+                .button(if self.paused { "Resume" } else { "Pause" })
+                .clicked()
+            {
                 self.paused = !self.paused;
             }
             let fps = if self.paused { 0.0 } else { self.fps };

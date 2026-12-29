@@ -197,7 +197,10 @@ impl<'a> Ui<'a> {
     /// # });
     /// ```
     pub fn is_scrolled_to_end(&self, area: &Response) -> bool {
-        self.ctx.scroll.get(&area.id).is_none_or(ScrollState::at_end)
+        self.ctx
+            .scroll
+            .get(&area.id)
+            .is_none_or(ScrollState::at_end)
     }
 
     /// Scrolls the scroll area or list of `area` to the end of its content, including content
@@ -629,7 +632,8 @@ impl Context {
     /// is, at its widest.
     pub(crate) fn on_scrollbar_edge(&self, id: Id) -> bool {
         let area = self.scroll.get(&id).filter(|state| state.overflows());
-        area.zip(self.input.pointer).is_some_and(|(state, pointer)| {
+        area.zip(self.input.pointer)
+            .is_some_and(|(state, pointer)| {
             let (x, y) = state.transform.inverse_point(pointer);
             match state.horizontal {
                 true => y >= state.frame.bottom() - GUTTER && x >= state.frame.x,

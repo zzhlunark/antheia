@@ -72,7 +72,11 @@ fn caret_selection_and_hits_follow_the_squeezed_glyphs() {
     let width = r.font_system().measure(Font::ui(SIZE), text);
     assert!((end - width).abs() < 0.01, "{end} {width}");
 
-    let boundaries: Vec<usize> = text.char_indices().map(|(i, _)| i).chain([text.len()]).collect();
+    let boundaries: Vec<usize> = text
+        .char_indices()
+        .map(|(i, _)| i)
+        .chain([text.len()])
+        .collect();
     let xs: Vec<f32> = boundaries
         .iter()
         .map(|&i| r.font_system().caret_x(FACE, text, Direction::Ltr, i))

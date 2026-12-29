@@ -126,7 +126,12 @@ impl App for Bar {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let bar = ui.title_bar_insets();
         self.insets = bar;
-        let row = ui.row().w_fill().min_h(bar.height).pl(bar.left).pr(bar.right);
+        let row = ui
+            .row()
+            .w_fill()
+            .min_h(bar.height)
+            .pl(bar.left)
+            .pr(bar.right);
         row.disabled(self.off).drag_window().children(|ui| {
             self.clicks += u32::from(ui.button("Sidebar").clicked());
         });
@@ -141,7 +146,9 @@ fn bar(off: bool) -> Harness<Bar> {
         off,
         ..Bar::default()
     });
-    harness.ctx.set_title_bar_insets(TitleBarInsets::new(78.0, 12.0, 28.0));
+    harness
+        .ctx
+        .set_title_bar_insets(TitleBarInsets::new(78.0, 12.0, 28.0));
     // Rects are read from the layout of the frame before.
     harness.frame();
     harness.frame();
@@ -300,7 +307,10 @@ fn title_bar_buttons_control_the_window_and_follow_its_state() {
         (output.minimize_window, output.window_maximized)
     };
     let button = harness.get(Role::Button, "Maximize").node.bounds().unwrap();
-    let snap = harness.ctx.maximize_button().expect("where Windows offers Snap Layouts");
+    let snap = harness
+        .ctx
+        .maximize_button()
+        .expect("where Windows offers Snap Layouts");
     assert_eq!((snap.x, snap.y), (button.x0 as f32, button.y0 as f32));
     assert_eq!(click(&mut harness, "Maximize"), (false, Some(true)));
     harness.ctx.set_window_maximized(true);

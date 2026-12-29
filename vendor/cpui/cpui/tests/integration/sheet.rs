@@ -16,7 +16,11 @@ impl App for Page {
             if ui.button("Open").clicked() {
                 ui.open_dialog("panel");
             }
-            ui.sheet("panel").title("Panel").side(self.0).size(200).children(|ui| {
+            ui.sheet("panel")
+                .title("Panel")
+                .side(self.0)
+                .size(200)
+                .children(|ui| {
                 ui.spacer();
                 if ui.button("Done").clicked() {
                     ui.close_dialog("panel");

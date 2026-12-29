@@ -277,8 +277,12 @@ impl<'a> StrokeStyle<'a> {
         stroke.miter_limit(self.miter_limit);
         // Dashing walks the whole path however little of it shows: too many dashes stroke solid.
         let period: f32 = self.dashes.iter().sum();
-        let length =
-            || -> f32 { points.windows(2).map(|p| (p[1].x - p[0].x).hypot(p[1].y - p[0].y)).sum() };
+        let length = || -> f32 {
+            points
+                .windows(2)
+                .map(|p| (p[1].x - p[0].x).hypot(p[1].y - p[0].y))
+                .sum()
+        };
         if !self.dashes.is_empty() && length() / period <= MAX_DASHES {
             scaled_dashes.clear();
             scaled_dashes.extend(self.dashes.iter().map(|&d| d * scale));
@@ -649,7 +653,9 @@ impl PathList {
         let (verbs, points) = (self.verbs.len(), self.points.len());
         outline(&mut self.verbs, &mut self.points);
         let mut h = FxHasher::default();
-        self.verbs[verbs..].iter().for_each(|&v| (v as u8).hash(&mut h));
+        self.verbs[verbs..]
+            .iter()
+            .for_each(|&v| (v as u8).hash(&mut h));
         let floats = self.points[points..].iter().flat_map(|p| [p.x, p.y]);
         let floats = floats.chain(dashes.iter().copied());
         let rgba = |c: Color| [c.r, c.g, c.b, c.a];
@@ -657,7 +663,9 @@ impl PathList {
             Tone::Solid(color) => (rgba(color), None),
             Tone::Gradient(shape, area, (from, to)) => {
                 let stops = &self.stops[from as usize..to as usize];
-                let stops = stops.iter().flat_map(move |s| [s.at].into_iter().chain(rgba(s.color)));
+                let stops = stops
+                    .iter()
+                    .flat_map(move |s| [s.at].into_iter().chain(rgba(s.color)));
                 let shape = match shape {
                     GradientShape::Linear(angle) => [1.0, angle],
                     GradientShape::Radial => [2.0, 0.0],
@@ -674,7 +682,9 @@ impl PathList {
             Paint::Fill(rule) => rule.hash(&mut h),
             Paint::Stroke(s) => {
                 (s.cap, s.join).hash(&mut h);
-                [s.width, s.miter_limit, s.dash_offset].map(f32::to_bits).hash(&mut h);
+                [s.width, s.miter_limit, s.dash_offset]
+                    .map(f32::to_bits)
+                    .hash(&mut h);
             }
         }
         self.dashes.extend_from_slice(dashes);
@@ -869,7 +879,10 @@ fn subpaths<'a>(
     mut verbs: &'a [Verb],
 ) -> impl Iterator<Item = (&'a [Point], &'a [Verb])> {
     std::iter::from_fn(move || {
-        let next = verbs.iter().skip(1).position(|&v| matches!(v, Verb::MoveTo));
+        let next = verbs
+            .iter()
+            .skip(1)
+            .position(|&v| matches!(v, Verb::MoveTo));
         let (own, rest) = verbs.split_at(next.map_or(verbs.len(), |n| n + 1));
         let count: usize = own
             .iter()
@@ -976,7 +989,9 @@ pub(crate) fn raster_bounds(
     }
     let b = scratch.bounds(path, style, Some(transform));
     // Also false for NaN and infinities.
-    let near = [b.min.x, b.min.y, b.max.x, b.max.y].iter().all(|v| v.abs() <= MAX_COORDINATE);
+    let near = [b.min.x, b.min.y, b.max.x, b.max.y]
+        .iter()
+        .all(|v| v.abs() <= MAX_COORDINATE);
     if !near {
         return None;
     }

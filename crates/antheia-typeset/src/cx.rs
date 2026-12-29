@@ -112,10 +112,16 @@ pub struct Cx<'a, 'f> {
     ///
     /// 列宽不受影响，只决定表格摆在哪里、超出多少才横向滚动；左侧只用于不缩进的表格。
     pub bleed: (f32, f32),
+    /// 分隔线样式，见 `RULE_STYLES`。
+    pub rule: u8,
 }
 
 impl Cx<'_, '_> {
-    pub(crate) fn blank_sources_between(&self, previous: Option<usize>, next: Option<usize>) -> Vec<usize> {
+    pub(crate) fn blank_sources_between(
+        &self,
+        previous: Option<usize>,
+        next: Option<usize>,
+    ) -> Vec<usize> {
         let (Some(line_of), Some(blank_at), Some(previous), Some(next)) =
             (self.source_line_of, self.source_blank_at, previous, next)
         else {

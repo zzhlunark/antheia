@@ -33,7 +33,10 @@ fn the_badge_is_an_opaque_disc_on_a_clear_square() {
 #[test]
 fn the_text_is_drawn_in_the_ink_color_inside_the_disc() {
     let pixels = icon("8");
-    let ink = pixels.iter().filter(|&&p| p & 0x00ff_ffff == INK && p >> 24 == 255).count();
+    let ink = pixels
+        .iter()
+        .filter(|&&p| p & 0x00ff_ffff == INK && p >> 24 == 255)
+        .count();
     assert!(ink > 10, "{ink} ink pixels");
     // Left and right of a narrow digit stay the fill color.
     assert_eq!(at(&pixels, 6, 16), 0xff00_0000 | FILL);

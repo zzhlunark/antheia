@@ -43,7 +43,9 @@ fn decodes_color_types_depths_filters_and_interlacing() {
 /// Encoded images decode to the same pixels, without alpha when all are opaque.
 #[test]
 fn encoded_images_decode_to_the_same_pixels() {
-    let gradient: Vec<u8> = (0..7 * 3).flat_map(|i| [i * 12, 255 - i * 9, i * 5, 255]).collect();
+    let gradient: Vec<u8> = (0..7 * 3)
+        .flat_map(|i| [i * 12, 255 - i * 9, i * 5, 255])
+        .collect();
     let mut translucent = gradient.clone();
     translucent[3] = 0;
     for rgba in [gradient, translucent] {

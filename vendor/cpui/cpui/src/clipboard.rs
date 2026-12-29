@@ -125,7 +125,9 @@ impl ClipboardImage {
     /// Encodes `width` × `height` non-premultiplied RGBA pixels, without alpha when all are
     /// opaque.
     pub(crate) fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<ClipboardImage> {
-        let size = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+        let size = (width as usize)
+            .checked_mul(height as usize)?
+            .checked_mul(4)?;
         (size == rgba.len() && size > 0).then(|| ClipboardImage {
             width,
             height,
@@ -169,7 +171,12 @@ pub(crate) fn rgba_dib(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
         dib.extend(word.to_le_bytes());
     }
     for row in rgba.chunks_exact(width as usize * 4).rev() {
-        dib.extend(row.as_chunks::<4>().0.iter().flat_map(|&[r, g, b, a]| [b, g, r, a]));
+        dib.extend(
+            row.as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|&[r, g, b, a]| [b, g, r, a]),
+        );
     }
     dib
 }
@@ -273,7 +280,10 @@ pub(crate) fn dib_rgba(dib: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     }
     // The fourth byte of a 32-bit bitmap without an alpha mask is often left zero: opaque.
     if bits == 32 && rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
-        rgba.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+        rgba.as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .for_each(|p| p[3] = 255);
     }
     Some((width, height, rgba))
 }
@@ -281,6 +291,7 @@ pub(crate) fn dib_rgba(dib: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 #[cfg(test)]
 mod tests;
 
+// antheia patch: clipboard access outside a frame.
 /// Returns text from the system clipboard, with line endings normalized to `\n`.
 pub fn text() -> Option<String> {
     crate::platform::clipboard_text()

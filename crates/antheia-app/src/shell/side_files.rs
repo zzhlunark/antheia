@@ -1,20 +1,20 @@
-//! 侧栏「文件」页：顶部就地筛选；不筛选时依次是此文件夹、最近、各位置的全部文件（按文件夹分组、可折叠）。
-//! 三组各自独立：最近是单独维护的列表，可以和下面重复；打开一个文件，下面的列表不挪位置。
+//! 超过 500 行：侧栏文件页管理近期文件、工作区树和就地筛选的分组状态。
 //! 输入后在整个文件索引里模糊匹配（拼音首字母也行）。
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use cpui::Ui;
 
-use super::look::{hover, icon, rgb, selected_bg};
 use super::Workbench;
+use super::look::{hover, icon, rgb, selected_bg};
 
 /// 侧栏缓存的索引快照多久刷新一次。
 const SNAPSHOT_TTL: Duration = Duration::from_secs(4);
-/// 不筛选时最多列多少个文件（再多就靠筛选）。
-const LIST_LIMIT: usize = 600;
+/// 索引没建好时重取快照的间隔。
+const POLL: Duration = Duration::from_millis(150);
+/// 文件树最多列多少个文件（再多就靠筛选）。
+const LIST_LIMIT: usize = 2000;
 
 /// 文件页的状态：筛选词、索引快照与各组列表的缓存。
 #[derive(Default)]
@@ -26,10 +26,13 @@ pub(crate) struct SideFiles {
     ranked_here: Vec<PathBuf>,
     ranked_recent: Vec<PathBuf>,
     ranked: Vec<PathBuf>,
-    /// 「全部」按文件夹分好的组，快照变了才重排。
-    groups: Vec<(PathBuf, Vec<PathBuf>)>,
+    /// 工作区文件夹（用户导入的）。
+    pub(crate) roots: Vec<PathBuf>,
+    /// 文件树，快照或文件夹变了才重排。
+    nodes: Vec<super::folders::Node>,
+    tree_roots: Vec<PathBuf>,
     /// 折叠起来的文件夹。
-    folded: Vec<PathBuf>,
+    pub(crate) folded: Vec<PathBuf>,
     lists: Lists,
     /// 盯住当前文档所在的目录。
     watcher: Option<antheia_io::DirWatcher>,
@@ -58,14 +61,22 @@ impl Lists {
         exists: impl Fn(&Path) -> bool,
     ) -> bool {
         let here_old = !self.loaded || self.stale || self.dir.as_deref() != dir;
-        let recent_old = !self.loaded || self.stale || !recent.clone().eq(self.recent_src.iter().map(String::as_str));
+        let recent_old = !self.loaded
+            || self.stale
+            || !recent
+                .clone()
+                .eq(self.recent_src.iter().map(String::as_str));
         if here_old {
             self.dir = dir.map(Path::to_path_buf);
             self.here = dir.map(list).unwrap_or_default();
         }
         if recent_old {
             self.recent_src = recent.clone().map(str::to_owned).collect();
-            self.recent = recent.map(PathBuf::from).filter(|p| exists(p)).take(RECENT_LIMIT).collect();
+            self.recent = recent
+                .map(PathBuf::from)
+                .filter(|p| exists(p))
+                .take(RECENT_LIMIT)
+                .collect();
         }
         self.loaded = true;
         self.stale = false;
@@ -83,13 +94,24 @@ impl SideFiles {
     }
 
     fn paths(&mut self) -> &[PathBuf] {
-        if self.taken.is_none_or(|t| t.elapsed() > SNAPSHOT_TTL) {
+        let roots_changed = self.tree_roots != self.roots;
+        if roots_changed || self.taken.is_none_or(|t| t.elapsed() > SNAPSHOT_TTL) {
             let fresh = antheia_io::index::snapshot();
-            self.taken = Some(Instant::now());
-            if fresh != self.snapshot || self.groups.is_empty() {
-                self.snapshot = fresh;
+            // 索引还在建：过一小会儿就重取，刚打开的文件夹不必等满 4 秒才列出文件。
+            self.taken = Some(if antheia_io::index::pending() {
+                Instant::now() - SNAPSHOT_TTL + POLL
+            } else {
+                Instant::now()
+            });
+            // 重取快照后筛选结果重算（便宜）；树只在快照或文件夹变了时重排。
                 self.ranked_query = None;
-                self.groups = group(&self.snapshot[..self.snapshot.len().min(LIST_LIMIT)]);
+            if fresh != self.snapshot || roots_changed {
+                self.snapshot = fresh;
+                self.tree_roots = self.roots.clone();
+                self.nodes = super::folders::tree(
+                    &self.roots,
+                    &self.snapshot[..self.snapshot.len().min(LIST_LIMIT)],
+                );
             }
         }
         &self.snapshot
@@ -119,11 +141,19 @@ impl SideFiles {
     }
 
     /// 跟上当前目录的监视、窗口焦点，再按需重读列表。
-    fn refresh(&mut self, ui: &Ui<'_>, current: Option<&Path>, recent: &[crate::session::RecentFile]) {
-        let dir = current.and_then(Path::parent).filter(|d| !d.as_os_str().is_empty());
+    fn refresh(
+        &mut self,
+        ui: &Ui<'_>,
+        current: Option<&Path>,
+        recent: &[crate::session::RecentFile],
+    ) {
+        let dir = current
+            .and_then(Path::parent)
+            .filter(|d| !d.as_os_str().is_empty());
         if self.watcher.as_ref().map(|w| w.dir()) != dir {
             let waker = ui.waker();
-            self.watcher = dir.and_then(|d| antheia_io::DirWatcher::watch(d, move || waker.wake()).ok());
+            self.watcher =
+                dir.and_then(|d| antheia_io::DirWatcher::watch(d, move || waker.wake()).ok());
         }
         if self.watcher.as_ref().is_some_and(|w| w.take_changed()) {
             self.invalidate();
@@ -133,25 +163,22 @@ impl SideFiles {
             self.invalidate();
         }
         self.focused = focused;
-        self.lists.sync(dir, recent.iter().map(|r| r.path.as_str()), antheia_io::list_markdown_files, Path::exists);
+        self.lists.sync(
+            dir,
+            recent.iter().map(|r| r.path.as_str()),
+            antheia_io::list_markdown_files,
+            Path::exists,
+        );
     }
-}
-
-/// 按所在文件夹分组，文件夹按路径排序，组内保持原顺序。
-fn group(paths: &[PathBuf]) -> Vec<(PathBuf, Vec<PathBuf>)> {
-    let mut groups: BTreeMap<&Path, Vec<PathBuf>> = BTreeMap::new();
-    for p in paths {
-        if let Some(dir) = p.parent() {
-            groups.entry(dir).or_default().push(p.clone());
-        }
-    }
-    groups.into_iter().map(|(d, f)| (d.to_path_buf(), f)).collect()
 }
 
 enum Act {
     Open(PathBuf),
     Menu(PathBuf, (f32, f32)),
     Fold(PathBuf),
+    Pin(PathBuf),
+    Remove(PathBuf),
+    OpenFolder,
 }
 
 impl Workbench {
@@ -161,21 +188,49 @@ impl Workbench {
         let mut act = None;
         // 筛选框：放大镜 + 输入，带清除。
         ui.row().w_fill().px(8).pb(6).children(|ui| {
-            ui.text_input(&mut self.side_files.query).placeholder("筛选文件 · 拼音首字母也行").icon(icon("search")).clearable().small().w_fill();
+            ui.text_input(&mut self.side_files.query)
+                .placeholder("筛选文件 · 拼音首字母也行")
+                .icon(icon("search"))
+                .clearable()
+                .small()
+                .w_fill();
         });
         let q = self.side_files.query.trim().to_string();
-        self.side_files.refresh(ui, current.as_deref(), &self.settings.recent);
+        self.side_files
+            .refresh(ui, current.as_deref(), &self.settings.recent);
         // 借出缓存画这一帧，画完放回：每帧不复制列表。
         let sf = &mut self.side_files;
         let here = std::mem::take(&mut sf.lists.here);
         let recent = std::mem::take(&mut sf.lists.recent);
+        if antheia_io::index::pending() {
+            ui.request_repaint_after(POLL);
+        }
         if q.is_empty() {
             sf.paths();
         } else {
             sf.rank(&q, &recent, &here);
         }
-        let hits = if q.is_empty() { Vec::new() } else { std::mem::take(&mut sf.ranked) };
-        let groups = if q.is_empty() { std::mem::take(&mut sf.groups) } else { Vec::new() };
+        let hits = if q.is_empty() {
+            Vec::new()
+        } else {
+            std::mem::take(&mut sf.ranked)
+        };
+        let nodes = if q.is_empty() {
+            std::mem::take(&mut sf.nodes)
+        } else {
+            Vec::new()
+        };
+        let pinned: Vec<bool> = sf
+            .roots
+            .iter()
+            .map(|r| {
+                self.settings
+                    .pinned_folders
+                    .iter()
+                    .any(|p| *p == *r.to_string_lossy())
+            })
+            .collect();
+        let roots = sf.roots.clone();
         let folded = std::mem::take(&mut sf.folded);
         ui.scroll().w_fill().h_fill().px(8).pb(12).children(|ui| {
             if !q.is_empty() {
@@ -199,36 +254,40 @@ impl Workbench {
                     file_row(ui, &t, "recent", p, current.as_deref(), true, &mut act);
                 }
             }
-            // 其余按文件夹分组。
-            if !groups.is_empty() {
-                section(ui, &t, "全部", here.is_empty() && recent.is_empty());
-            } else if here.is_empty() {
-                note(ui, &t, "正在建立文件索引…");
-            }
-            for (dir, files) in &groups {
-                let open = !folded.iter().any(|f| f == dir);
-                let key = dir.to_string_lossy();
-                let fold = super::fold::fold(ui, key.as_ref(), open);
-                folder_row(ui, &t, dir, files.len(), fold.height(), &mut act);
-                if fold.shown() {
-                    // 子项按上次量出的高度裁切着展开；到位后不裁，并记下实际高度。
-                    let full = ui.local(("fold-h", key.as_ref()), || files.len() as f32 * 26.0);
-                    let settled = fold.settled();
-                    let outer = ui.column().w_fill();
-                    let outer = if settled { outer } else { outer.h(full * fold.height()).overflow_hidden() };
-                    let mut measured = None;
-                    outer.children(|ui| {
-                        let (_, r) = ui.column().w_fill().children_with_response(|ui| {
-                            for (i, p) in files.iter().enumerate() {
-                                ui.row().w_fill().pl(14).opacity(fold.alpha(i)).children(|ui| file_row(ui, &t, "all", p, current.as_deref(), false, &mut act));
+            // 工作区文件夹的文件树。
+            section(ui, &t, "文件夹", here.is_empty() && recent.is_empty());
+            if roots.is_empty() {
+                note(ui, &t, "还没有文件夹");
+                if ui.button("打开文件夹…").outline().clicked() {
+                    act = Some(Act::OpenFolder);
                             }
-                        });
-                        measured = Some(r.rect().h);
-                    });
-                    if let Some(h) = measured.filter(|_| settled) {
-                        ui.local_mut(("fold-h", key.as_ref()), || 0.0, |v| *v = h);
-                    }
+            }
+            // 折叠目录下的行跳过。
+            let mut skip: Option<usize> = None;
+            for n in &nodes {
+                if skip.is_some_and(|d| n.depth > d) {
+                    continue;
                 }
+                skip = None;
+                if !n.dir {
+                    ui.row().w_fill().pl(14.0 * n.depth as f32).children(|ui| {
+                        file_row(ui, &t, "tree", &n.path, current.as_deref(), false, &mut act)
+                        });
+                    continue;
+                    }
+                let open = !folded.iter().any(|f| *f == n.path);
+                if !open {
+                    skip = Some(n.depth);
+                }
+                let pin = (n.depth == 0).then(|| {
+                    roots
+                        .iter()
+                        .position(|r| *r == n.path)
+                        .is_some_and(|i| pinned[i])
+                });
+                // 只动画箭头，子项直接显隐。
+                let turn = super::fold::fold(ui, n.path.to_string_lossy().as_ref(), open).height();
+                folder_row(ui, &t, &n.path, n.depth, n.count, turn, pin, &mut act);
             }
         });
         let sf = &mut self.side_files;
@@ -236,7 +295,7 @@ impl Workbench {
         sf.lists.recent = recent;
         sf.folded = folded;
         if q.is_empty() {
-            sf.groups = groups;
+            sf.nodes = nodes;
         } else {
             sf.ranked = hits;
         }
@@ -252,12 +311,22 @@ impl Workbench {
                     None => f.push(dir),
                 }
             }
+            Some(Act::Pin(dir)) => self.toggle_pin(&dir),
+            Some(Act::Remove(dir)) => self.remove_folder(&dir),
+            Some(Act::OpenFolder) => self.choose_folder(ui),
             None => {}
         }
     }
 
     /// 此文件夹里的一项；正在重命名时是输入框。
-    fn file_or_rename(&mut self, ui: &mut Ui<'_>, p: &Path, current: Option<&Path>, show_dir: bool, act: &mut Option<Act>) {
+    fn file_or_rename(
+        &mut self,
+        ui: &mut Ui<'_>,
+        p: &Path,
+        current: Option<&Path>,
+        show_dir: bool,
+        act: &mut Option<Act>,
+    ) {
         if let Some(r) = self.renaming.as_mut().filter(|r| r.path == p) {
             ui.key(("rename", p.to_string_lossy().as_ref()), |ui| {
                 ui.row().w_fill().px(4).py(1).children(|ui| {
@@ -285,7 +354,10 @@ mod tests {
             taken: Some(Instant::now()),
             ..Default::default()
         };
-        let recent = vec![files.snapshot[3].clone(), PathBuf::from("C:/recent/笔记.md")];
+        let recent = vec![
+            files.snapshot[3].clone(),
+            PathBuf::from("C:/recent/笔记.md"),
+        ];
         let here = vec![recent[0].clone(), PathBuf::from("C:/here/笔记.md")];
         let mut pool: Vec<&str> = files
             .snapshot
@@ -302,9 +374,7 @@ mod tests {
         assert_eq!(hits, expected);
         assert_eq!(hits.len(), 80);
         assert_eq!(
-            hits.iter()
-                .collect::<std::collections::BTreeSet<_>>()
-                .len(),
+            hits.iter().collect::<std::collections::BTreeSet<_>>().len(),
             hits.len()
         );
         assert_eq!(files.rank("bj", &recent, &here), expected);
@@ -348,29 +418,43 @@ mod tests {
         assert!(!lists.sync(a, recent.iter().copied(), list, exists));
         assert_eq!(reads.get(), 1);
         // 换目录。
-        assert!(lists.sync(Some(Path::new("C:/b")), recent.iter().copied(), list, exists));
-        assert_eq!((reads.get(), lists.here[0].clone()), (2, PathBuf::from("C:/b/a.md")));
+        assert!(lists.sync(
+            Some(Path::new("C:/b")),
+            recent.iter().copied(),
+            list,
+            exists
+        ));
+        assert_eq!(
+            (reads.get(), lists.here[0].clone()),
+            (2, PathBuf::from("C:/b/a.md"))
+        );
         // 最近列表变了：只重查最近，不列目录。
-        assert!(lists.sync(Some(Path::new("C:/b")), ["C:/r/2.md"].into_iter(), list, exists));
+        assert!(lists.sync(
+            Some(Path::new("C:/b")),
+            ["C:/r/2.md"].into_iter(),
+            list,
+            exists
+        ));
         assert_eq!((reads.get(), lists.recent.len()), (2, 1));
         // 标记失效：两组都重读，之后恢复缓存。
         lists.stale = true;
-        assert!(lists.sync(Some(Path::new("C:/b")), ["C:/r/2.md"].into_iter(), list, exists));
+        assert!(lists.sync(
+            Some(Path::new("C:/b")),
+            ["C:/r/2.md"].into_iter(),
+            list,
+            exists
+        ));
         assert_eq!(reads.get(), 3);
-        assert!(!lists.sync(Some(Path::new("C:/b")), ["C:/r/2.md"].into_iter(), list, exists));
+        assert!(!lists.sync(
+            Some(Path::new("C:/b")),
+            ["C:/r/2.md"].into_iter(),
+            list,
+            exists
+        ));
         // 没有当前目录。
         assert!(lists.sync(None, ["C:/r/2.md"].into_iter(), list, exists));
         assert!(lists.here.is_empty());
         assert_eq!(reads.get(), 3);
-    }
-
-    #[test]
-    fn groups_sort_by_folder_and_keep_order_inside() {
-        let paths: Vec<PathBuf> = ["C:/b/2.md", "C:/a/9.md", "C:/b/1.md"].iter().map(PathBuf::from).collect();
-        let g = group(&paths);
-        assert_eq!(g.len(), 2);
-        assert_eq!(g[0], (PathBuf::from("C:/a"), vec![PathBuf::from("C:/a/9.md")]));
-        assert_eq!(g[1].1, vec![PathBuf::from("C:/b/2.md"), PathBuf::from("C:/b/1.md")]);
     }
 
     #[test]
@@ -401,8 +485,16 @@ fn section(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str, first: bool) 
             ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
         });
     }
-    ui.row().w_fill().px(8).pt(if first { 6 } else { 10 }).pb(5).children(|ui| {
-        ui.text(label).text_size(12).text_color(rgb(t.text_muted)).font_medium();
+    ui.row()
+        .w_fill()
+        .px(8)
+        .pt(if first { 6 } else { 10 })
+        .pb(5)
+        .children(|ui| {
+            ui.text(label)
+                .text_size(12)
+                .text_color(rgb(t.text_muted))
+                .font_medium();
     });
 }
 
@@ -413,20 +505,79 @@ fn note(ui: &mut Ui<'_>, t: &antheia_theme::Theme, text: &str) {
 }
 
 /// 文件夹标题：折叠箭头 + 文件夹名 + 数量；悬停显示完整路径。
-fn folder_row(ui: &mut Ui<'_>, t: &antheia_theme::Theme, dir: &Path, count: usize, turn: f32, act: &mut Option<Act>) {
-    let name = dir.file_name().map_or_else(|| antheia_io::display_path(dir), |n| n.to_string_lossy().into_owned());
+fn folder_row(
+    ui: &mut Ui<'_>,
+    t: &antheia_theme::Theme,
+    dir: &Path,
+    depth: usize,
+    count: usize,
+    turn: f32,
+    pin: Option<bool>,
+    act: &mut Option<Act>,
+) {
+    let name = dir.file_name().map_or_else(
+        || antheia_io::display_path(dir),
+        |n| n.to_string_lossy().into_owned(),
+    );
     let hv = hover(t);
     ui.key(("dir", dir.to_string_lossy().as_ref()), |ui| {
-        let (_, r) = ui.row().w_fill().px(6).py(4).gap(5).items_center().rounded(5).hover(move |s| s.bg(hv)).children_with_response(|ui| {
+        let (_, r) = ui
+            .row()
+            .w_fill()
+            .pl(6.0 + 14.0 * depth as f32)
+            .pr(6)
+            .py(4)
+            .gap(5)
+            .items_center()
+            .rounded(5)
+            .hover(move |s| s.bg(hv))
+            .children_with_response(|ui| {
             super::fold::chevron(ui, 12.0, turn, rgb(t.text_faint));
             ui.glyph(icon("folder"), 13.0, rgb(t.text_muted));
             ui.row().w_fill().min_w(0).children(|ui| {
-                ui.text(&name).text_size(12.5).text_color(rgb(t.text_muted)).truncate();
+                    ui.text(&name)
+                        .text_size(12.5)
+                        .text_color(rgb(t.text_muted))
+                        .truncate();
             });
-            ui.text(count.to_string()).text_size(11).text_color(rgb(t.text_faint));
+                ui.text(count.to_string())
+                    .text_size(11)
+                    .text_color(rgb(t.text_faint));
+                // 根目录：固定、移出列表。
+                if let Some(on) = pin {
+                    let tip = if on {
+                        "取消固定（下次启动不再自动载入）"
+                    } else {
+                        "固定：下次启动自动载入"
+                    };
+                    if super::controls::icon_button(
+                        ui,
+                        t,
+                        if on { "pin-off" } else { "pin" },
+                        tip,
+                        18.0,
+                        on,
+                    )
+                    .clicked()
+                    {
+                        *act = Some(Act::Pin(dir.to_path_buf()));
+                    }
+                    if super::controls::icon_button(
+                        ui,
+                        t,
+                        "x",
+                        "从列表移除（不删除文件）",
+                        18.0,
+                        false,
+                    )
+                    .clicked()
+                    {
+                        *act = Some(Act::Remove(dir.to_path_buf()));
+                    }
+                }
         });
         super::tip::tip(&r, &antheia_io::display_path(dir));
-        if r.clicked() {
+        if r.clicked() && act.is_none() {
             *act = Some(Act::Fold(dir.to_path_buf()));
         }
     });
@@ -434,10 +585,25 @@ fn folder_row(ui: &mut Ui<'_>, t: &antheia_theme::Theme, dir: &Path, count: usiz
 
 /// 一个文件；`show_dir` 时在名字后面淡淡标上所在文件夹。同一个文件可能同时在几组里出现，
 /// `group` 把它们分开，不然悬停、提示会认错行。
-fn file_row(ui: &mut Ui<'_>, t: &antheia_theme::Theme, group: &str, p: &Path, current: Option<&Path>, show_dir: bool, act: &mut Option<Act>) {
+fn file_row(
+    ui: &mut Ui<'_>,
+    t: &antheia_theme::Theme,
+    group: &str,
+    p: &Path,
+    current: Option<&Path>,
+    show_dir: bool,
+    act: &mut Option<Act>,
+) {
     let on = current == Some(p);
-    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let dir = p.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let dir = p
+        .parent()
+        .and_then(|d| d.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let (hv, sel) = (hover(t), selected_bg(t));
     ui.key(("file", group, p.to_string_lossy().as_ref()), |ui| {
         let (_, r) = ui
@@ -452,11 +618,17 @@ fn file_row(ui: &mut Ui<'_>, t: &antheia_theme::Theme, group: &str, p: &Path, cu
             .hover(move |s| if on { s } else { s.bg(hv) })
             .children_with_response(|ui| {
                 ui.row().w_fill().min_w(0).children(|ui| {
-                    ui.text(&name).text_size(13).text_color(if on { rgb(t.accent) } else { rgb(t.text) }).truncate();
+                    ui.text(&name)
+                        .text_size(13)
+                        .text_color(if on { rgb(t.accent) } else { rgb(t.text) })
+                        .truncate();
                 });
                 if show_dir && !dir.is_empty() {
                     ui.row().max_w(90).children(|ui| {
-                        ui.text(&dir).text_size(11).text_color(rgb(t.text_faint)).truncate();
+                        ui.text(&dir)
+                            .text_size(11)
+                            .text_color(rgb(t.text_faint))
+                            .truncate();
                     });
                 }
             });
@@ -465,7 +637,10 @@ fn file_row(ui: &mut Ui<'_>, t: &antheia_theme::Theme, group: &str, p: &Path, cu
             *act = Some(Act::Open(p.to_path_buf()));
         }
         if r.secondary_clicked() {
-            *act = Some(Act::Menu(p.to_path_buf(), ui.pointer().unwrap_or((0.0, 0.0))));
+            *act = Some(Act::Menu(
+                p.to_path_buf(),
+                ui.pointer().unwrap_or((0.0, 0.0)),
+            ));
         }
     });
 }

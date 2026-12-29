@@ -2,7 +2,10 @@
 
 use super::*;
 
-const PAIR: Typing = Typing { auto_pair: true, smart_punct: false };
+const PAIR: Typing = Typing {
+    auto_pair: true,
+    smart_punct: false,
+};
 
 fn typed(doc: &str, keys: &str) -> String {
     let mut e = at(doc);
@@ -19,7 +22,11 @@ fn auto_pair_skips_existing_closer() {
     assert_eq!(typed("x ‸", "*ab*"), "x *ab*‸");
     assert_eq!(typed("x ‸", "~~ab~~"), "x ~~ab~~‸");
     assert_eq!(typed("x ‸", "`ab`"), "x `ab`‸");
-    assert_eq!(typed("x ‸", "**"), "x **‸**", "空的一对里再敲一个照旧加一层");
+    assert_eq!(
+        typed("x ‸", "**"),
+        "x **‸**",
+        "空的一对里再敲一个照旧加一层"
+    );
 }
 
 #[test]
@@ -56,7 +63,11 @@ fn ctrl_b_expands_to_word() {
     };
     assert_eq!(bold("a w‸or d"), "a **w‸or** d");
     assert_eq!(bold("a **w‸or** d"), "a w‸or d", "已经加粗的词再按取消");
-    assert_eq!(bold("这是中‸文，好"), "**这是中‸文**，好", "连续汉字算一个词，标点不算");
+    assert_eq!(
+        bold("这是中‸文，好"),
+        "**这是中‸文**，好",
+        "连续汉字算一个词，标点不算"
+    );
     assert_eq!(bold("a ‸wor d"), "a **‸**wor d", "词边上不擅自加粗相邻的词");
     assert_eq!(bold("a «wor» d").replace('‸', ""), "a **wor** d");
 }
@@ -66,7 +77,11 @@ fn bold_trailing_space_outside() {
     assert_eq!(typed("**粗体‸**", " "), "**粗体** ‸");
     assert_eq!(typed("*斜体‸*", " "), "*斜体* ‸");
     assert_eq!(typed("~~删除‸~~", " "), "~~删除~~ ‸");
-    assert_eq!(typed("**粗体‸**中文", " "), "**粗体** ‸中文", "后面紧跟汉字也一样");
+    assert_eq!(
+        typed("**粗体‸**中文", " "),
+        "**粗体** ‸中文",
+        "后面紧跟汉字也一样"
+    );
     assert_eq!(typed("***两层‸***", " "), "***两层*** ‸");
 }
 

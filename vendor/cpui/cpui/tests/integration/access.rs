@@ -19,7 +19,8 @@ struct Form {
 
 impl App for Form {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(300))
+            .children(|ui| {
             ui.heading("设置");
             ui.text("说明文字");
             ui.text_input(&mut self.name)
@@ -139,7 +140,13 @@ fn widgets_describe_their_role_name_and_state() {
         harness.only(Role::ProgressIndicator).node.numeric_value(),
         Some(0.25)
     );
-    assert!(harness.only(Role::Button).node.bounds().is_some_and(|b| b.x1 > b.x0));
+    assert!(
+        harness
+            .only(Role::Button)
+            .node
+            .bounds()
+            .is_some_and(|b| b.x1 > b.x0)
+    );
 }
 
 #[test]
@@ -207,7 +214,9 @@ fn a_closable_alert_reports_its_button_apart_from_a_press_on_it() {
     let mut harness = window(Page::default());
     let alert = |text: &str| {
         let mut alerts = harness.all(Role::Alert).into_iter();
-        alerts.find(|alert| alert.node.value() == Some(text)).unwrap()
+        alerts
+            .find(|alert| alert.node.value() == Some(text))
+            .unwrap()
     };
     let (plain, short, saved) = (alert("Plain"), alert("Short"), alert(LONG));
     let tall = |alert: &Element| alert.rect().h;
@@ -301,7 +310,8 @@ fn controls_are_named_by_their_aria_label() {
             ui.slider(&mut self.0, 0.0..=10.0).aria_label("音量");
             ui.progress(0.5).aria_label("进度");
             ui.number_input(&mut self.1, 0.0..=9.0).aria_label("席位");
-            ui.select(&mut self.2, &[(0, "苹果"), (1, "香蕉")]).aria_label("水果");
+            ui.select(&mut self.2, &[(0, "苹果"), (1, "香蕉")])
+                .aria_label("水果");
             ui.field("名字").children(|ui| {
                 ui.text_input(&mut self.3).aria_label("全名");
             });
@@ -417,7 +427,9 @@ fn focus_on_a_control_the_tree_leaves_out_falls_on_the_window() {
     struct Card;
     impl Widget for Card {
         fn show(self, ui: &mut Ui<'_>) -> Response {
-            let ((), response) = ui.container(Style::column().p(8)).children_with_response(|ui| {
+            let ((), response) = ui
+                .container(Style::column().p(8))
+                .children_with_response(|ui| {
                 ui.text_input(&mut String::new()).placeholder("Name");
             });
             response
@@ -473,7 +485,9 @@ impl App for Pair {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().gap(8).children(|ui| {
             for (i, value) in self.sliders.iter_mut().enumerate() {
-                ui.slider(value, 0.0..=10.0).step(1.0).aria_label(format!("Slider {i}"));
+                ui.slider(value, 0.0..=10.0)
+                    .step(1.0)
+                    .aria_label(format!("Slider {i}"));
             }
             for (i, text) in self.text.iter_mut().enumerate() {
                 ui.text_input(text).aria_label(format!("Text {i}"));
@@ -589,7 +603,9 @@ fn a_request_behind_a_dialog_an_earlier_one_opened_is_dropped() {
                 ui.open_dialog("confirm");
             }
             self.behind += u32::from(ui.button("Behind").clicked());
-            ui.dialog("confirm").title("Delete the file?").children(|ui| {
+            ui.dialog("confirm")
+                .title("Delete the file?")
+                .children(|ui| {
                 ui.text("It cannot be restored.");
             });
         }
@@ -622,7 +638,9 @@ fn controls_are_described_by_the_app_else_by_their_tooltip() {
             ui.combobox(&mut self.fruit, &[(0, "Pear")])
                 .aria_label("Fruit")
                 .aria_description("One a day");
-            ui.field("Name").description("As on the passport").children(|ui| {
+            ui.field("Name")
+                .description("As on the passport")
+                .children(|ui| {
                 ui.text_input(&mut self.name).tooltip("Your name");
             });
         }

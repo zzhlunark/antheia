@@ -155,10 +155,16 @@ impl<V: PartialEq> Widget for Radio<'_, V> {
         } else {
             ui.focus_order(id, node);
         }
-        ui.ctx.locals.insert(key, (group as Box<dyn std::any::Any>, pass));
+        ui.ctx
+            .locals
+            .insert(key, (group as Box<dyn std::any::Any>, pass));
         ui.leaf(
             // The ring goes around the circle, not the label.
-            Style::default().w(size).h(size).rounded(size / 2.0).focus_ring(&theme, ring),
+            Style::default()
+                .w(size)
+                .h(size)
+                .rounded(size / 2.0)
+                .focus_ring(&theme, ring),
             (0.0, 0.0),
             Content::Radio { on, hover },
         );

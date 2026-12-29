@@ -25,8 +25,11 @@ impl App for Search {
             ui.focus(search);
         }
         ui.text_input(&mut self.other);
-        self.search =
-            Some(ui.text_input(&mut self.query).disabled(self.search_disabled).response());
+        self.search = Some(
+            ui.text_input(&mut self.query)
+                .disabled(self.search_disabled)
+                .response(),
+        );
         if ui.shortcut_pressed(Shortcut::command('k')) {
             ui.copy_text(format_args!("copied {}", self.copied));
             self.copied += 1;
@@ -214,7 +217,12 @@ fn a_shrinking_window_keeps_the_focused_input_in_view() {
 fn a_pointer_press_does_not_scroll() {
     let mut harness = long();
     // Click the top edge of the partly visible input.
-    let i = harness.app.inputs.iter().position(|r| r.bottom() > 300.0).unwrap();
+    let i = harness
+        .app
+        .inputs
+        .iter()
+        .position(|r| r.bottom() > 300.0)
+        .unwrap();
     let before = harness.app.inputs[i];
     harness.move_to((before.x + 10.0, before.y + 4.0));
     harness.press();

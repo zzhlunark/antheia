@@ -60,7 +60,9 @@ impl Bidi {
         let entry = self.entry(text, dir);
         out.clear();
         out.extend_from_slice(&self.entries[entry].levels[range.clone()]);
-        let ink = text[range.clone()].trim_end_matches(char::is_whitespace).len();
+        let ink = text[range.clone()]
+            .trim_end_matches(char::is_whitespace)
+            .len();
         out[ink..].fill(Self::level(dir));
     }
 
@@ -75,7 +77,11 @@ impl Bidi {
             kept.read = frame;
             return entry;
         }
-        let entry = match self.entries.iter().position(|entry| entry.matches(text, dir)) {
+        let entry = match self
+            .entries
+            .iter()
+            .position(|entry| entry.matches(text, dir))
+        {
             Some(entry) => entry,
             None => {
                 let levels = BidiInfo::new(text, Some(Self::level(dir))).levels;

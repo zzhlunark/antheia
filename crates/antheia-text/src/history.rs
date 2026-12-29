@@ -120,7 +120,11 @@ impl History {
 
     fn trim(&mut self) {
         let bytes = |c: &Committed| -> usize {
-            c.forward.iter().chain(&c.inverse).map(|e| e.text.len()).sum()
+            c.forward
+                .iter()
+                .chain(&c.inverse)
+                .map(|e| e.text.len())
+                .sum()
         };
         let mut total: usize = self.done.iter().map(bytes).sum();
         while self.done.len() > 1 && (total > BUDGET || self.done.len() > MAX_STEPS) {
@@ -135,9 +139,12 @@ fn merge(last: &mut Committed, next: &Committed) -> bool {
     if last.kind != next.kind || last.kind == EditKind::Other {
         return false;
     }
-    let ([a], [b], [ai], [bi]) =
-        (&last.forward[..], &next.forward[..], &last.inverse[..], &next.inverse[..])
-    else {
+    let ([a], [b], [ai], [bi]) = (
+        &last.forward[..],
+        &next.forward[..],
+        &last.inverse[..],
+        &next.inverse[..],
+    ) else {
         return false;
     };
     let (a, ai) = (a.clone(), ai.clone());
@@ -147,8 +154,13 @@ fn merge(last: &mut Committed, next: &Committed) -> bool {
             // 空白之后的新词另起一步。
             let a_end = ai.range.end;
             let joins = b.range.is_empty() && a_end == b.range.start;
-            let word_break = a.text.ends_with(char::is_whitespace) && !b.text.starts_with(char::is_whitespace);
-            if !joins || b.text.contains('\n') || word_break || a.text.len() + b.text.len() > MERGE_MAX {
+            let word_break =
+                a.text.ends_with(char::is_whitespace) && !b.text.starts_with(char::is_whitespace);
+            if !joins
+                || b.text.contains('\n')
+                || word_break
+                || a.text.len() + b.text.len() > MERGE_MAX
+            {
                 return false;
             }
             let start = ai.range.start;

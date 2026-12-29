@@ -37,7 +37,8 @@ impl Stopwatch {
                 ui.open_window(Stopwatch::overlay(), options);
             }
             ui.switch(&mut self.locked, "Lock the overlay");
-            ui.text("While locked, clicks on the overlay go to what is behind it.").muted();
+            ui.text("While locked, clicks on the overlay go to what is behind it.")
+                .muted();
         });
     }
 
@@ -47,14 +48,29 @@ impl Stopwatch {
         self.position = ui.window_position().or(self.position);
         let tenths = self.started.elapsed().as_millis() / 100;
         let (minutes, seconds) = (tenths / 600, tenths / 10 % 60);
-        let bar = ui.row().fill().px(16).gap(8).items_center().rounded_full().bg_surface();
+        let bar = ui
+            .row()
+            .fill()
+            .px(16)
+            .gap(8)
+            .items_center()
+            .rounded_full()
+            .bg_surface();
         bar.bordered().drag_window().children(|ui| {
-            ui.text(format_args!("{minutes:02}:{seconds:02}.{}", tenths % 10)).mono();
+            ui.text(format_args!("{minutes:02}:{seconds:02}.{}", tenths % 10))
+                .mono();
             ui.spacer();
             if ui.button("Reset").small().ghost().clicked() {
                 self.started = Instant::now();
             }
-            if ui.button("Close").icon(IconName::Close).icon_only().small().ghost().clicked() {
+            if ui
+                .button("Close")
+                .icon(IconName::Close)
+                .icon_only()
+                .small()
+                .ghost()
+                .clicked()
+            {
                 ui.close_window();
             }
         });

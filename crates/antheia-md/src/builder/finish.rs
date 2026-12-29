@@ -4,7 +4,6 @@
 use super::*;
 
 impl Builder<'_> {
-
     pub(crate) fn start_link(&mut self, url: String) {
         let inline = self.inline();
         inline.links.push(url);
@@ -63,7 +62,12 @@ impl Builder<'_> {
         for i in 1..main {
             let prev_end = self.ranges[i - 1].end;
             if self.ranges[i].start < prev_end && matches!(self.root[i - 1], Block::Math(..)) {
-                let leaf = self.leaves.iter().map(|l| l.range.start).filter(|&s| s >= prev_end).min();
+                let leaf = self
+                    .leaves
+                    .iter()
+                    .map(|l| l.range.start)
+                    .filter(|&s| s >= prev_end)
+                    .min();
                 self.ranges[i].start = leaf.unwrap_or(prev_end).min(self.ranges[i].end);
             }
         }

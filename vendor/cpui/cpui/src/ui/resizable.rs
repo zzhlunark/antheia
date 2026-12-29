@@ -316,7 +316,9 @@ impl<'u, 'a> Resizable<'u, 'a> {
         let bar_node = ui.open(bar, Content::Box);
         ui.interactive(handle, bar_node);
         let line = Style::default().fill().rounded(theme.radius_sm);
-        let line = line.bg(theme.border.mix(theme.accent, glow)).focus_ring(&theme, ring);
+        let line = line
+            .bg(theme.border.mix(theme.accent, glow))
+            .focus_ring(&theme, ring);
         ui.open(line, Content::Box);
         ui.ctx.tree.close();
         ui.ctx.tree.close();

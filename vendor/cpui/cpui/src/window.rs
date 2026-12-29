@@ -685,7 +685,11 @@ pub enum Attention {
 /// ```
 impl HasWindowHandle for Ui<'_> {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        self.ctx.native.as_ref().ok_or(HandleError::Unavailable)?.window_handle()
+        self.ctx
+            .native
+            .as_ref()
+            .ok_or(HandleError::Unavailable)?
+            .window_handle()
     }
 }
 
@@ -693,6 +697,10 @@ impl HasWindowHandle for Ui<'_> {
 /// with it. Unavailable without a window.
 impl HasDisplayHandle for Ui<'_> {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
-        self.ctx.native.as_ref().ok_or(HandleError::Unavailable)?.display_handle()
+        self.ctx
+            .native
+            .as_ref()
+            .ok_or(HandleError::Unavailable)?
+            .display_handle()
     }
 }

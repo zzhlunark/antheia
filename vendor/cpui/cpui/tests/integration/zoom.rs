@@ -31,7 +31,10 @@ fn zoom_scales_the_layout_the_pointer_and_assistive_technology() {
     // The window keeps its size, so the interface has half the room.
     assert_eq!(harness.app.size, (200.0, 150.0));
     let tree = harness.ctx.accessibility();
-    let root = tree.nodes.iter().find(|(id, _)| *id == tree.tree.as_ref().unwrap().root);
+    let root = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == tree.tree.as_ref().unwrap().root);
     let scale = root.unwrap().1.transform().unwrap().as_coeffs();
     assert_eq!(scale, [2.0, 0.0, 0.0, 2.0, 0.0, 0.0]);
     harness.click(Role::Button, "Click");

@@ -279,7 +279,9 @@ impl Context {
             }
             let mut node = Node::new(a.role);
             let r = self.tree.window_rect(a.node as usize);
-            let r = (self.rects_of(a.id).map(|(_, full)| full)).filter(|_| a.own_rect).unwrap_or(r);
+            let r = (self.rects_of(a.id).map(|(_, full)| full))
+                .filter(|_| a.own_rect)
+                .unwrap_or(r);
             node.set_bounds(Rect {
                 x0: f64::from(r.x),
                 y0: f64::from(r.y),
@@ -494,7 +496,12 @@ impl Context {
     /// The role of the record that describes widget `id`, itself or through the widget whose
     /// part it is, if one does.
     pub(crate) fn role_of(&self, id: Id) -> Option<Role> {
-        let role = |id| self.access.iter().find(|access| access.is_of(id)).map(|a| a.role);
+        let role = |id| {
+            self.access
+                .iter()
+                .find(|access| access.is_of(id))
+                .map(|a| a.role)
+        };
         role(id).or_else(|| {
             let whole = (self.parts.iter().chain(&self.parts_before))
                 .find(|&&(_, part)| part == id)

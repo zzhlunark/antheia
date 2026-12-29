@@ -103,5 +103,9 @@ fn windows_build() -> u32 {
         csd: [0; 128],
     };
     // SAFETY: 结构体布局与 OSVERSIONINFOW 一致，大小已填好。
-    if unsafe { RtlGetVersion(&mut info) } == 0 { info.build } else { 0 }
+    if unsafe { RtlGetVersion(&mut info) } == 0 {
+        info.build
+    } else {
+        0
+    }
 }

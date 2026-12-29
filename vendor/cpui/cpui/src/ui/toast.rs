@@ -432,14 +432,19 @@ impl Drop for Toast<'_, '_> {
             }
         };
         let (title, description) = (self.title.clone(), self.description.clone());
-        let action = self.action.as_ref().map(|(label, key)| (label.clone(), *key));
+        let action = self
+            .action
+            .as_ref()
+            .map(|(label, key)| (label.clone(), *key));
         let strings = std::mem::take(&mut ctx.strings);
         let t = &mut ctx.toasts[index];
         t.title.clear();
-        t.title.push_str(&strings[title.start as usize..title.end as usize]);
+        t.title
+            .push_str(&strings[title.start as usize..title.end as usize]);
         t.description.clear();
         if let Some(d) = description {
-            t.description.push_str(&strings[d.start as usize..d.end as usize]);
+            t.description
+                .push_str(&strings[d.start as usize..d.end as usize]);
         }
         t.action = action.map(|(label, key)| {
             let mut text = t.action.take().map(|(s, _)| s).unwrap_or_default();
@@ -466,8 +471,7 @@ impl Ui<'_> {
         let focused = |t: &Entry| focus.is_some() && t.buttons.contains(&focus);
         // The pointer on the stack, or focus in it, opens it and stops the timers. The stack is
         // the toasts and the gaps between them.
-        let around =
-            (self.ctx.toasts.iter())
+        let around = (self.ctx.toasts.iter())
                 .filter_map(|t| self.ctx.full_rect_of(t.id))
                 .reduce(|a, b| {
                     let (x, y) = (a.x.min(b.x), a.y.min(b.y));
@@ -478,7 +482,9 @@ impl Ui<'_> {
                         a.bottom().max(b.bottom()) - y,
                     )
                 });
-        let on_stack = pointer.zip(around).is_some_and(|((x, y), r)| r.contains(x, y));
+        let on_stack = pointer
+            .zip(around)
+            .is_some_and(|((x, y), r)| r.contains(x, y));
         let paused = on_stack || self.ctx.toasts.iter().any(focused);
         // Escape closes the toast holding focus.
         if self.ctx.input.keys.contains(&Key::Escape)
@@ -583,7 +589,8 @@ impl Ui<'_> {
                 let show = !entry.closing && entry.shows;
                 let target = if show { 1.0 } else { 0.0 };
                 let shown =
-                    ui.ctx.animate_slower_effect(entry.id, 0, target, REVEAL, MotionEffect::Popup);
+                    ui.ctx
+                        .animate_slower_effect(entry.id, 0, target, REVEAL, MotionEffect::Popup);
                 entry.opacity = shown;
                 if shown <= 0.0 && !show {
                     continue;
@@ -595,9 +602,11 @@ impl Ui<'_> {
                     false => (-ENTER, 0.0, entry.place.2),
                 };
                 let offset =
-                    ui.ctx.animate_length_effect(entry.id, 1, offset, REVEAL, MotionEffect::Popup);
+                    ui.ctx
+                        .animate_length_effect(entry.id, 1, offset, REVEAL, MotionEffect::Popup);
                 let inset =
-                    ui.ctx.animate_length_effect(entry.id, 3, inset, REVEAL, MotionEffect::Popup);
+                    ui.ctx
+                        .animate_length_effect(entry.id, 3, inset, REVEAL, MotionEffect::Popup);
                 let height = match measured {
                     true => ui.ctx.animate_length_effect(
                         entry.id,
@@ -672,7 +681,10 @@ impl Ui<'_> {
         let title = self.push_text(&entry.title);
         let description =
             (!entry.description.is_empty()).then(|| self.push_text(&entry.description));
-        let action = entry.action.as_ref().map(|(label, key)| (self.push_text(label), *key));
+        let action = entry
+            .action
+            .as_ref()
+            .map(|(label, key)| (self.push_text(label), *key));
         let fg = entry.tone.colors(&t).1;
         entry.buttons = [None; 2];
         self.nested(entry.id, |ui| {
@@ -700,8 +712,12 @@ impl Ui<'_> {
         // The close button sits on the corner, and shows while the pointer or focus is on the
         // toast.
         let leads = card.content >= 0.5;
-        let reveal = self.ctx.animate(entry.id, 5, f32::from(leads && (over || focused)));
-        let corner = Style::default().offset(w - CLOSE + CLOSE_OUT, -CLOSE_OUT).opacity(reveal);
+        let reveal = self
+            .ctx
+            .animate(entry.id, 5, f32::from(leads && (over || focused)));
+        let corner = Style::default()
+            .offset(w - CLOSE + CLOSE_OUT, -CLOSE_OUT)
+            .opacity(reveal);
         self.open(corner, crate::element::Content::Box);
         // A small round button of its own: a regular one would be too heavy on a corner. An id of
         // its own keeps it apart from the action button, with or without an action.

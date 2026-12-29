@@ -8,12 +8,7 @@ use super::*;
 fn highlight_bg_carries_body_text_in_both_appearances() {
     for t in [&DARK, &LIGHT] {
         let r = t.text.contrast(t.highlight);
-        assert!(
-            r >= 4.5,
-            "{}: 正文压在高亮底色上只有 {:.2}:1",
-            t.name,
-            r
-        );
+        assert!(r >= 4.5, "{}: 正文压在高亮底色上只有 {:.2}:1", t.name, r);
     }
 }
 

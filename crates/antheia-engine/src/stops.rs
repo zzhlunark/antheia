@@ -35,7 +35,10 @@ pub(crate) fn frame_len(line: &str) -> usize {
         let rest = &line[at..];
         let body = rest.trim_start_matches([' ', '\t']);
         at += rest.len() - body.len();
-        at += body.bytes().take_while(|b| b.is_ascii_digit() || matches!(b, b'-' | b'*' | b'+' | b'.' | b')')).count();
+        at += body
+            .bytes()
+            .take_while(|b| b.is_ascii_digit() || matches!(b, b'-' | b'*' | b'+' | b'.' | b')'))
+            .count();
         skip_space(&mut at);
         let tail = &line[at..];
         if let Some(t) = ["[ ]", "[x]", "[X]"].iter().find(|t| tail.starts_with(**t))
@@ -56,15 +59,23 @@ impl Engine {
         let line = b.line_range(b.line_of(at));
         let shown = self.laid().and_then(|l| {
             let (_, y, h) = l.point_of(at)?;
-            l.hit(if forward { f32::MAX } else { f32::MIN }, y + h / 2.0)?.source
+            l.hit(if forward { f32::MAX } else { f32::MIN }, y + h / 2.0)?
+                .source
         });
-        let mut edge = shown.filter(|s| line.contains(s) || *s == line.end).unwrap_or(if forward { line.end } else { line.start });
+        let mut edge = shown
+            .filter(|s| line.contains(s) || *s == line.end)
+            .unwrap_or(if forward { line.end } else { line.start });
         if !forward && self.stops_apply() && self.live_leaf().is_none_or(|l| l.prose) {
             let text = b.slice(line.clone()).into_owned();
             let frame = frame_len(&text);
             let rest = &text[frame..];
             let hashes = rest.bytes().take_while(|&c| c == b'#').count();
-            let heading = if (1..=6).contains(&hashes) && rest.as_bytes().get(hashes) == Some(&b' ') { hashes + 1 } else { 0 };
+            let heading = if (1..=6).contains(&hashes) && rest.as_bytes().get(hashes) == Some(&b' ')
+            {
+                hashes + 1
+            } else {
+                0
+            };
             edge = edge.max(line.start + frame + heading);
         }
         edge
@@ -91,7 +102,9 @@ impl Engine {
             && (at < l.range.end || at == l.range.end && !b.slice(l.range.clone()).ends_with('\n'))
         {
             // 表格只能停在格子里，不停在 `|`、分隔行上。
-            return !l.table || antheia_md::cell_caret::cell_at(&b.slice(l.range.clone()), at - l.range.start).is_some();
+            return !l.table
+                || antheia_md::cell_caret::cell_at(&b.slice(l.range.clone()), at - l.range.start)
+                    .is_some();
         }
         let line = b.line_range(b.line_of(at));
         let text = b.slice(line.clone());
@@ -115,8 +128,15 @@ impl Engine {
             return at;
         }
         let b = self.buffer();
-        let k = self.parsed().leaves.partition_point(|l| l.range.start <= at);
-        if let Some(l) = k.checked_sub(1).map(|k| &self.parsed().leaves[k]).filter(|l| l.table && at < l.range.end) {
+        let k = self
+            .parsed()
+            .leaves
+            .partition_point(|l| l.range.start <= at);
+        if let Some(l) = k
+            .checked_sub(1)
+            .map(|k| &self.parsed().leaves[k])
+            .filter(|l| l.table && at < l.range.end)
+        {
             use antheia_md::cell_caret::{Move, step};
             let text = b.slice(l.range.clone()).into_owned();
             if let Move::To(p) = step(&text, at - l.range.start, forward != Some(false)) {
@@ -165,9 +185,14 @@ impl Engine {
     pub(crate) fn settle_selection(&mut self, forward: Option<bool>) {
         let sel = self.buffer().selection();
         let head = self.to_stop(sel.head, forward);
-        let anchor = if sel.is_empty() { head } else { self.to_stop(sel.anchor, forward) };
+        let anchor = if sel.is_empty() {
+            head
+        } else {
+            self.to_stop(sel.anchor, forward)
+        };
         if head != sel.head || anchor != sel.anchor {
-            self.buffer_mut().set_selection(Selection::new(anchor, head));
+            self.buffer_mut()
+                .set_selection(Selection::new(anchor, head));
         }
     }
 }

@@ -4,7 +4,13 @@ use super::*;
 
 impl Math<'_, '_, '_> {
     /// 排上下标：`base` 后面接上标 `sup`、下标 `sub`。
-    pub(super) fn scripts(&mut self, base: &Node, sup: Option<&Node>, sub: Option<&Node>, env: Env) -> Laid {
+    pub(super) fn scripts(
+        &mut self,
+        base: &Node,
+        sup: Option<&Node>,
+        sub: Option<&Node>,
+        env: Env,
+    ) -> Laid {
         // 大运算符、`\overbrace` 这类的上下标放在正上下方。
         let stacked = match base {
             Node::Op(_, _, limits) => limits.unwrap_or(env.level == Level::Display),
@@ -289,5 +295,4 @@ impl Math<'_, '_, '_> {
         }
         Laid::new(out, Class::Ord)
     }
-
 }

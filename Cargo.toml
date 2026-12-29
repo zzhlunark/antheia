@@ -8,6 +8,7 @@ members = [
     "crates/antheia-view",
     "crates/antheia-export",
     "crates/antheia-media",
+    "crates/antheia-card",
     "crates/antheia-theme",
     "crates/antheia-io",
     "crates/antheia-app",

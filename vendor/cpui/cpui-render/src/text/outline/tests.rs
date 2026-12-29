@@ -43,7 +43,9 @@ fn built_in_fonts_give_outlines_at_their_own_weights() {
     let inter = [FontSpec::Bytes(INTER), FontSpec::Bytes(INTER_SEMIBOLD)];
     let inter = OutlineFont::new(&inter);
     let regular = fonts.glyph(inter, 'A').expect("Inter has A");
-    let bold = fonts.glyph(inter.bold(), 'A').expect("Inter SemiBold has A");
+    let bold = fonts
+        .glyph(inter.bold(), 'A')
+        .expect("Inter SemiBold has A");
     assert!(
         bold.advance > regular.advance,
         "{} {}",
@@ -67,7 +69,11 @@ fn nearby_weights_share_a_face() {
     let fonts = OutlineFonts::new();
     let inter = [FontSpec::Bytes(INTER)];
     for weight in 380..=420 {
-        assert!(fonts.glyph(OutlineFont::new(&inter).weight(FontWeight(weight)), 'a').is_some());
+        assert!(
+            fonts
+                .glyph(OutlineFont::new(&inter).weight(FontWeight(weight)), 'a')
+                .is_some()
+        );
     }
     let inner = fonts.inner.lock().unwrap();
     assert_eq!((inner.lookup.len(), inner.faces.len()), (1, 1));

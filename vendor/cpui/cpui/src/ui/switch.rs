@@ -125,7 +125,11 @@ impl Widget for Switch<'_> {
         }
         let track = ui.leaf(
             // The ring goes around the track, not the label.
-            Style::default().w(TRACK_WIDTH).h(20).rounded(10).focus_ring(&theme, ring),
+            Style::default()
+                .w(TRACK_WIDTH)
+                .h(20)
+                .rounded(10)
+                .focus_ring(&theme, ring),
             (0.0, 0.0),
             Content::Switch {
                 on,

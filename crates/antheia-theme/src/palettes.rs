@@ -268,7 +268,13 @@ pub static DARK: Theme = Theme {
         code_scale: 0.875,
         inline_code_scale: 0.9,
     },
-    spacing: Spacing { xs: 4.0, sm: 8.0, md: 14.0, lg: 22.0, xl: 36.0 },
+    spacing: Spacing {
+        xs: 4.0,
+        sm: 8.0,
+        md: 14.0,
+        lg: 22.0,
+        xl: 36.0,
+    },
 
     radius_sm: 4.0,
     radius_md: 8.0,
@@ -430,7 +436,13 @@ pub static LIGHT: Theme = Theme {
         code_scale: 0.875,
         inline_code_scale: 0.9,
     },
-    spacing: Spacing { xs: 4.0, sm: 8.0, md: 14.0, lg: 22.0, xl: 36.0 },
+    spacing: Spacing {
+        xs: 4.0,
+        sm: 8.0,
+        md: 14.0,
+        lg: 22.0,
+        xl: 36.0,
+    },
 
     radius_sm: 4.0,
     radius_md: 8.0,

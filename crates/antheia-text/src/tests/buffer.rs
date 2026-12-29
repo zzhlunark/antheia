@@ -3,7 +3,12 @@ use crate::*;
 #[test]
 fn apply_reports_ranges_and_bumps_generation() {
     let mut b = Buffer::new("hello world");
-    let a = b.apply(Transaction::single(Edit::replace(6..11, "rust")), EditKind::Other).unwrap();
+    let a = b
+        .apply(
+            Transaction::single(Edit::replace(6..11, "rust")),
+            EditKind::Other,
+        )
+        .unwrap();
     assert_eq!(b.text(), "hello rust");
     assert_eq!(a.old, 6..11);
     assert_eq!(a.new, 6..10);
@@ -40,7 +45,11 @@ fn invalid_transactions_do_not_mutate_buffer_or_history() {
         Transaction::single(Edit::insert(2, "x")),
         Transaction::single(Edit::insert(100, "x")),
         Transaction::single(Edit::replace(3..2, "x")),
-        Transaction::new(vec![Edit::delete(0..10), Edit::delete(2..3), Edit::delete(4..5)]),
+        Transaction::new(vec![
+            Edit::delete(0..10),
+            Edit::delete(2..3),
+            Edit::delete(4..5),
+        ]),
     ] {
         assert!(b.try_apply(tx, EditKind::Other).is_err());
         assert_eq!(b.text(), text);

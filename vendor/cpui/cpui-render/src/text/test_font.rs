@@ -56,7 +56,10 @@ pub(crate) fn font_with_glyphs(family: &str, glyphs: &[(char, u16, [i16; 4])]) -
         typographic_family: Some(family),
         typographic_subfamily: Some("Regular"),
     };
-    let entries: Vec<_> = glyphs.iter().map(|&(c, adv, r)| (c, adv, Some(r))).collect();
+    let entries: Vec<_> = glyphs
+        .iter()
+        .map(|&(c, adv, r)| (c, adv, Some(r)))
+        .collect();
     build(&names, 400, false, &entries, &[])
 }
 
@@ -75,7 +78,10 @@ pub(crate) fn font_with_substitution(
         typographic_family: Some(family),
         typographic_subfamily: Some("Regular"),
     };
-    let entries: Vec<_> = glyphs.iter().map(|&(c, adv, r)| (c, adv, Some(r))).collect();
+    let entries: Vec<_> = glyphs
+        .iter()
+        .map(|&(c, adv, r)| (c, adv, Some(r)))
+        .collect();
     let mut chars: Vec<char> = entries.iter().map(|&(c, ..)| c).collect();
     chars.sort_unstable();
     let id = |c: char| chars.binary_search(&c).unwrap() as u16 + 1;
@@ -485,7 +491,12 @@ fn font_tables(
     // `.notdef`, then one glyph per character in codepoint order.
     let count = sorted.len() as u16 + 1;
     let (glyf_table, loca_table) = glyf_and_loca(&sorted);
-    let max_advance = sorted.iter().map(|&(_, a, _)| a).max().unwrap_or(500).max(500);
+    let max_advance = sorted
+        .iter()
+        .map(|&(_, a, _)| a)
+        .max()
+        .unwrap_or(500)
+        .max(500);
     let mut tables: Vec<(&[u8; 4], Vec<u8>)> = vec![
         (b"OS/2", os2(weight, bold, italic)),
         (b"cmap", cmap(&chars)),
@@ -578,7 +589,10 @@ fn gsub(feature: &[u8; 4], from: u16, to: u16) -> Vec<u8> {
 /// Builds a horizontal format 0 `kern` subtable.
 fn kern(chars: &[char], pairs: &[(char, char, i16)]) -> Vec<u8> {
     let id = |c| chars.binary_search(&c).unwrap() as u16 + 1;
-    let mut pairs: Vec<_> = pairs.iter().map(|&(a, b, value)| (id(a), id(b), value)).collect();
+    let mut pairs: Vec<_> = pairs
+        .iter()
+        .map(|&(a, b, value)| (id(a), id(b), value))
+        .collect();
     pairs.sort_unstable();
     let count = pairs.len() as u16;
     let selector = count.ilog2() as u16;
@@ -825,7 +839,10 @@ fn cmap(chars: &[char]) -> Vec<u8> {
 fn name(names: &Names<'_>) -> Vec<u8> {
     let (family, subfamily) = (names.family, names.subfamily);
     let full = format!("{family} {subfamily}");
-    let postscript: String = family.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let postscript: String = family
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
     let postscript = format!("{postscript}-{subfamily}");
     let mut entries = vec![
         (1u16, family),

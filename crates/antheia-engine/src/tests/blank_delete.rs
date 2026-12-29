@@ -119,19 +119,35 @@ fn backspace_removes_the_row_added_before_a_block() {
         e.backspace();
         assert_eq!(e.buffer().text(), text);
         assert_eq!(e.buffer().selection().head, at);
-        assert_eq!(e.history().undo_len(), 2, "Enter 与 Backspace 各是一笔编辑：{prefix:?}");
+        assert_eq!(
+            e.history().undo_len(),
+            2,
+            "Enter 与 Backspace 各是一笔编辑：{prefix:?}"
+        );
 
         e.undo();
-        assert_eq!(e.buffer().text(), format!("{prefix}\n\n下文"), "undo Backspace：{prefix:?}");
+        assert_eq!(
+            e.buffer().text(),
+            format!("{prefix}\n\n下文"),
+            "undo Backspace：{prefix:?}"
+        );
         e.redo();
         assert_eq!(e.buffer().text(), text, "redo Backspace：{prefix:?}");
         e.undo();
-        assert_eq!(e.buffer().text(), format!("{prefix}\n\n下文"), "undo Backspace：{prefix:?}");
+        assert_eq!(
+            e.buffer().text(),
+            format!("{prefix}\n\n下文"),
+            "undo Backspace：{prefix:?}"
+        );
         e.undo();
         assert_eq!(e.buffer().text(), text, "undo Enter：{prefix:?}");
         e.redo();
         e.redo();
-        assert_eq!(e.buffer().text(), text, "redo Enter 与 Backspace：{prefix:?}");
+        assert_eq!(
+            e.buffer().text(),
+            text,
+            "redo Enter 与 Backspace：{prefix:?}"
+        );
     }
 }
 
@@ -147,11 +163,7 @@ fn whitespace_only_row_boundary_deletes_preserve_other_whitespace() {
 
 #[test]
 fn blank_rows_before_late_ordered_lists_delete_exactly_one_lf() {
-    for text in [
-        "上文\n\n3. 下文",
-        "上文\n\n23) 下文",
-        "上文\n\n\n3. 下文",
-    ] {
+    for text in ["上文\n\n3. 下文", "上文\n\n23) 下文", "上文\n\n\n3. 下文"] {
         let caret = text.find("\n\n").unwrap() + 1;
         assert_one_newline_and_history(text, caret, false, false);
         assert_one_newline_and_history(text, caret, true, false);
@@ -191,16 +203,31 @@ fn blank_row_deletion_preserves_table_and_following_paragraph() {
     backspace.backspace();
     assert_eq!(backspace.buffer().text(), format!("{TABLE}\n\n下文"));
     assert_eq!(backspace.parsed().blocks.len(), 2);
-    assert!(matches!(backspace.parsed().blocks[0], antheia_md::Block::Table(..)));
-    assert!(matches!(backspace.parsed().blocks[1], antheia_md::Block::Paragraph(..)));
+    assert!(matches!(
+        backspace.parsed().blocks[0],
+        antheia_md::Block::Table(..)
+    ));
+    assert!(matches!(
+        backspace.parsed().blocks[1],
+        antheia_md::Block::Paragraph(..)
+    ));
 
     let mut delete_forward = open(&text, first_blank);
     delete_forward.delete_forward();
     assert_eq!(delete_forward.buffer().text(), format!("{TABLE}\n\n下文"));
     assert_eq!(delete_forward.parsed().blocks.len(), 2);
-    assert!(matches!(delete_forward.parsed().blocks[0], antheia_md::Block::Table(..)));
-    assert!(matches!(delete_forward.parsed().blocks[1], antheia_md::Block::Paragraph(..)));
-    assert_eq!(**delete_forward.parsed(), crate::parse::full(delete_forward.buffer()));
+    assert!(matches!(
+        delete_forward.parsed().blocks[0],
+        antheia_md::Block::Table(..)
+    ));
+    assert!(matches!(
+        delete_forward.parsed().blocks[1],
+        antheia_md::Block::Paragraph(..)
+    ));
+    assert_eq!(
+        **delete_forward.parsed(),
+        crate::parse::full(delete_forward.buffer())
+    );
 }
 
 #[test]
@@ -276,15 +303,31 @@ fn backspace_at_the_start_of_a_paragraph_removes_one_blank_separator_at_a_time()
         engine.backspace();
 
         assert_eq!(engine.buffer().text(), "甲乙\n丙丁", "source={source}");
-        assert_eq!(engine.buffer().selection().head, "甲乙\n".len(), "source={source}");
+        assert_eq!(
+            engine.buffer().selection().head,
+            "甲乙\n".len(),
+            "source={source}"
+        );
         assert_eq!(**engine.parsed(), crate::parse::full(engine.buffer()));
         engine.backspace();
         assert_eq!(engine.buffer().text(), "甲乙丙丁", "source={source}");
-        assert_eq!(engine.buffer().selection().head, "甲乙".len(), "source={source}");
+        assert_eq!(
+            engine.buffer().selection().head,
+            "甲乙".len(),
+            "source={source}"
+        );
 
         engine.undo();
-        assert_eq!(engine.buffer().text(), text, "adjacent Backspaces share the existing undo group, source={source}");
-        assert_eq!(engine.buffer().selection().head, first_caret, "source={source}");
+        assert_eq!(
+            engine.buffer().text(),
+            text,
+            "adjacent Backspaces share the existing undo group, source={source}"
+        );
+        assert_eq!(
+            engine.buffer().selection().head,
+            first_caret,
+            "source={source}"
+        );
         engine.redo();
         assert_eq!(engine.buffer().text(), "甲乙丙丁", "source={source}");
     }
@@ -300,8 +343,16 @@ fn backspace_at_a_paragraph_start_removes_only_the_preceding_newline() {
 
         engine.backspace();
 
-        assert_eq!(engine.buffer().text(), "上文\n下文\n3. 后续", "source={source}");
-        assert_eq!(engine.buffer().selection().head, "上文\n".len(), "source={source}");
+        assert_eq!(
+            engine.buffer().text(),
+            "上文\n下文\n3. 后续",
+            "source={source}"
+        );
+        assert_eq!(
+            engine.buffer().selection().head,
+            "上文\n".len(),
+            "source={source}"
+        );
         assert_eq!(**engine.parsed(), crate::parse::full(engine.buffer()));
     }
 }

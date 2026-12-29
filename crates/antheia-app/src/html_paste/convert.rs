@@ -215,7 +215,10 @@ pub(crate) fn skip_element(html: &str, from: usize, name: &str) -> usize {
         Some(k) => {
             let at = from + k;
             // 再跳过闭合标签的 `>`
-            html[at..].find('>').map(|e| at + e + 1).unwrap_or(html.len())
+            html[at..]
+                .find('>')
+                .map(|e| at + e + 1)
+                .unwrap_or(html.len())
         }
         None => html.len(),
     }
@@ -227,7 +230,10 @@ pub(crate) fn skip_to_close(out: &mut String, html: &str, from: usize, name: &st
     let (body, after) = match html[from..].to_ascii_lowercase().find(&close) {
         Some(k) => {
             let at = from + k;
-            let after = html[at..].find('>').map(|e| at + e + 1).unwrap_or(html.len());
+            let after = html[at..]
+                .find('>')
+                .map(|e| at + e + 1)
+                .unwrap_or(html.len());
             (&html[from..at], after)
         }
         None => (&html[from..], html.len()),
@@ -285,7 +291,10 @@ pub(crate) fn link_inner(html: &str, from: usize) -> (&str, usize) {
     match lower[from..].find("</a") {
         Some(k) => {
             let at = from + k;
-            let after = html[at..].find('>').map(|e| at + e + 1).unwrap_or(html.len());
+            let after = html[at..]
+                .find('>')
+                .map(|e| at + e + 1)
+                .unwrap_or(html.len());
             (&html[from..at], after)
         }
         None => (&html[from..], html.len()),

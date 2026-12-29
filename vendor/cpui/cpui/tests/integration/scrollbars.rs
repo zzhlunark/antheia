@@ -30,7 +30,12 @@ impl App for Rows {
             });
         };
         let area = if self.list {
-            let mut list = ui.list(30).row_height(40).w(200).h(100).scrollbar(self.show);
+            let mut list = ui
+                .list(30)
+                .row_height(40)
+                .w(200)
+                .h(100)
+                .scrollbar(self.show);
             if self.gutter {
                 list = list.scrollbar_gutter();
             }
@@ -42,7 +47,8 @@ impl App for Rows {
             let area = ui.scroll().w(200).h(100).scrollbar(self.show);
             let area = area.when(self.gutter, |a| a.scrollbar_gutter());
             let area = area.when(self.snap, |a| a.snap_start());
-            area.children_with_response(|ui| (0..30).for_each(|n| row(ui, n))).1
+            area.children_with_response(|ui| (0..30).for_each(|n| row(ui, n)))
+                .1
         };
         if let Some(offset) = self.set.take() {
             ui.set_scroll_offset(&area, offset);
@@ -129,8 +135,14 @@ fn scrollbars_show_as_asked_and_a_gutter_keeps_the_far_edge_clear() {
 
     // The buttons end before the bar, whether it shows or not.
     let mut kept = rows(Scrollbar::Hover, true);
-    let edge =
-        |harness: &Harness<Rows>| harness.get(Role::Button, "Remove 0").node.bounds().unwrap().x1;
+    let edge = |harness: &Harness<Rows>| {
+        harness
+            .get(Role::Button, "Remove 0")
+            .node
+            .bounds()
+            .unwrap()
+            .x1
+    };
     let outside = edge(&kept);
     assert!(thumb_shown(&mut kept, (196.0, 40.0)));
     assert_eq!(edge(&kept), outside);
@@ -221,7 +233,8 @@ impl App for Tiles {
         }
         self.offset = ui.scroll_offset(&area.1);
         self.area = Some(area.1);
-        ui.overlay_for(&area.1, cpui::Place::Below(area.1.rect())).children(|ui| {
+        ui.overlay_for(&area.1, cpui::Place::Below(area.1.rect()))
+            .children(|ui| {
             ui.text("Tiles hint");
         });
     }

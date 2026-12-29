@@ -102,7 +102,9 @@ impl Context {
         } else if state.row > 0.0 {
             let row = state.row;
             let last = ((state.extent / row).round() - 1.0).max(0.0);
-            let k = ((offset + part * (view - row)) / row).round().clamp(0.0, last);
+            let k = ((offset + part * (view - row)) / row)
+                .round()
+                .clamp(0.0, last);
             let point = k * row + part * (row - view);
             ends.into_iter().chain([point]).min_by(nearest)
         } else {

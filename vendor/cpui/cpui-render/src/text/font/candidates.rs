@@ -75,7 +75,11 @@ impl Han {
     /// The forms read in the language `tag`, such as `zh-Hant-HK` or `ja_JP.UTF-8`; `None` for
     /// a language written without Han characters.
     fn of(tag: &str) -> Option<Han> {
-        let tag = tag.split(['.', '@']).next()?.to_ascii_lowercase().replace('_', "-");
+        let tag = tag
+            .split(['.', '@'])
+            .next()?
+            .to_ascii_lowercase()
+            .replace('_', "-");
         let mut subtags = tag.split('-');
         let language = subtags.next()?;
         let has = |wanted: &str| subtags.clone().any(|subtag| subtag == wanted);

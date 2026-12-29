@@ -49,11 +49,8 @@ fn encoding_round_trips_through_write() {
         ("繁體中文測試這是一段夠長的文字", Encoding::Big5),
         ("これは日本語のテストです。十分な長さ", Encoding::ShiftJis),
     ] {
-        let dir = std::env::temp_dir().join(format!(
-            "antheia-enc-{}-{:?}",
-            std::process::id(),
-            want
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("antheia-enc-{}-{:?}", std::process::id(), want));
         let _ = fs::create_dir_all(&dir);
         let p = dir.join("t.md");
         write_atomic_encoded(&p, text, want).expect("写入应当成功");

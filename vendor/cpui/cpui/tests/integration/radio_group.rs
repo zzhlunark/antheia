@@ -196,7 +196,9 @@ struct Settings {
 
 impl App for Settings {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.segmented(&mut self.mode).aria_label("Mode").children(|group| {
+        ui.segmented(&mut self.mode)
+            .aria_label("Mode")
+            .children(|group| {
             group.item(0, "Off");
             group.item(1, "Native");
             group.item(2, "English").disabled(true);
@@ -296,7 +298,12 @@ fn a_radio_group_is_one_named_group_of_radios_that_reports_a_choice() {
     assert_eq!(group.children().len(), 3);
     let billing = harness.get(Role::RadioGroup, "Billing").node;
     let top = |harness: &Harness<Plans>, label: &str| {
-        harness.get(Role::RadioButton, label).node.bounds().unwrap().y0
+        harness
+            .get(Role::RadioButton, label)
+            .node
+            .bounds()
+            .unwrap()
+            .y0
     };
     assert_eq!(top(&harness, "Monthly"), top(&harness, "Yearly"), "a row");
     assert_ne!(top(&harness, "Free"), top(&harness, "Pro"), "a column");

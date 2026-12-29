@@ -49,7 +49,9 @@ impl Later {
 
 impl fmt::Debug for Later {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Later").field("count", &self.count).finish_non_exhaustive()
+        f.debug_struct("Later")
+            .field("count", &self.count)
+            .finish_non_exhaustive()
     }
 }
 

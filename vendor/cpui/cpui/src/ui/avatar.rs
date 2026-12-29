@@ -218,7 +218,9 @@ fn initials(name: &str) -> (Option<char>, Option<char>) {
             None => (last, None),
         };
     }
-    let mut words = name.split_whitespace().filter_map(|word| word.chars().next());
+    let mut words = name
+        .split_whitespace()
+        .filter_map(|word| word.chars().next());
     (words.next(), words.next())
 }
 
@@ -403,7 +405,10 @@ impl<'a> AvatarGroup<'_, 'a> {
             let size = group.size;
             ui.open(disc(size + 2.0 * RING).bg(t.background), Content::Box);
             ui.open(disc(size).bg(t.muted), Content::Box);
-            let text = ui.widget_text(format_args!("+{rest}")).text_px(size * 0.36).font_medium();
+            let text = ui
+                .widget_text(format_args!("+{rest}"))
+                .text_px(size * 0.36)
+                .font_medium();
             text.text_color(t.muted_foreground);
             ui.ctx.tree.close();
             ui.ctx.tree.close();

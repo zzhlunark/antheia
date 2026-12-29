@@ -82,9 +82,15 @@ impl Workbench {
         let caret = ed.engine.buffer().selection();
         let n = f.hits.len();
         f.current = if back {
-            f.hits.iter().rposition(|r| r.end < caret.end()).unwrap_or(n - 1)
+            f.hits
+                .iter()
+                .rposition(|r| r.end < caret.end())
+                .unwrap_or(n - 1)
         } else {
-            f.hits.iter().position(|r| r.start > caret.start()).unwrap_or(0)
+            f.hits
+                .iter()
+                .position(|r| r.start > caret.start())
+                .unwrap_or(0)
         };
         ed.select_range(f.hits[f.current].clone());
     }
@@ -143,7 +149,11 @@ impl Workbench {
         let t = self.theme.clone();
         let area = ui.available_width();
         let Some(f) = self.find.as_mut() else { return };
-        let count = if f.hits.is_empty() { "无结果".to_string() } else { format!("{}/{}", f.current + 1, f.hits.len()) };
+        let count = if f.hits.is_empty() {
+            "无结果".to_string()
+        } else {
+            format!("{}/{}", f.current + 1, f.hits.len())
+        };
         let mut act = None;
         let k = super::controls::appear(ui, "find-in");
         let _ = area;
@@ -160,15 +170,27 @@ impl Workbench {
             .shadow_lg()
             .children(|ui| {
                 ui.row().gap(6).items_center().children(|ui| {
-                    let q = ui.text_input(&mut f.query).placeholder("查找").w(220).response();
+                    let q = ui
+                        .text_input(&mut f.query)
+                        .placeholder("查找")
+                        .w(220)
+                        .response();
                     if std::mem::take(&mut f.focus) {
                         ui.focus(&q);
                     }
                     if q.focused() {
                         f.in_with = false;
                     }
-                    ui.text(&count).text_size(12).text_color(rgb(t.text_faint)).w(56);
-                    for (label, what) in [(if f.case { "Aa ✓" } else { "Aa" }, 0), ("↑", 1), ("↓", 2), ("✕", 3)] {
+                    ui.text(&count)
+                        .text_size(12)
+                        .text_color(rgb(t.text_faint))
+                        .w(56);
+                    for (label, what) in [
+                        (if f.case { "Aa ✓" } else { "Aa" }, 0),
+                        ("↑", 1),
+                        ("↓", 2),
+                        ("✕", 3),
+                    ] {
                         if text_button(ui, &t, label) {
                             act = Some(what);
                         }
@@ -176,7 +198,11 @@ impl Workbench {
                 });
                 if f.replace {
                     ui.row().gap(6).items_center().children(|ui| {
-                        let w = ui.text_input(&mut f.with).placeholder("替换为").w(220).response();
+                        let w = ui
+                            .text_input(&mut f.with)
+                            .placeholder("替换为")
+                            .w(220)
+                            .response();
                         if w.focused() {
                             f.in_with = true;
                         }
@@ -209,7 +235,13 @@ impl Workbench {
 /// 面板里的文字按钮。
 fn text_button(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str) -> bool {
     let h = hover(t);
-    let (_, r) = ui.row().px(8).py(3).rounded(5).hover(move |s| s.bg(h)).children_with_response(|ui| {
+    let (_, r) = ui
+        .row()
+        .px(8)
+        .py(3)
+        .rounded(5)
+        .hover(move |s| s.bg(h))
+        .children_with_response(|ui| {
         ui.text(label).text_size(12.5).text_color(rgb(t.text_muted));
     });
     r.clicked()
@@ -222,16 +254,25 @@ fn search(text: &str, query: &str, case: bool) -> Vec<Range<usize>> {
     let (hay, needle) = if case {
         (Cow::Borrowed(text), Cow::Borrowed(query))
     } else {
-        (Cow::Owned(text.to_ascii_lowercase()), Cow::Owned(query.to_ascii_lowercase()))
+        (
+            Cow::Owned(text.to_ascii_lowercase()),
+            Cow::Owned(query.to_ascii_lowercase()),
+        )
     };
-    hay.match_indices(needle.as_ref()).take(MAX_HITS).map(|(i, m)| i..i + m.len()).collect()
+    hay.match_indices(needle.as_ref())
+        .take(MAX_HITS)
+        .map(|(i, m)| i..i + m.len())
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn search_folds_ascii_case_only() {
-        assert_eq!(super::search("Ab ab 中文AB", "ab", false), vec![0..2, 3..5, 12..14]);
+        assert_eq!(
+            super::search("Ab ab 中文AB", "ab", false),
+            vec![0..2, 3..5, 12..14]
+        );
         assert_eq!(super::search("Ab ab", "ab", true), vec![3..5]);
     }
 }

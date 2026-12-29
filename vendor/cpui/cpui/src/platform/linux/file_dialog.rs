@@ -35,7 +35,10 @@ pub(crate) fn show(window: &Window, dialog: FileDialog, done: Done) -> Option<Ex
     let parent = match window.window_handle().map(|handle| handle.as_raw()) {
         Ok(RawWindowHandle::Xlib(handle)) => format!("x11:{:x}", handle.window),
         Ok(RawWindowHandle::Xcb(handle)) => format!("x11:{:x}", handle.window),
-        _ => exported.as_ref().map(|e| e.handle.clone()).unwrap_or_default(),
+        _ => exported
+            .as_ref()
+            .map(|e| e.handle.clone())
+            .unwrap_or_default(),
     };
     std::thread::spawn(move || {
         done(portal(&dialog, &parent).unwrap_or_else(|| programs(&dialog)));
@@ -86,7 +89,9 @@ fn portal(dialog: &FileDialog, parent: &str) -> Option<Option<Vec<PathBuf>>> {
             Kind::Return if message.reply_to == Some(3) => {
                 portal = message.sender.clone();
                 // Portals before version 0.9 choose the path themselves.
-                let path = Body::new(&message.body, message.big).string().map(str::to_owned);
+                let path = Body::new(&message.body, message.big)
+                    .string()
+                    .map(str::to_owned);
                 let watched =
                     path.filter(|path| *path == request || watch(&mut bus, 4, path).is_some());
                 // The dialog stays open as long as the user likes.

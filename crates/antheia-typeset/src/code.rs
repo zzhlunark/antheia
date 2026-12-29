@@ -262,7 +262,13 @@ impl Cx<'_, '_> {
         let size = (self.base * 0.92).round();
         let line_h = self.source_blank_height();
         let m = self.frame.metrics(FontKind::Mono, size);
-        let row = Row { room: width.max(size), size, line_h, ascent: m.ascent, descent: m.descent };
+        let row = Row {
+            room: width.max(size),
+            size,
+            line_h,
+            ascent: m.ascent,
+            descent: m.descent,
+        };
         let language = winc_syntax::find("markdown");
         let mut state = language.map_or(winc_syntax::LineState::Normal, |l| l.start_state());
         let (mut top, mut first_baseline, mut line_start) = (0.0f32, None, 0usize);
@@ -272,7 +278,9 @@ impl Cx<'_, '_> {
             let source = u32::try_from(line_start).unwrap_or(u32::MAX);
             line_start += line.len() + 1;
             let lead = line.trim_start();
-            let heading = fence.is_none() && lead.starts_with('#') && lead.trim_start_matches('#').starts_with([' ', '\t']);
+            let heading = fence.is_none()
+                && lead.starts_with('#')
+                && lead.trim_start_matches('#').starts_with([' ', '\t']);
             if heading && n > 0 {
                 top += (line_h * 0.35).round();
             }
@@ -284,12 +292,17 @@ impl Cx<'_, '_> {
             let mark = lead.get(..3).filter(|m| *m == "```" || *m == "~~~");
             match (fence, mark) {
                 (None, Some(m)) => fence = Some((m, top, from)),
-                (Some((open, start, at)), Some(m)) if m == open && lead.trim_end().trim_start_matches(m).is_empty() => {
-                    out.insert(at, Item::Fill {
+                (Some((open, start, at)), Some(m))
+                    if m == open && lead.trim_end().trim_start_matches(m).is_empty() =>
+                {
+                    out.insert(
+                        at,
+                        Item::Fill {
                         rect: Rect::new(-8.0, start, width + 16.0, top + h - start),
                         color: self.colors.code_block,
                         radius: 6.0,
-                    });
+                        },
+                    );
                     fence = None;
                 }
                 _ => {}
@@ -300,16 +313,34 @@ impl Cx<'_, '_> {
                         faux.bold = true;
                     }
                 }
-                out.push(Item::Fill { rect: Rect::new(-14.0, top + h * 0.3, 3.0, h * 0.4), color: self.colors.link, radius: 1.5 });
+                out.push(Item::Fill {
+                    rect: Rect::new(-14.0, top + h * 0.3, 3.0, h * 0.4),
+                    color: self.colors.link,
+                    radius: 1.5,
+                });
             } else if fence.is_none() && lead.starts_with('>') {
-                out.push(Item::Fill { rect: Rect::new(-12.0, top, 2.0, h), color: self.colors.border, radius: 1.0 });
+                out.push(Item::Fill {
+                    rect: Rect::new(-12.0, top, 2.0, h),
+                    color: self.colors.border,
+                    radius: 1.0,
+                });
             }
             top += h;
         }
         // 没收尾的围栏：底色铺到段尾。
         if let Some((_, start, at)) = fence {
-            out.insert(at, Item::Fill { rect: Rect::new(-8.0, start, width + 16.0, top - start), color: self.colors.code_block, radius: 6.0 });
+            out.insert(
+                at,
+                Item::Fill {
+                    rect: Rect::new(-8.0, start, width + 16.0, top - start),
+                    color: self.colors.code_block,
+                    radius: 6.0,
+                },
+            );
         }
-        Flow { height: top, first_baseline }
+        Flow {
+            height: top,
+            first_baseline,
+        }
     }
 }

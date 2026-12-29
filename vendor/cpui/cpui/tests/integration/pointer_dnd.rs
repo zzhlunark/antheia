@@ -93,7 +93,10 @@ fn dragging_past_threshold_reorders_tabs_and_suppresses_click() {
     let out = harness.move_to(to);
     assert_eq!(out.cursor, CursorIcon::Grabbing);
     assert_eq!(harness.app.hovered_target, Some(2));
-    let (rx, ry) = harness.app.last_relative.expect("normalized relative coords");
+    let (rx, ry) = harness
+        .app
+        .last_relative
+        .expect("normalized relative coords");
     assert!((0.3..=0.7).contains(&rx) && (0.3..=0.7).contains(&ry));
 
     harness.release();
@@ -252,7 +255,10 @@ struct Tasks {
 
 impl App for Tasks {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let moved = ui.reorderable(&mut self.tasks, |task| *task).w_fill().show(|ui, task, _| {
+        let moved = ui
+            .reorderable(&mut self.tasks, |task| *task)
+            .w_fill()
+            .show(|ui, task, _| {
             ui.row().h(30).children(|ui| {
                 ui.text(*task);
             });
@@ -349,7 +355,11 @@ fn alt_and_an_arrow_move_the_focused_item() {
     let mut harness = tasks();
     let c = task(&harness, "C");
     harness.click_at(c);
-    harness.ctx.input.shortcuts.push(Shortcut::new(Key::Up).alt());
+    harness
+        .ctx
+        .input
+        .shortcuts
+        .push(Shortcut::new(Key::Up).alt());
     harness.key(Key::Up);
     assert_eq!(
         (harness.app.tasks.as_slice(), harness.app.moves.as_slice()),

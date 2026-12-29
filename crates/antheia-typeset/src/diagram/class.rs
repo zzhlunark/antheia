@@ -3,8 +3,8 @@
 //!
 //! 坐标和尺寸都是逻辑像素，`s` 是排版用的字号。
 
-use antheia_md::mermaid::{Card, Class, Edge, End, Er, Flow, Head, Line, Node, Shape};
 use crate::geom::{Rect, Stroke};
+use antheia_md::mermaid::{Card, Class, Edge, End, Er, Flow, Head, Line, Node, Shape};
 
 use super::super::math::polyline;
 use super::super::{Cx, Item};

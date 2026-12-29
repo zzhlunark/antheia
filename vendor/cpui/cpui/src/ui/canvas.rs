@@ -154,7 +154,7 @@ impl Element<'_, '_, CustomArea> {
 
     /// The content revision: the area is redrawn only when it or the area's position changes, or
     /// something else redraws part of it. Without one, it is redrawn every frame.
-    /// A custom-scroll hint may skip drawing this area while pixels are copied, so update the
+    /// antheia patch: a custom-scroll hint may skip drawing this area while pixels are copied, so update the
     /// revision whenever its painted content changes.
     ///
     /// # Examples
@@ -306,7 +306,10 @@ impl Widget for CustomArea {
             (response.focused, response.ring) = ui.take_focus(id, self.keys);
         }
         let theme = ui.ctx.theme;
-        let style = Style::default().w(self.width).h(self.height).rounded(self.radius);
+        let style = Style::default()
+            .w(self.width)
+            .h(self.height)
+            .rounded(self.radius);
         let style = style.focus_ring(&theme, response.ring);
         let content = Content::Custom {
             key: self.tag,
@@ -663,7 +666,10 @@ impl Canvas<'_, '_> {
         let (opaque, caret) = (painter.opaque, painter.caret);
         let cmds = start..ui.ctx.cmds.len() as u32;
         let theme = ui.ctx.theme;
-        let style = Style::default().w(self.width).h(self.height).rounded(self.radius);
+        let style = Style::default()
+            .w(self.width)
+            .h(self.height)
+            .rounded(self.radius);
         let style = style.focus_ring(&theme, response.ring);
         let node = ui.leaf(style, (0.0, 0.0), Content::Drawing { cmds, size });
         match self.decoration {

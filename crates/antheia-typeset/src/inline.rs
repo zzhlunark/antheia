@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use antheia_md::{Align, IMAGE_MARK, Inline, Length, Style};
 use crate::geom::{Color, Faux, FontKind, Rect};
+use antheia_md::{Align, IMAGE_MARK, Inline, Length, Style};
 
 use super::math::MathBox;
 use super::{Cx, Flow, Item, Para, Span};
@@ -134,11 +134,7 @@ impl Cx<'_, '_> {
     /// 返回图片 `url` 的本地路径（网址的图片是下载到的缓存文件）和显示大小（逻辑像素）。
     ///
     /// 读不了或还在读时给一个占位框的大小。
-    fn image(
-        &mut self,
-        image: &antheia_md::Image,
-        room: f32,
-    ) -> Option<(PathBuf, f32, f32)> {
+    fn image(&mut self, image: &antheia_md::Image, room: f32) -> Option<(PathBuf, f32, f32)> {
         // `<picture>` 给深色外观配了图时，深色主题用它。
         let url = match &image.dark {
             Some(dark) if self.dark => dark,
@@ -153,7 +149,9 @@ impl Cx<'_, '_> {
                 ..
             }) => (*width / (*density).max(1), *height / (*density).max(1)),
             // 读不到、还在读：留一个占位框（视图层画边框与说明），不让图片「消失」。
-            Some(ImageSlot::Failed) | Some(ImageSlot::Loading) => return Some((path, placeholder(room), 44.0)),
+            Some(ImageSlot::Failed) | Some(ImageSlot::Loading) => {
+                return Some((path, placeholder(room), 44.0));
+            }
             None => {
                 self.wanted.push((path.clone(), url.clone()));
                 return Some((path, placeholder(room), 44.0));
@@ -471,12 +469,10 @@ impl Cx<'_, '_> {
             first_baseline,
         }
     }
-
 }
 
-
-mod emit;
 mod breaks;
+mod emit;
 use breaks::*;
 
 #[cfg(test)]
@@ -484,5 +480,9 @@ mod tests;
 
 /// 占位框的宽度：最宽 360，不超过一行。
 fn placeholder(room: f32) -> f32 {
-    if room.is_finite() { room.min(360.0).max(40.0) } else { 360.0 }
+    if room.is_finite() {
+        room.min(360.0).max(40.0)
+    } else {
+        360.0
+    }
 }

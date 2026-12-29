@@ -61,7 +61,9 @@ impl LineBox {
 
 impl std::hash::Hash for LineBox {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        [self.line, self.advance, self.glyphs].map(f32::to_bits).hash(h);
+        [self.line, self.advance, self.glyphs]
+            .map(f32::to_bits)
+            .hash(h);
     }
 }
 
@@ -102,7 +104,9 @@ impl<'a> Paragraphs<'a> {
 
     pub(crate) fn dir(&mut self, at: usize) -> cpui_render::Direction {
         self.range(at);
-        self.last.as_ref().map_or(cpui_render::Direction::Ltr, |&(_, dir)| dir)
+        self.last
+            .as_ref()
+            .map_or(cpui_render::Direction::Ltr, |&(_, dir)| dir)
     }
 }
 
@@ -196,7 +200,8 @@ impl Measure for LabelMeasure<'_> {
     fn width(&mut self, text: &str, range: Range<usize>) -> f32 {
         let slice = &text[range.clone()];
         if self.whole_line() {
-            self.fonts.measure_line(self.font, slice, self.paragraphs.dir(range.start))
+            self.fonts
+                .measure_line(self.font, slice, self.paragraphs.dir(range.start))
         } else {
             self.fonts.measure(self.font, slice)
         }
@@ -449,7 +454,9 @@ pub(crate) fn clamp_lines(
         return false;
     }
     // The rest of its paragraph, cut to fit with the ellipsis.
-    let end = text[last.start..].find('\n').map_or(text.len(), |n| last.start + n);
+    let end = text[last.start..]
+        .find('\n')
+        .map_or(text.len(), |n| last.start + n);
     let cut = truncate(text, last.start..end, width - room, &mut width_of);
     line(last.start..cut);
     true
@@ -700,15 +707,24 @@ impl Wrapped {
 fn common_prefix(a: &[u8], b: &[u8]) -> usize {
     let words = a.as_chunks::<8>().0.iter().zip(b.as_chunks::<8>().0);
     let same = words.take_while(|(x, y)| x == y).count() * 8;
-    same + (a[same..].iter().zip(&b[same..])).take_while(|(x, y)| x == y).count()
+    same + (a[same..].iter().zip(&b[same..]))
+        .take_while(|(x, y)| x == y)
+        .count()
 }
 
 /// The length of the bytes `a` and `b` end with in common.
 fn common_suffix(a: &[u8], b: &[u8]) -> usize {
-    let words = a.as_rchunks::<8>().1.iter().rev().zip(b.as_rchunks::<8>().1.iter().rev());
+    let words = a
+        .as_rchunks::<8>()
+        .1
+        .iter()
+        .rev()
+        .zip(b.as_rchunks::<8>().1.iter().rev());
     let same = words.take_while(|(x, y)| x == y).count() * 8;
     let (a, b) = (&a[..a.len() - same], &b[..b.len() - same]);
-    same + (a.iter().rev().zip(b.iter().rev())).take_while(|(x, y)| x == y).count()
+    same + (a.iter().rev().zip(b.iter().rev()))
+        .take_while(|(x, y)| x == y)
+        .count()
 }
 
 /// Byte ranges of the unbreakable units of the paragraph `text`, each with its trailing spaces,

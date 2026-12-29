@@ -65,7 +65,9 @@ pub fn exit(enter: Duration) -> Duration {
 
 /// 第 `i` 项在开始 `elapsed` 后的淡入进度（缓出）：先等 [`STAGGER`] × i（封顶），再走 `each`。
 pub fn staggered(elapsed: Duration, i: usize, each: Duration) -> f32 {
-    let delay = STAGGER.saturating_mul(i.min(u32::MAX as usize) as u32).min(STAGGER_MAX);
+    let delay = STAGGER
+        .saturating_mul(i.min(u32::MAX as usize) as u32)
+        .min(STAGGER_MAX);
     if elapsed < delay {
         return 0.0;
     }
@@ -152,7 +154,11 @@ impl Tween {
     }
 
     pub fn value(&self, now: Instant) -> f32 {
-        let t = progress(now.saturating_duration_since(self.start), self.duration, self.ease);
+        let t = progress(
+            now.saturating_duration_since(self.start),
+            self.duration,
+            self.ease,
+        );
         self.from + (self.to - self.from) * t
     }
 
@@ -259,11 +265,18 @@ mod tests {
 
     #[test]
     fn exit_is_two_thirds_and_stagger_is_capped() {
-        assert_eq!(exit(FAST), Duration::from_millis(93) + Duration::from_nanos(333_333));
+        assert_eq!(
+            exit(FAST),
+            Duration::from_millis(93) + Duration::from_nanos(333_333)
+        );
         assert!(exit(BASE) < BASE);
         assert_eq!(staggered(Duration::ZERO, 0, FAST), 0.0);
         assert_eq!(staggered(STAGGER * 2, 3, FAST), 0.0, "还没轮到");
-        assert_eq!(staggered(STAGGER_MAX + FAST, 10_000, FAST), 1.0, "延迟封顶，最后一项按时到位");
+        assert_eq!(
+            staggered(STAGGER_MAX + FAST, 10_000, FAST),
+            1.0,
+            "延迟封顶，最后一项按时到位"
+        );
         assert!(staggered(FAST / 2, 0, FAST) > staggered(FAST / 2, 2, FAST));
     }
 

@@ -113,8 +113,14 @@ impl<'a> PunctuationContext<'a> {
     }
 
     fn apostrophe(&self, at: usize) -> bool {
-        self.text[..at].chars().next_back().is_some_and(letter_or_digit)
-            && self.text[at + '’'.len_utf8()..].chars().next().is_some_and(letter_or_digit)
+        self.text[..at]
+            .chars()
+            .next_back()
+            .is_some_and(letter_or_digit)
+            && self.text[at + '’'.len_utf8()..]
+                .chars()
+                .next()
+                .is_some_and(letter_or_digit)
     }
 
     fn mate(
@@ -201,9 +207,16 @@ impl<'a> PunctuationContext<'a> {
                 ];
                 let mut select = |near| from_font(near, c, Some(other));
                 return if outer == [None, None] {
-                    self.text[inside].chars().filter(|&near| cjk(near)).find_map(&mut select)
+                    self.text[inside]
+                        .chars()
+                        .filter(|&near| cjk(near))
+                        .find_map(&mut select)
                 } else {
-                    outer.into_iter().flatten().filter(|&near| cjk(near)).find_map(select)
+                    outer
+                        .into_iter()
+                        .flatten()
+                        .filter(|&near| cjk(near))
+                        .find_map(select)
                 };
             }
             let neighbours = (
@@ -215,7 +228,9 @@ impl<'a> PunctuationContext<'a> {
             } else {
                 neighbours.1.or(neighbours.0)
             };
-            return near.filter(|&near| cjk(near)).and_then(|near| from_font(near, c, None));
+            return near
+                .filter(|&near| cjk(near))
+                .and_then(|near| from_font(near, c, None));
         }
 
         let before = neighbour(before, c);
@@ -224,7 +239,10 @@ impl<'a> PunctuationContext<'a> {
             matches!(c, '–' | '—' | '―' | '‥' | '…') && (before.repeated > 0 || after.repeated > 0);
         let any_cjk = repeated || matches!(c, '·' | '‧');
         let glyph = if !any_cjk
-            && [before.character, after.character].into_iter().flatten().any(|c| !cjk(c))
+            && [before.character, after.character]
+                .into_iter()
+                .flatten()
+                .any(|c| !cjk(c))
         {
             None
         } else {
@@ -236,7 +254,9 @@ impl<'a> PunctuationContext<'a> {
         };
         // A later copy can reuse the decision while both searches reach the same boundaries.
         if after.distance <= SCAN_LIMIT && after.repeated > 0 {
-            let extra = after.repeated.min(SCAN_LIMIT.saturating_sub(before.distance));
+            let extra = after
+                .repeated
+                .min(SCAN_LIMIT.saturating_sub(before.distance));
             self.repeated = at..end + extra * c.len_utf8();
             self.repeated_glyph = glyph;
         }

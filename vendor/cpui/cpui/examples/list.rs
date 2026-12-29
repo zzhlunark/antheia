@@ -29,7 +29,12 @@ impl App for List {
             } else {
                 t.background
             };
-            ui.row().fill().px(16).gap(12).bg(background).children(|ui| {
+            ui.row()
+                .fill()
+                .px(16)
+                .gap(12)
+                .bg(background)
+                .children(|ui| {
                 ui.text(i + 1).muted().w(52).text_align(Align::End);
                 if ui.button("Select").small().clicked() {
                     clicked = Some(i);

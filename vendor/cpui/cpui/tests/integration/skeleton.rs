@@ -10,7 +10,8 @@ struct Page;
 
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(8).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(8).w(300))
+            .children(|ui| {
             ui.skeleton();
             ui.skeleton().w(40).h(40).rounded_full();
         });
@@ -25,7 +26,12 @@ fn frames(motion: f32) -> (bool, usize) {
     let mut harness = Harness::with(Setup::new().size(300, 200).theme(theme).motion(true), Page);
     let out = harness.frame();
     let background = harness.snapshot().pixels[0];
-    let drawn = harness.snapshot().pixels.iter().filter(|&&p| p != background).count();
+    let drawn = harness
+        .snapshot()
+        .pixels
+        .iter()
+        .filter(|&&p| p != background)
+        .count();
     (out.repaint, drawn)
 }
 

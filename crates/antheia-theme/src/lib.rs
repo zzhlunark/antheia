@@ -74,7 +74,13 @@ pub struct Spacing {
 
 impl Default for Spacing {
     fn default() -> Self {
-        Self { xs: 4.0, sm: 8.0, md: 14.0, lg: 22.0, xl: 36.0 }
+        Self {
+            xs: 4.0,
+            sm: 8.0,
+            md: 14.0,
+            lg: 22.0,
+            xl: 36.0,
+        }
     }
 }
 

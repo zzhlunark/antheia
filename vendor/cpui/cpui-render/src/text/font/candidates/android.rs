@@ -57,7 +57,9 @@ const FALLBACK_LISTS: [&str; 2] = ["/system/etc/font_fallback.xml", "/system/etc
 pub(super) fn font_for_char(c: char) -> Option<FontFile> {
     static LISTED: std::sync::OnceLock<Vec<FontFile>> = std::sync::OnceLock::new();
     let listed = LISTED.get_or_init(|| {
-        let list = FALLBACK_LISTS.iter().find_map(|path| std::fs::read_to_string(path).ok());
+        let list = FALLBACK_LISTS
+            .iter()
+            .find_map(|path| std::fs::read_to_string(path).ok());
         list.map_or_else(Vec::new, |list| fallback_fonts(&list, "/system/fonts"))
     });
     listed.iter().find(|file| has_char(file, c)).cloned()

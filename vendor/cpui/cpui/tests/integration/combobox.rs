@@ -370,7 +370,9 @@ struct Many {
 impl App for Many {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.button("Other");
-        let combobox = ui.multi_combobox(&mut self.fruits, &FRUITS).placeholder("Pick");
+        let combobox = ui
+            .multi_combobox(&mut self.fruits, &FRUITS)
+            .placeholder("Pick");
         self.changes += u32::from(combobox.changed());
     }
 }
@@ -535,7 +537,11 @@ fn a_click_on_the_arrow_or_a_check_is_on_the_field_or_its_option() {
     assert_eq!(harness.only(Role::ComboBox).node.is_expanded(), Some(true));
     harness.click(Role::ListBoxOption, "Banana");
     harness.frame();
-    let option = harness.get(Role::ListBoxOption, "Banana").node.bounds().unwrap();
+    let option = harness
+        .get(Role::ListBoxOption, "Banana")
+        .node
+        .bounds()
+        .unwrap();
     harness.click_at((
         option.x1 as f32 - 13.0,
         (option.y0 + option.y1) as f32 / 2.0,
@@ -589,7 +595,12 @@ fn a_long_list_builds_and_formats_the_options_near_view_and_follows_the_keyboard
         label.formats.set(0);
     }
     harness.frame();
-    let formats: usize = harness.app.options.iter().map(|(_, label)| label.formats.get()).sum();
+    let formats: usize = harness
+        .app
+        .options
+        .iter()
+        .map(|(_, label)| label.formats.get())
+        .sum();
     assert!(formats < 60, "formatted {formats} labels");
 
     let built = |harness: &Harness<Thousand>| harness.all(Role::ListBoxOption).len();
@@ -599,7 +610,10 @@ fn a_long_list_builds_and_formats_the_options_near_view_and_follows_the_keyboard
     }
     assert!(built(&harness) < 60);
     assert_eq!(
-        harness.get(Role::ListBoxOption, "Option 100").node.position_in_set(),
+        harness
+            .get(Role::ListBoxOption, "Option 100")
+            .node
+            .position_in_set(),
         Some(100)
     );
     harness.key(Key::Enter);
@@ -608,7 +622,10 @@ fn a_long_list_builds_and_formats_the_options_near_view_and_follows_the_keyboard
     // Opening with a selection further down and then clearing a query both restore all rows.
     harness.key(Key::Down);
     assert_eq!(
-        harness.get(Role::ListBoxOption, "Option 100").node.is_selected(),
+        harness
+            .get(Role::ListBoxOption, "Option 100")
+            .node
+            .is_selected(),
         Some(true)
     );
     harness.type_text("999");

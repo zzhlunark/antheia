@@ -101,12 +101,30 @@ impl Theme {
                 ),
                 paragraph_gap: f(self.typography.paragraph_gap, to.typography.paragraph_gap),
                 heading_scale: [
-                    f(self.typography.heading_scale[0], to.typography.heading_scale[0]),
-                    f(self.typography.heading_scale[1], to.typography.heading_scale[1]),
-                    f(self.typography.heading_scale[2], to.typography.heading_scale[2]),
-                    f(self.typography.heading_scale[3], to.typography.heading_scale[3]),
-                    f(self.typography.heading_scale[4], to.typography.heading_scale[4]),
-                    f(self.typography.heading_scale[5], to.typography.heading_scale[5]),
+                    f(
+                        self.typography.heading_scale[0],
+                        to.typography.heading_scale[0],
+                    ),
+                    f(
+                        self.typography.heading_scale[1],
+                        to.typography.heading_scale[1],
+                    ),
+                    f(
+                        self.typography.heading_scale[2],
+                        to.typography.heading_scale[2],
+                    ),
+                    f(
+                        self.typography.heading_scale[3],
+                        to.typography.heading_scale[3],
+                    ),
+                    f(
+                        self.typography.heading_scale[4],
+                        to.typography.heading_scale[4],
+                    ),
+                    f(
+                        self.typography.heading_scale[5],
+                        to.typography.heading_scale[5],
+                    ),
                 ],
                 heading_weight: if late {
                     to.typography.heading_weight

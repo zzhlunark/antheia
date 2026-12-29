@@ -204,7 +204,10 @@ impl Context {
     /// the widget at `at`, is the first of them. Returns how many widgets they are, all in a row.
     pub(super) fn link_hits(&mut self, at: usize, id: Id, node: u32) -> Option<usize> {
         let laid = self.link_layout(node)?;
-        if !self.links[laid.links.clone()].iter().any(|&(link, _)| link == id) {
+        if !self.links[laid.links.clone()]
+            .iter()
+            .any(|&(link, _)| link == id)
+        {
             return None;
         }
         let (clip, layer) = (self.clips[node as usize], self.layers[node as usize]);
@@ -215,7 +218,10 @@ impl Context {
             }
         }
         // The paragraph's links are its last widgets.
-        let rest = self.widgets[at + 1..].iter().take_while(|&&(_, n)| n == node).count();
+        let rest = self.widgets[at + 1..]
+            .iter()
+            .take_while(|&&(_, n)| n == node)
+            .count();
         Some(1 + rest)
     }
 
@@ -235,7 +241,10 @@ impl Context {
                 let full = t.rect(full);
                 let seen = clip.intersect(full);
                 let seen = (seen.w > 0.0 && seen.h > 0.0).then_some(seen);
-                let both = self.rects.entry(id).or_insert((Rect::new(0.0, 0.0, 0.0, 0.0), full));
+                let both = self
+                    .rects
+                    .entry(id)
+                    .or_insert((Rect::new(0.0, 0.0, 0.0, 0.0), full));
                 both.1 = union(both.1, full);
                 if let Some(seen) = seen {
                     let empty = both.0.w <= 0.0 || both.0.h <= 0.0;
@@ -303,7 +312,9 @@ impl Context {
     fn link_piece(&self, laid: &LinkLayout, k: usize) -> Option<(Id, Rect)> {
         let piece = &self.pieces[k];
         let links = &self.links[laid.links.clone()];
-        let found = links.binary_search_by_key(&piece.run, |&(_, run)| run).ok()?;
+        let found = links
+            .binary_search_by_key(&piece.run, |&(_, run)| run)
+            .ok()?;
         let (x0, x1) = piece.span();
         let m = laid.metrics;
         let y = laid.top + piece.row as f32 * m.advance + m.glyph_top();
@@ -354,7 +365,9 @@ impl Context {
             .and_then(|id| Some((id, node_of(&self.selectables, id)?)))
             .zip(self.input.pointer);
         // Keep the selection when pressing a handle or an edit menu.
-        let text_menu = self.text_menu.is_some_and(|m| self.menus.contains_key(&m.target));
+        let text_menu = self
+            .text_menu
+            .is_some_and(|m| self.menus.contains_key(&m.target));
         let on_menu = text_menu || self.hot.is_some_and(|id| self.touch.contains(id));
         if self.input.pressed && !on_menu {
             self.text_selection = hit.map(|((id, node), at)| {
@@ -427,7 +440,10 @@ impl Context {
         {
             cursor = move_end(cursor, end, self.text_offset(renderer, node, at));
         }
-        if self.edit_command.take_if(|c| *c == (id, EditCommand::Copy)).is_some()
+        if self
+            .edit_command
+            .take_if(|c| *c == (id, EditCommand::Copy))
+            .is_some()
             && cursor.has_selection()
         {
             let text = &self.text_of_node(node)[cursor.selection()];
@@ -485,7 +501,9 @@ impl Context {
                     }
                 })
                 .unwrap_or(lines.len() - 1);
-            let x = rows.row(renderer, index).caret_x(renderer.font_system(), at);
+            let x = rows
+                .row(renderer, index)
+                .caret_x(renderer.font_system(), at);
             let y = rows.top + index as f32 * rows.advance;
             (x, y, y + rows.line)
         } else {

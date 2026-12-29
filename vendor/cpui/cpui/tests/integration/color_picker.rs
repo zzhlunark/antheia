@@ -115,8 +115,13 @@ fn the_area_and_the_hue_bar_are_sliders_moved_by_arrows() {
 
     harness.key(Key::Tab);
     assert_eq!(harness.focused(), Some(harness.get(Role::Slider, "Hue")));
-    let hue =
-        |harness: &Harness<Page>| harness.get(Role::Slider, "Hue").node.numeric_value().unwrap();
+    let hue = |harness: &Harness<Page>| {
+        harness
+            .get(Role::Slider, "Hue")
+            .node
+            .numeric_value()
+            .unwrap()
+    };
     let start = hue(&harness);
     harness.key(Key::Right);
     assert!((hue(&harness) - start - 1.0).abs() < 0.01, "one degree");

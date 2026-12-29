@@ -249,7 +249,9 @@ pub(crate) fn subpixel_mask(
         for p in 0..pixels {
             for stripe in 0..3 {
                 let center = (first + p as i32) * 3 + stripe as i32;
-                let sum: u32 = (0..5).map(|k| weights[k] * sample(center + k as i32 - 2)).sum();
+                let sum: u32 = (0..5)
+                    .map(|k| weights[k] * sample(center + k as i32 - 2))
+                    .sum();
                 put(p, order.channel(stripe), ((sum + 128) >> 8).min(255) as u8);
             }
         }

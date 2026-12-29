@@ -14,15 +14,27 @@ pub(crate) struct FontMeasure<'a> {
 
 impl<'a> FontMeasure<'a> {
     pub(crate) fn new(face: Option<Face<'a>>) -> Self {
-        let upem = face.as_ref().map_or(1000.0, |f| f32::from(f.units_per_em()));
-        FontMeasure { face, upem, em: HashMap::new() }
+        let upem = face
+            .as_ref()
+            .map_or(1000.0, |f| f32::from(f.units_per_em()));
+        FontMeasure {
+            face,
+            upem,
+            em: HashMap::new(),
+        }
     }
 
     fn em(&mut self, c: char) -> f32 {
         if let Some(&w) = self.em.get(&c) {
             return w;
         }
-        let guess = if c.is_ascii() { 0.55 } else if wide(c) { 1.0 } else { 0.6 };
+        let guess = if c.is_ascii() {
+            0.55
+        } else if wide(c) {
+            1.0
+        } else {
+            0.6
+        };
         let w = self
             .face
             .as_ref()
@@ -40,10 +52,20 @@ fn wide(c: char) -> bool {
 impl Measure for FontMeasure<'_> {
     fn metrics(&self, _kind: FontKind, size: f32) -> Metrics {
         let Some(f) = &self.face else {
-            return Metrics { ascent: size * 0.8, descent: size * 0.2, cell: size * 0.55, x_height: size * 0.5, cap_height: size * 0.7 };
+            return Metrics {
+                ascent: size * 0.8,
+                descent: size * 0.2,
+                cell: size * 0.55,
+                x_height: size * 0.5,
+                cap_height: size * 0.7,
+            };
         };
         let k = size / self.upem;
-        let adv = |c| f.glyph_index(c).and_then(|g| f.glyph_hor_advance(g)).map_or(self.upem * 0.55, f32::from);
+        let adv = |c| {
+            f.glyph_index(c)
+                .and_then(|g| f.glyph_hor_advance(g))
+                .map_or(self.upem * 0.55, f32::from)
+        };
         Metrics {
             ascent: f32::from(f.ascender()) * k,
             descent: -f32::from(f.descender()) * k,

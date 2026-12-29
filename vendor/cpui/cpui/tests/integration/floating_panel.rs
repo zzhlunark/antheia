@@ -17,7 +17,9 @@ impl App for Page {
             return;
         }
         let panel = ui.floating_panel(&mut self.at).title("Layers").closable();
-        let (_, response) = panel.resizable(&mut self.size).children_with_viewport(|ui, view| {
+        let (_, response) = panel
+            .resizable(&mut self.size)
+            .children_with_viewport(|ui, view| {
             self.viewport = view;
             ui.button("Hide");
         });
@@ -97,8 +99,14 @@ fn a_panel_at_the_edge_stays_against_it_when_the_window_shrinks() {
         600.0,
         400.0,
     );
-    let left =
-        |harness: &Harness<Page>| harness.get(Role::Dialog, "Layers").node.bounds().unwrap().x0;
+    let left = |harness: &Harness<Page>| {
+        harness
+            .get(Role::Dialog, "Layers")
+            .node
+            .bounds()
+            .unwrap()
+            .x0
+    };
     assert_eq!(left(&harness), 396.0);
     harness.resize(599.0, 400.0);
     assert_eq!(left(&harness), 395.0);

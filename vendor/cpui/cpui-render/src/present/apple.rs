@@ -231,8 +231,11 @@ impl Presenter {
         let surface = &self.surfaces[index];
         // SAFETY: the surface is valid and `seed` may be null. Until unlocked below, only the
         // canvas given to `paint` writes it.
-        let locked =
-            unsafe { surface.surface.lock(IOSurfaceLockOptions::empty(), std::ptr::null_mut()) };
+        let locked = unsafe {
+            surface
+                .surface
+                .lock(IOSurfaceLockOptions::empty(), std::ptr::null_mut())
+        };
         /// From `<mach/kern_return.h>`.
         const KERN_SUCCESS: i32 = 0;
         // The base address is unusable: drop this surface and skip the frame.
@@ -307,7 +310,9 @@ impl Presenter {
         }
 
         let count = self.surfaces.len();
-        let spare = self.spare.filter(|&k| k < count && !self.surfaces[k].in_use());
+        let spare = self
+            .spare
+            .filter(|&k| k < count && !self.surfaces[k].in_use());
         let mut others = (0..count).map(|k| (self.next + k) % count);
         let index = spare.or_else(|| others.find(|&k| !self.surfaces[k].in_use()))?;
         self.next = (index + 1) % count;
@@ -365,7 +370,9 @@ impl Presenter {
     /// Drawing may stop, so schedule a call to [`Self::make_idle_purgeable`] then.
     pub(crate) fn purgeable_at(&self) -> Option<Instant> {
         let pending = |k: usize| Some(k) != self.shown && !self.surfaces[k].purgeable;
-        let spare = self.spare.filter(|&k| k < self.surfaces.len() && pending(k));
+        let spare = self
+            .spare
+            .filter(|&k| k < self.surfaces.len() && pending(k));
         let others = (0..self.surfaces.len()).any(|k| Some(k) != spare && pending(k));
         let wait = match (others, spare) {
             (true, _) => PURGEABLE_IDLE,

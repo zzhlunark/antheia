@@ -220,7 +220,11 @@ impl<'a> StepsUi<'_, 'a> {
                 t.accent
             };
             let size = t.control_height_sm;
-            let slot = Style::row().w_fill().min_w(t.spacing * 2.0).h(size).items_center();
+            let slot = Style::row()
+                .w_fill()
+                .min_w(t.spacing * 2.0)
+                .h(size)
+                .items_center();
             self.ui.open(slot, Content::Box);
             self.ui.leaf(
                 Style::default().w_fill().h(1).bg(line),

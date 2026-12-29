@@ -104,7 +104,9 @@ impl GlyphCache {
         if !candidate(a) || !candidate(b) {
             return None;
         }
-        let a = self.lookup_run(face, context, index - a.len_utf8(), a).mark(a);
+        let a = self
+            .lookup_run(face, context, index - a.len_utf8(), a)
+            .mark(a);
         let b = self.lookup_run(face, context, index, b).mark(b);
         self.trim(face.2, a, b)
     }

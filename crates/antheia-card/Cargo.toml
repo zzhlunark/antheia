@@ -1,0 +1,12 @@
+[package]
+name = "antheia-card"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "金句卡：把一段文字排成分享卡片（中文禁则断行、字号自适应），输出 SVG 与 PNG。"
+
+[dependencies]
+pulldown-cmark = { workspace = true }
+resvg = { workspace = true }
+image = { workspace = true }

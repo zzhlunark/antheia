@@ -101,7 +101,21 @@ fn trailing_spaces_show_at_the_caret() {
 fn markers_cover_each_run_of_syntax() {
     let text = "a **粗** b `码` [链](http://x) <b>c</b> ***x***";
     let got: Vec<&str> = markers(text).into_iter().map(|r| &text[r]).collect();
-    assert_eq!(got, ["**", "**", "`", "`", "[", "](http://x)", "<b>", "</b>", "***", "***"]);
+    assert_eq!(
+        got,
+        [
+            "**",
+            "**",
+            "`",
+            "`",
+            "[",
+            "](http://x)",
+            "<b>",
+            "</b>",
+            "***",
+            "***"
+        ]
+    );
     // 续行的引用标记不影响位置。
     let quote = "> 一 **二**\n> 三";
     let got: Vec<&str> = markers(quote).into_iter().map(|r| &quote[r]).collect();

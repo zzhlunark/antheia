@@ -42,9 +42,9 @@ Everything on screen is computed from the source. The layout can be thrown away 
 
 Windows, macOS and Linux share the window and editing behavior. System clipboard, file opening, local time and trash integration live behind the platform modules in `antheia-app/src/platform` and `antheia-io`. Linux windows can run natively on Wayland or X11. Clipboard access currently uses the X11 CLIPBOARD selection, through XWayland in Wayland sessions.
 
-CPUI shapes text, rasterizes glyphs and composites pixels on the CPU. An opaque Windows window can present the finished frame through a DXGI flip-model swap chain. Transparent windows use the layered-window path, and failed DXGI initialization or presentation falls back to softbuffer.
+CPUI shapes text, rasterizes glyphs and composites pixels on the CPU. On Windows, opaque windows present through softbuffer and transparent windows through the layered-window path.
 
-A few more crates each do one job: **antheia-theme** holds the design tokens (colors, sizes, motion), **antheia-io** handles encodings, line endings, atomic writes and file watching, **antheia-media** reads and decodes images, and **antheia-export** uses the same parsing and layout to produce HTML and PDF.
+A few more crates each do one job: **antheia-theme** holds the design tokens (colors, sizes, motion), **antheia-io** handles encodings, line endings, atomic writes and file watching, **antheia-media** reads and decodes images, and **antheia-export** uses the same parsing and layout to produce HTML and PDF, and **antheia-card** lays out selected text as a quote card (CJK line-breaking rules, auto-fitted size) and renders it through SVG and resvg to PNG.
 
 `scripts/check-boundaries.sh` checks crate dependency direction through Cargo metadata and scans source for cpui usage, file access in memory-only layers and the 500-line constraint. The allowed-dependency table and source checks live in `scripts/check-boundaries.py`.
 
@@ -62,7 +62,7 @@ A few more crates each do one job: **antheia-theme** holds the design tokens (co
 
 - Positions are always UTF-8 byte offsets, converted to UTF-16 only at the input-method boundary.
 - In memory there are only LF line endings. The original encoding and line endings are recorded when a file is read and restored when it is written.
-- Saving uses the atomic writer; a file watcher checks for outside changes on a timer and sends conflicts to the user.
+- Saving uses the atomic writer; open files and the sidebar folder share one debounced watch service (one system watcher, one thread), the app picks up outside changes on a timer and sends conflicts to the user.
 - Text committed by an input method with Enter is kept exactly as typed, with no automatic formatting.
 - Colors come only from theme tokens and motion only from `antheia_theme::motion`; see the [design notes](DESIGN.en.md).
 

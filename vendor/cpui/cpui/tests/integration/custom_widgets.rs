@@ -88,7 +88,10 @@ impl App for Page {
                 let at = ((x - chart.rect().x) / 20.0).floor();
                 ui.tooltip(&chart, format_args!("Point {at}"));
             }
-            let map = ui.custom_area(0, 200, 40).keys(&[Key::Right]).aria_label("Map");
+            let map = ui
+                .custom_area(0, 200, 40)
+                .keys(&[Key::Right])
+                .aria_label("Map");
             let map = map.disabled(self.map_off).response();
             self.map_right |= ui.key_pressed_on(&map, Key::Right);
             // Any pass of the frame: keys are read in its first.
@@ -121,7 +124,11 @@ fn a_canvas_is_a_tab_stop_and_takes_its_keys() {
     assert_eq!(harness.app.price, 3, "the setting chained on the element");
     // Without focus there, the window has the key.
     harness.click_at((390.0, 290.0));
-    assert!(harness.focused().is_none_or(|focused| focused.name() != Some("Price")));
+    assert!(
+        harness
+            .focused()
+            .is_none_or(|focused| focused.name() != Some("Price"))
+    );
     harness.app.window_right = false;
     harness.key(Key::Right);
     assert!(harness.app.window_right);

@@ -23,7 +23,8 @@ impl App for Form {
         if ui.shortcut_pressed(Shortcut::command('s')) {
             self.saved += 1;
         }
-        ui.container(Style::column().p(20).gap(10).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(300))
+            .children(|ui| {
             ui.text_input(&mut self.name).placeholder("名字");
             self.clicks += u32::from(ui.button("提交").clicked());
             ui.checkbox(&mut self.agree, "同意");
@@ -269,7 +270,8 @@ fn a_focus_ring_the_window_edge_would_cut_goes_inside() {
             {
                 ui.focus(&target);
             }
-            ui.container(Style::row().w_fill().justify_end()).children(|ui| {
+            ui.container(Style::row().w_fill().justify_end())
+                .children(|ui| {
                 let button = ui.canvas(46, 32).focusable().paint(|p| {
                     let (w, h) = p.size();
                     p.rect(cpui::Rect::new(0.0, 0.0, w, h), p.theme().muted);
@@ -307,7 +309,11 @@ fn a_focus_ring_a_scroll_area_would_cut_goes_inside() {
     impl App for Strip {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.container(Style::column().p(20)).children(|ui| {
-                ui.scroll().w(120).h(32.0 + 2.0 * self.0).p(self.0).children(|ui| {
+                ui.scroll()
+                    .w(120)
+                    .h(32.0 + 2.0 * self.0)
+                    .p(self.0)
+                    .children(|ui| {
                     let button = ui.canvas(46, 32).focusable().paint(|p| {
                         let (w, h) = p.size();
                         p.rect(cpui::Rect::new(0.0, 0.0, w, h), p.theme().muted);
@@ -614,7 +620,10 @@ fn tab_reveals_the_switch_track_rather_than_its_padding() {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.scroll().w(125).h(40).children(|ui| {
                 ui.column().h(110).children(|_| {});
-                ui.switch(&mut self.0, "").min_w(72).min_h(100).aria_label("Sync");
+                ui.switch(&mut self.0, "")
+                    .min_w(72)
+                    .min_h(100)
+                    .aria_label("Sync");
                 ui.column().h(160).children(|_| {});
             });
             ui.button("Next");
@@ -738,7 +747,10 @@ fn an_unavailable_button_can_keep_focus_but_cannot_be_activated() {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.button("Before");
             ui.button("Ordinary").disabled(true);
-            ui.button("Skip").disabled(true).focusable_when_disabled(true).tab_stop(false);
+            ui.button("Skip")
+                .disabled(true)
+                .focusable_when_disabled(true)
+                .tab_stop(false);
             let (stop, area) = ui.scroll().w_fill().h(96).children_with_response(|ui| {
                 if self.below_fold {
                     ui.column().h(180).children(|_| {});

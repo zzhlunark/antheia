@@ -211,7 +211,10 @@ trait LongExt {
 impl LongExt for Harness<Long> {
     fn built(&self) -> Vec<String> {
         let items = self.all(Role::TreeItem);
-        items.iter().filter_map(|item| item.name().map(str::to_owned)).collect()
+        items
+            .iter()
+            .filter_map(|item| item.name().map(str::to_owned))
+            .collect()
     }
 
     /// Whether `label` is built and inside the scroll area.
@@ -263,7 +266,9 @@ impl App for MultiFiles {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let changes = &mut self.changes;
         ui.column().p(10).w(300).children(|ui| {
-            ui.tree(&mut self.last).selection(&mut self.picked).children(|tree| {
+            ui.tree(&mut self.last)
+                .selection(&mut self.picked)
+                .children(|tree| {
                 let r = tree.item("src", "src").default_open(true).children(|tree| {
                     *changes += u32::from(tree.item("main.rs", "main.rs").show().changed());
                     *changes += u32::from(tree.item("lib.rs", "lib.rs").show().changed());
@@ -408,7 +413,9 @@ fn multi_select_reaches_culled_rows_in_a_long_tree() {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().p(10).w(300).children(|ui| {
                 ui.scroll().h(200).children(|ui| {
-                    ui.tree(&mut self.last).selection(&mut self.picked).children(|tree| {
+                    ui.tree(&mut self.last)
+                        .selection(&mut self.picked)
+                        .children(|tree| {
                         for f in 0..40 {
                             tree.item((f, None), format_args!("Folder {f}")).show();
                         }
@@ -448,7 +455,9 @@ impl App for Kept {
                 tree.item(2, "main.rs").show();
             });
         });
-        ui.collapsible("Advanced").open(&mut self.section).children(|ui| {
+        ui.collapsible("Advanced")
+            .open(&mut self.section)
+            .children(|ui| {
             ui.text("Port");
         });
     }

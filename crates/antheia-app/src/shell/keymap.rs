@@ -63,7 +63,9 @@ pub(crate) fn default_key(cmd: Cmd) -> Cow<'static, str> {
         return match cmd {
             Cmd::Redo => Cow::Borrowed("Cmd+Shift+Z"),
             Cmd::Replace => Cow::Borrowed("Cmd+Alt+F"),
-            _ => base.strip_prefix("Ctrl+").map_or(Cow::Borrowed(base), |key| Cow::Owned(format!("Cmd+{key}"))),
+            _ => base
+                .strip_prefix("Ctrl+")
+                .map_or(Cow::Borrowed(base), |key| Cow::Owned(format!("Cmd+{key}"))),
         };
     }
     Cow::Borrowed(base)
@@ -91,7 +93,11 @@ pub(crate) fn install(custom: &BTreeMap<String, String>) {
 /// 命令现在的快捷键（写法同菜单），没有时为空串。
 pub(crate) fn label(cmd: Cmd) -> String {
     let custom = with_keymap(|keymap| {
-        keymap.custom.read().ok().and_then(|c| c.get(&id(cmd)).cloned())
+        keymap
+            .custom
+            .read()
+            .ok()
+            .and_then(|c| c.get(&id(cmd)).cloned())
     });
     custom.unwrap_or_else(|| default_key(cmd).into_owned())
 }
@@ -100,7 +106,8 @@ pub(crate) fn label(cmd: Cmd) -> String {
 pub(crate) fn changed(cmd: Cmd) -> bool {
     with_keymap(|keymap| {
         keymap.custom.read().is_ok_and(|c| {
-            c.get(&id(cmd)).is_some_and(|key| key != default_key(cmd).as_ref())
+            c.get(&id(cmd))
+                .is_some_and(|key| key != default_key(cmd).as_ref())
         })
     })
 }
@@ -112,7 +119,9 @@ pub(crate) fn lookup(s: Shortcut) -> Option<Cmd> {
         let table = keymap.table.read().ok()?;
         let found = table.iter().find(|(k, _)| *k == s).map(|&(_, c)| c);
         // Ctrl+R 是「查找文件」的老入口，没改过时照样认。
-        found.or_else(|| (Some(s) == parse("Ctrl+R") && !changed(Cmd::OpenRecent)).then_some(Cmd::OpenRecent))
+        found.or_else(|| {
+            (Some(s) == parse("Ctrl+R") && !changed(Cmd::OpenRecent)).then_some(Cmd::OpenRecent)
+        })
     })
 }
 
@@ -120,7 +129,9 @@ pub(crate) fn lookup(s: Shortcut) -> Option<Cmd> {
 /// （它现在属于别的命令，或者谁也不属于）。
 pub(crate) fn taken_from_editor() -> Vec<Shortcut> {
     with_keymap(|keymap| {
-        let Ok(custom) = keymap.custom.read() else { return Vec::new() };
+        let Ok(custom) = keymap.custom.read() else {
+            return Vec::new();
+        };
         let mut out = Vec::new();
         for c in commands().filter(|&c| changed(c)) {
             out.extend(parse(default_key(c).as_ref()));
@@ -180,7 +191,11 @@ pub(crate) fn parse(text: &str) -> Option<Shortcut> {
     let key = match key {
         k if k.chars().count() == 1 => KeyCode::Char(k.chars().next()?.to_ascii_lowercase()),
         k => {
-            let spec = if k.eq_ignore_ascii_case("esc") { "escape" } else { k };
+            let spec = if k.eq_ignore_ascii_case("esc") {
+                "escape"
+            } else {
+                k
+            };
             Shortcut::parse(&spec.to_ascii_lowercase())?.key
         }
     };
@@ -208,7 +223,12 @@ pub(crate) fn write(s: Shortcut) -> Option<String> {
         return None;
     }
     let mut out = String::new();
-    for (on, name) in [(s.mods.cmd, "Cmd"), (s.mods.ctrl, "Ctrl"), (s.mods.alt, "Alt"), (s.mods.shift, "Shift")] {
+    for (on, name) in [
+        (s.mods.cmd, "Cmd"),
+        (s.mods.ctrl, "Ctrl"),
+        (s.mods.alt, "Alt"),
+        (s.mods.shift, "Shift"),
+    ] {
         if on {
             out.push_str(name);
             out.push('+');
@@ -220,7 +240,13 @@ pub(crate) fn write(s: Shortcut) -> Option<String> {
             #[cfg(target_os = "macos")]
             out.push_str(&format!("{k:?}"));
             #[cfg(not(target_os = "macos"))]
-            out.push_str(&Shortcut { mods: Mods::default(), key: KeyCode::Named(k) }.to_string());
+            out.push_str(
+                &Shortcut {
+                    mods: Mods::default(),
+                    key: KeyCode::Named(k),
+                }
+                .to_string(),
+            );
         }
     }
     Some(out)
@@ -228,8 +254,15 @@ pub(crate) fn write(s: Shortcut) -> Option<String> {
 
 /// 拆成一个个键帽上的字：修饰键在前，方向键换成箭头。写法不对时为空。
 pub(crate) fn caps(text: &str) -> Vec<String> {
-    let Some(s) = parse(text) else { return Vec::new() };
-    let mut out: Vec<String> = [(s.mods.cmd, "Cmd"), (s.mods.ctrl, "Ctrl"), (s.mods.alt, "Alt"), (s.mods.shift, "Shift")]
+    let Some(s) = parse(text) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = [
+        (s.mods.cmd, "Cmd"),
+        (s.mods.ctrl, "Ctrl"),
+        (s.mods.alt, "Alt"),
+        (s.mods.shift, "Shift"),
+    ]
         .iter()
         .filter(|(on, _)| *on)
         .map(|(_, n)| n.to_string())
@@ -241,7 +274,11 @@ pub(crate) fn caps(text: &str) -> Vec<String> {
             Key::Right | Key::WordRight => "→".into(),
             Key::Up => "↑".into(),
             Key::Down => "↓".into(),
-            _ => Shortcut { mods: Mods::default(), key: s.key }.to_string(),
+            _ => Shortcut {
+                mods: Mods::default(),
+                key: s.key,
+            }
+            .to_string(),
         },
     };
     out.push(key);
@@ -266,13 +303,22 @@ mod tests {
 
     #[test]
     fn shifted_symbols_match_their_key() {
-        let typed = Shortcut { mods: Mods { ctrl: true, shift: true, ..Mods::default() }, key: KeyCode::Char('!') };
+        let typed = Shortcut {
+            mods: Mods {
+                ctrl: true,
+                shift: true,
+                ..Mods::default()
+            },
+            key: KeyCode::Char('!'),
+        };
         assert_eq!(normalize(typed), parse("Ctrl+Shift+1").unwrap());
     }
 
     #[test]
     fn no_two_commands_share_a_default_key() {
-        let keys: Vec<_> = commands().filter_map(|c| parse(default_key(c).as_ref())).collect();
+        let keys: Vec<_> = commands()
+            .filter_map(|c| parse(default_key(c).as_ref()))
+            .collect();
         for (i, a) in keys.iter().enumerate() {
             assert!(!keys[i + 1..].contains(a), "{a} 用了两次");
         }
@@ -297,7 +343,13 @@ mod tests {
         assert_eq!(default_key(Cmd::PrevTab), "Ctrl+Shift+Tab");
         assert_ne!(parse("Ctrl+B"), parse("Cmd+B"));
         assert_eq!(write(parse("Ctrl+B").unwrap()).as_deref(), Some("Ctrl+B"));
-        assert_eq!(write(parse("Ctrl+Tab").unwrap()).as_deref(), Some("Ctrl+Tab"));
-        assert_eq!(write(parse("Alt+Backspace").unwrap()).as_deref(), Some("Alt+Backspace"));
+        assert_eq!(
+            write(parse("Ctrl+Tab").unwrap()).as_deref(),
+            Some("Ctrl+Tab")
+        );
+        assert_eq!(
+            write(parse("Alt+Backspace").unwrap()).as_deref(),
+            Some("Alt+Backspace")
+        );
     }
 }

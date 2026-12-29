@@ -61,37 +61,58 @@ fn rounded_overflow_hidden_clips_children_borders_nested_and_toggling() {
                                         .close();
                                     p.fill_path(path, FillRule::NonZero, green.alpha(0.3));
                                 });
-                                ui.text("WWWW").text_size(24).text_color(Color::hex(0xffffff));
+                                ui.text("WWWW")
+                                    .text_size(24)
+                                    .text_color(Color::hex(0xffffff));
                             });
                         });
 
                     // 3. Odd-dimension full circle clipping a square image.
-                    ui.column().size(41, 41).rounded_full().overflow_hidden().children(|ui| {
+                    ui.column()
+                        .size(41, 41)
+                        .rounded_full()
+                        .overflow_hidden()
+                        .children(|ui| {
                         ui.image(&self.photo).size(41, 41);
                     });
                 });
 
                 ui.row().gap(8).children(|ui| {
                     // 4. Nested rounded clips sharing the top-left corner.
-                    ui.column().size(60, 60).bg(blue).rounded(16).overflow_hidden().children(
-                        |ui| {
-                            ui.column().size(36, 36).rounded(8).overflow_hidden().children(|ui| {
+                    ui.column()
+                        .size(60, 60)
+                        .bg(blue)
+                        .rounded(16)
+                        .overflow_hidden()
+                        .children(|ui| {
+                            ui.column()
+                                .size(36, 36)
+                                .rounded(8)
+                                .overflow_hidden()
+                                .children(|ui| {
                                 ui.container(Style::column().fill().bg(red));
                             });
-                        },
-                    );
+                        });
 
                     // 5. Opaque custom area inside a rounded clip must keep the background in corners.
-                    ui.column().size(60, 60).rounded(16).overflow_hidden().children(|ui| {
-                        ui.custom_area(1, Sizing::Fixed(60.0), Sizing::Fixed(60.0)).opaque();
+                    ui.column()
+                        .size(60, 60)
+                        .rounded(16)
+                        .overflow_hidden()
+                        .children(|ui| {
+                            ui.custom_area(1, Sizing::Fixed(60.0), Sizing::Fixed(60.0))
+                                .opaque();
                     });
 
                     // 6. Translucent rounded container must apply opacity once to its children.
-                    ui.column().size(40, 40).rounded(10).opacity(0.5).overflow_hidden().children(
-                        |ui| {
+                    ui.column()
+                        .size(40, 40)
+                        .rounded(10)
+                        .opacity(0.5)
+                        .overflow_hidden()
+                        .children(|ui| {
                             ui.container(Style::column().fill().bg(Color::hex(0x000000)));
-                        },
-                    );
+                        });
                 });
             });
         }
@@ -118,7 +139,12 @@ fn rounded_overflow_hidden_clips_children_borders_nested_and_toggling() {
     impl App for Direct {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().p(8).children(|ui| {
-                ui.container(Style::column().size(60, 60).rounded(14).bg(Color::hex(0xdc2626)));
+                ui.container(
+                    Style::column()
+                        .size(60, 60)
+                        .rounded(14)
+                        .bg(Color::hex(0xdc2626)),
+                );
             });
         }
     }
@@ -142,10 +168,11 @@ fn rounded_overflow_hidden_clips_children_borders_nested_and_toggling() {
     assert_eq!(pixel(&target, 76, 38), 0xff11_1111, "left border intact");
     assert_eq!(pixel(&target, 135, 38), 0xff11_1111, "right border intact");
 
-    // 3. Odd 41×41 circle at (144, 8): corners show backdrop, center shows the red photo.
-    assert_eq!(pixel(&target, 145, 9), bg);
-    assert_eq!(pixel(&target, 183, 47), bg);
-    assert_eq!(pixel(&target, 164, 28), 0xffdc_2626);
+    // 3. Odd 41×41 circle at (144, 18) (centered in the 60px row): corners show backdrop, center
+    // shows the red photo.
+    assert_eq!(pixel(&target, 145, 19), bg);
+    assert_eq!(pixel(&target, 183, 57), bg);
+    assert_eq!(pixel(&target, 164, 38), 0xffdc_2626);
 
     // 4. Nested rounded clips at (8, 76): outer top-left corner shows backdrop, inner bottom-right
     // corner shows outer blue, inner center shows red.
@@ -199,7 +226,13 @@ fn rounded_clips_and_scroll_areas_match_full_frames_on_partial_and_transparent()
             };
             ui.column().fill().p(8).gap(8).children(|ui| {
                 // 1. Rounded bordered scroll area with full-bleed colored rows.
-                ui.scroll().w_fill().h(84).bordered().rounded(12).bg_surface().children(|ui| {
+                ui.scroll()
+                    .w_fill()
+                    .h(84)
+                    .bordered()
+                    .rounded(12)
+                    .bg_surface()
+                    .children(|ui| {
                     for i in 0..12 {
                         let bg = if i % 2 == 0 {
                             accent
@@ -214,7 +247,12 @@ fn rounded_clips_and_scroll_areas_match_full_frames_on_partial_and_transparent()
 
                 // 2. Opaque square scroll area nested inside a rounded-clipped parent (must not
                 // blit stale rounded corners when scrolled).
-                ui.column().w_fill().h(84).rounded(14).overflow_hidden().children(|ui| {
+                ui.column()
+                    .w_fill()
+                    .h(84)
+                    .rounded(14)
+                    .overflow_hidden()
+                    .children(|ui| {
                     ui.scroll().fill().bg_surface().children(|ui| {
                         for i in 0..12 {
                             ui.column()
@@ -296,7 +334,12 @@ fn rounded_clips_and_scroll_areas_match_full_frames_on_partial_and_transparent()
             full.0.invalidate();
             full.1.frame(&mut full.0, &mut full.2);
             let (a, b) = (partial.0.snapshot(), full.0.snapshot());
-            let differ = a.pixels.iter().zip(&b.pixels).filter(|(x, y)| x != y).count();
+            let differ = a
+                .pixels
+                .iter()
+                .zip(&b.pixels)
+                .filter(|(x, y)| x != y)
+                .count();
             assert_eq!(
                 differ, 0,
                 "scale={scale} transparent={transparent} buffers={buffers} at {ms}ms: {differ} differing pixels"

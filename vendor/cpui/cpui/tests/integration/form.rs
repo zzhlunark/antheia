@@ -50,13 +50,18 @@ struct Checked {
 
 impl App for Checked {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.field("Email").error("Enter an email address.").children(|ui| {
+        ui.field("Email")
+            .error("Enter an email address.")
+            .children(|ui| {
             ui.text_input(&mut self.email);
         });
         ui.field("Name").children(|ui| {
             ui.text_input(&mut self.name);
         });
-        let field = ui.field("Code").error("Enter six digits.").error_frame(false);
+        let field = ui
+            .field("Code")
+            .error("Enter six digits.")
+            .error_frame(false);
         field.children(|ui| {
             ui.text_input(&mut self.code);
         });
@@ -94,7 +99,9 @@ fn a_field_names_a_disabled_control_and_a_group_as_a_whole() {
                 ui.button("Browse");
             });
             ui.field("Speech playback").children(|ui| {
-                ui.button("Stop").disabled(true).focusable_when_disabled(true);
+                ui.button("Stop")
+                    .disabled(true)
+                    .focusable_when_disabled(true);
             });
             ui.field("Zoom").children(|ui| {
                 ui.segmented(&mut zoom).children(|group| {

@@ -153,8 +153,9 @@ impl IDropTarget_Impl for Target_Impl {
         let kinds = self.0.kinds.take();
         // SAFETY: the system passes a valid pointer for the effect.
         let allowed = unsafe { *effect };
-        if let Some(data) =
-            data.as_ref().filter(|_| kinds.any() && allowed.0 & DROPEFFECT_COPY.0 != 0)
+        if let Some(data) = data
+            .as_ref()
+            .filter(|_| kinds.any() && allowed.0 & DROPEFFECT_COPY.0 != 0)
         {
             let files = if kinds.files {
                 files_of(data)

@@ -8,7 +8,9 @@ use crate::{Engine, Step};
 impl Engine {
     /// 光标在表格里时横向走一步，返回新位置；不在表格里时为 `None`。
     pub(crate) fn table_move(&self, at: usize, forward: bool, step: Step) -> Option<usize> {
-        let leaf = self.table_at(self.buffer().selection().head).filter(|_| self.live)?;
+        let leaf = self
+            .table_at(self.buffer().selection().head)
+            .filter(|_| self.live)?;
         let base = leaf.range.start;
         let text = self.buffer().slice(leaf.range.clone()).into_owned();
         let rel = at.checked_sub(base)?;
@@ -31,7 +33,11 @@ impl Engine {
             Move::Before => Some(b.prev_char(base)),
             Move::After => {
                 let end = leaf.range.end.min(b.len());
-                let end = if b.slice(end.saturating_sub(1)..end) == "\n" { end } else { b.next_char(end) };
+                let end = if b.slice(end.saturating_sub(1)..end) == "\n" {
+                    end
+                } else {
+                    b.next_char(end)
+                };
                 Some(end)
             }
         };
@@ -62,11 +68,22 @@ impl Engine {
         if !sel.is_empty() {
             return false;
         }
-        let Some(leaf) = self.table_at(self.buffer().selection().head).filter(|_| self.live) else { return false };
+        let Some(leaf) = self
+            .table_at(self.buffer().selection().head)
+            .filter(|_| self.live)
+        else {
+            return false;
+        };
         let text = self.buffer().slice(leaf.range.clone()).into_owned();
         let rel = sel.head - leaf.range.start;
         match cell_caret::cell_at(&text, rel) {
-            Some(cell) => if forward { rel == cell.end } else { rel == cell.start },
+            Some(cell) => {
+                if forward {
+                    rel == cell.end
+                } else {
+                    rel == cell.start
+                }
+            }
             // 不在格子里（光标停在了 `|` 上）：先挪进最近的格子。
             None => {
                 if let Move::To(p) = cell_caret::step(&text, rel, forward) {
@@ -79,11 +96,16 @@ impl Engine {
 
     /// 在格子里换行：表格一行不能断开，插入 `<br>`。
     pub(crate) fn table_line_break(&mut self) -> bool {
-        if self.table_at(self.buffer().selection().head).filter(|_| self.live).is_none() {
+        if self
+            .table_at(self.buffer().selection().head)
+            .filter(|_| self.live)
+            .is_none()
+        {
             return false;
         }
         let at = self.buffer().selection().head;
-        let tx = Transaction::single(Edit::insert(at, "<br>")).with_selection(Selection::caret(at + 4));
+        let tx =
+            Transaction::single(Edit::insert(at, "<br>")).with_selection(Selection::caret(at + 4));
         self.apply(tx, EditKind::Type);
         true
     }

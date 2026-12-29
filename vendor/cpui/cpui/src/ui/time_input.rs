@@ -269,9 +269,9 @@ impl Entry {
             Segment::Minute => {
                 let last = 59 / minutes * minutes;
                 self.minute = Some(match self.minute {
-                    Some(m) if up => {
-                        Some((m / minutes + 1) * minutes).filter(|&next| next < 60).unwrap_or(0)
-                    }
+                    Some(m) if up => Some((m / minutes + 1) * minutes)
+                        .filter(|&next| next < 60)
+                        .unwrap_or(0),
                     Some(0) => last,
                     Some(m) => (m - 1) / minutes * minutes,
                     None if up => 0,
@@ -488,7 +488,11 @@ impl Widget for TimeInput<'_> {
                 // Marked too while a button steps it.
                 let marked = focused || (entry.stepping && entry.current == segment);
                 let shade = t.accent.alpha(if marked { 0.18 } else { 0.0 });
-                let style = Style::row().h(height - 8.0).px(1).center().rounded(t.radius_sm);
+                let style = Style::row()
+                    .h(height - 8.0)
+                    .px(1)
+                    .center()
+                    .rounded(t.radius_sm);
                 let style = style.bg(shade);
                 let style = match segment {
                     Segment::Period => style,

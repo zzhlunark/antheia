@@ -192,7 +192,8 @@ struct Chat {
 
 impl App for Chat {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(320)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(320))
+            .children(|ui| {
             let [first, second, third] = &mut self.inputs;
             if ui.text_input(first).autofocus().response().submitted() {
                 self.sent.push(std::mem::take(first));
@@ -326,7 +327,13 @@ struct Area {
 
 impl App for Area {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let r = ui.textarea(&mut self.text).mono().w(160).multiline(6).autofocus().response();
+        let r = ui
+            .textarea(&mut self.text)
+            .mono()
+            .w(160)
+            .multiline(6)
+            .autofocus()
+            .response();
         self.input = r.rect();
         self.selection = ui.text_selection(&r);
     }
@@ -429,7 +436,12 @@ fn passwords_are_masked_and_cannot_be_copied() {
     harness.app.password = true;
     harness.frame();
     let shown = |harness: &Harness<Form>| {
-        harness.only(Role::PasswordInput).node.value().unwrap().to_owned()
+        harness
+            .only(Role::PasswordInput)
+            .node
+            .value()
+            .unwrap()
+            .to_owned()
     };
     assert_eq!(
         shown(&harness),
@@ -608,8 +620,11 @@ fn inputs_with_an_icon_can_be_cleared() {
     harness.type_text("abc");
     assert_eq!(harness.app.value, "abc");
 
-    let clear =
-        |harness: &Harness<Form>| harness.find(Role::Button, "Clear").map(|clear| clear.center());
+    let clear = |harness: &Harness<Form>| {
+        harness
+            .find(Role::Button, "Clear")
+            .map(|clear| clear.center())
+    };
     let changes = harness.app.changed;
     let at = clear(&harness).expect("clear button shown when there is text");
     harness.single_click(at);
@@ -636,7 +651,9 @@ fn caret_column(harness: &mut Harness<Form>) -> usize {
     let y = (r.y + r.h / 2.0) as usize;
     let row = &image.pixels[y * image.width as usize..][..image.width as usize];
     let (from, to) = ((r.x + 4.0) as usize, (r.right() - 4.0) as usize);
-    (from..to).find(|&x| row[x] & 0x00ff_ffff == accent).expect("caret not found")
+    (from..to)
+        .find(|&x| row[x] & 0x00ff_ffff == accent)
+        .expect("caret not found")
 }
 
 /// Without a position, or one off a character boundary, the caret is at the end.
@@ -774,7 +791,11 @@ fn an_input_method_composition_keeps_the_committed_caret() {
 
     impl App for Editor {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.textarea(&mut self.0).mono().w(160).multiline(6).autofocus();
+            ui.textarea(&mut self.0)
+                .mono()
+                .w(160)
+                .multiline(6)
+                .autofocus();
         }
     }
 
@@ -889,7 +910,10 @@ fn a_key_taken_before_the_input_does_not_reach_it() {
 
 #[test]
 fn a_multiline_input_scrolls_by_wheel_and_back_to_the_caret_when_it_moves() {
-    let lines = (1..=20).map(|n| format!("Line {n}")).collect::<Vec<_>>().join("\n");
+    let lines = (1..=20)
+        .map(|n| format!("Line {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut harness = form(&lines, true);
     let scroll = harness.app.scroll.unwrap();
     assert!(
@@ -932,7 +956,10 @@ fn highlights_paint_behind_their_bytes_but_not_behind_a_passwords_dots() {
     }
     impl App for Found {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            let matches = self.value.match_indices("tent").map(|(at, s)| at..at + s.len());
+            let matches = self
+                .value
+                .match_indices("tent")
+                .map(|(at, s)| at..at + s.len());
             let matches: Vec<_> = matches.collect();
             let mut input = ui.text_input(&mut self.value).w(300);
             if self.password {
@@ -957,7 +984,9 @@ fn highlights_paint_behind_their_bytes_but_not_behind_a_passwords_dots() {
             (0..image.height)
                 .any(|y| image.pixels[(y * image.width + x) as usize] & 0xffffff == 0x00ff00)
         };
-        (0..image.width).filter(|&x| green(x) && (x == 0 || !green(x - 1))).count()
+        (0..image.width)
+            .filter(|&x| green(x) && (x == 0 || !green(x - 1)))
+            .count()
     };
     assert_eq!(runs(&mut harness), 2, "one behind each match");
     harness.app.password = true;
@@ -986,7 +1015,9 @@ impl App for Message {
 fn a_multiline_input_grows_with_its_text_up_to_its_limit() {
     let mut harness = crate::common::window(Message::default());
     let bounds = |harness: &cpui_test::Harness<Message>| {
-        let node = harness.get(cpui::accesskit::Role::MultilineTextInput, "信息").node;
+        let node = harness
+            .get(cpui::accesskit::Role::MultilineTextInput, "信息")
+            .node;
         node.bounds().unwrap()
     };
     let height = |harness: &cpui_test::Harness<Message>| bounds(harness).y1 - bounds(harness).y0;
@@ -1030,7 +1061,11 @@ impl App for Notepad {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().fill().children(|ui| {
             ui.text("Header");
-            let area = ui.textarea(&mut self.text).h_fill().max_rows(200).aria_label("正文");
+            let area = ui
+                .textarea(&mut self.text)
+                .h_fill()
+                .max_rows(200)
+                .aria_label("正文");
             let area = area.response();
             self.metrics = ui.scroll_metrics(&area);
             ui.text("Status");
@@ -1042,8 +1077,22 @@ impl App for Notepad {
 fn a_multiline_input_takes_the_remaining_height() {
     use cpui::accesskit::Role;
     type Pad = cpui_test::Harness<Notepad>;
-    let area = |harness: &Pad| harness.get(Role::MultilineTextInput, "正文").node.bounds().unwrap();
-    let status = |harness: &Pad| harness.all(Role::Label).pop().unwrap().node.bounds().unwrap();
+    let area = |harness: &Pad| {
+        harness
+            .get(Role::MultilineTextInput, "正文")
+            .node
+            .bounds()
+            .unwrap()
+    };
+    let status = |harness: &Pad| {
+        harness
+            .all(Role::Label)
+            .pop()
+            .unwrap()
+            .node
+            .bounds()
+            .unwrap()
+    };
     let mut harness = crate::common::window(Notepad::default());
     let empty = area(&harness);
     assert_eq!(

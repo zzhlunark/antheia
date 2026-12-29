@@ -4,7 +4,11 @@ use super::*;
 
 fn laid_height(text: &str, source: bool, base: f32) -> f32 {
     let mut engine = open(text, text.len());
-    let key = Key { source, base, ..Key::default() };
+    let key = Key {
+        source,
+        base,
+        ..Key::default()
+    };
     engine.layout(key, &Theme::light(), &mut Fake);
     engine.laid().unwrap().height
 }
@@ -13,14 +17,20 @@ fn laid_height_in_render_mode(text: &str, live: bool, base: f32) -> f32 {
     let mut engine = open(text, text.len());
     engine.live = live;
     engine.readonly = !live;
-    let key = Key { base, ..Key::default() };
+    let key = Key {
+        base,
+        ..Key::default()
+    };
     engine.layout(key, &Theme::light(), &mut Fake);
     engine.laid().unwrap().height
 }
 
 fn top_gap(text: &str, base: f32) -> f32 {
     let mut engine = open(text, text.len());
-    let key = Key { base, ..Key::default() };
+    let key = Key {
+        base,
+        ..Key::default()
+    };
     engine.layout(key, &Theme::light(), &mut Fake);
     let laid = engine.laid().unwrap();
     let previous = (0..laid.blocks.len())
@@ -52,7 +62,8 @@ fn source_blank_rows_match_source_view_between_block_kinds() {
         for (compact, separated, rows) in cases {
             let rendered_added =
                 laid_height(separated, false, base) - laid_height(compact, false, base);
-            let source_added = laid_height(separated, true, base) - laid_height(compact, true, base);
+            let source_added =
+                laid_height(separated, true, base) - laid_height(compact, true, base);
             assert!(
                 (rendered_added - source_added).abs() < 0.01,
                 "字号 {base}: {compact:?} -> {separated:?}"
@@ -87,10 +98,12 @@ fn rendered_blocks_have_no_default_gap() {
 fn trailing_blank_rows_match_source_view_height() {
     for base in [14.0_f32, 16.0, 23.0] {
         let line_height = ((base * 0.92).round() * 1.65).round();
-        for (compact, separated, rows) in [("正文", "正文\n\n", 2), ("正文", "正文\n\n\n", 3)] {
+        for (compact, separated, rows) in [("正文", "正文\n\n", 2), ("正文", "正文\n\n\n", 3)]
+        {
             let rendered_added =
                 laid_height(separated, false, base) - laid_height(compact, false, base);
-            let source_added = laid_height(separated, true, base) - laid_height(compact, true, base);
+            let source_added =
+                laid_height(separated, true, base) - laid_height(compact, true, base);
             assert!(
                 (rendered_added - source_added).abs() < 0.01,
                 "字号 {base}: {separated:?}"
@@ -111,24 +124,48 @@ fn final_source_row_stays_visible_when_the_caret_moves_or_reading_mode_is_used()
             for count in 1..=3 {
                 let text = format!("{content}{}", "\n".repeat(count));
                 let mut stable_height = None::<f32>;
-                for (live, caret) in [(true, 0), (true, text.len()), (false, 0), (false, text.len())] {
+                for (live, caret) in [
+                    (true, 0),
+                    (true, text.len()),
+                    (false, 0),
+                    (false, text.len()),
+                ] {
                     let mut engine = open(&text, caret);
                     engine.live = live;
                     engine.readonly = !live;
-                    engine.layout(Key { base, ..Key::default() }, &Theme::light(), &mut Fake);
+                    engine.layout(
+                        Key {
+                            base,
+                            ..Key::default()
+                        },
+                        &Theme::light(),
+                        &mut Fake,
+                    );
                     let laid = engine.laid().unwrap();
-                    let rendered_added = laid.height - laid_height_in_render_mode(content, live, base);
-                    assert!((rendered_added - line_height * count as f32).abs() < 0.01,
-                        "文末空行高度应保留，live={live}, caret={caret}, base={base}: {text:?}");
+                    let rendered_added =
+                        laid.height - laid_height_in_render_mode(content, live, base);
+                    assert!(
+                        (rendered_added - line_height * count as f32).abs() < 0.01,
+                        "文末空行高度应保留，live={live}, caret={caret}, base={base}: {text:?}"
+                    );
                     if let Some(height) = stable_height {
-                        assert!((laid.height - height).abs() < 0.01, "移动光标不应改变文末空行高度: {text:?}");
+                        assert!(
+                            (laid.height - height).abs() < 0.01,
+                            "移动光标不应改变文末空行高度: {text:?}"
+                        );
                     }
                     stable_height = Some(laid.height);
-                    for line in engine.buffer().line_of(content.len()) + 1..engine.buffer().line_count() {
+                    for line in
+                        engine.buffer().line_of(content.len()) + 1..engine.buffer().line_count()
+                    {
                         let at = engine.buffer().line_range(line).start;
                         let (x, y, height) = laid.point_of(at).expect("文末每个空源文行都可定位");
-                        assert_eq!(laid.hit(x + 0.01, y + height * 0.5).and_then(|hit| hit.source), Some(at),
-                            "文末空行坐标应点回自身，live={live}, caret={caret}: {text:?}");
+                        assert_eq!(
+                            laid.hit(x + 0.01, y + height * 0.5)
+                                .and_then(|hit| hit.source),
+                            Some(at),
+                            "文末空行坐标应点回自身，live={live}, caret={caret}: {text:?}"
+                        );
                     }
                 }
             }
@@ -148,17 +185,34 @@ fn phantom_caret_and_pointer_hit_stay_between_the_two_list_halves() {
         let phantom = laid.phantom.expect("空列表项回车产生幽灵段落");
         let (_, upper_y, upper_height) = laid.point_of(upper.len()).expect("上半列表末尾可定位");
         let (_, lower_y, _) = laid.point_of(phantom.at + 2).expect("下半列表首项可定位");
-        assert!(phantom.y > upper_y + upper_height, "幽灵段落应排在上半列表之后");
-        assert!(phantom.y + phantom.h < lower_y + 0.01, "幽灵光标不能与下半列表重叠");
-        assert_eq!(laid.point_of(phantom.at), Some((phantom.x, phantom.y, phantom.h)));
-        assert_eq!(laid.hit(phantom.x + 0.01, phantom.y + phantom.h * 0.5).and_then(|hit| hit.source), Some(phantom.at),
-            "点击幽灵段落应回到列表断口");
+        assert!(
+            phantom.y > upper_y + upper_height,
+            "幽灵段落应排在上半列表之后"
+        );
+        assert!(
+            phantom.y + phantom.h < lower_y + 0.01,
+            "幽灵光标不能与下半列表重叠"
+        );
+        assert_eq!(
+            laid.point_of(phantom.at),
+            Some((phantom.x, phantom.y, phantom.h))
+        );
+        assert_eq!(
+            laid.hit(phantom.x + 0.01, phantom.y + phantom.h * 0.5)
+                .and_then(|hit| hit.source),
+            Some(phantom.at),
+            "点击幽灵段落应回到列表断口"
+        );
     }
 }
 
 #[test]
 fn live_and_readonly_rendering_share_source_blank_row_heights() {
-    for text in ["正文\n\n下文", "# 标题\n\n正文\n\n", "~~~\n代码\n~~~\n\n正文"] {
+    for text in [
+        "正文\n\n下文",
+        "# 标题\n\n正文\n\n",
+        "~~~\n代码\n~~~\n\n正文",
+    ] {
         let live_height = laid_height_in_render_mode(text, true, 16.0);
         let reading_height = laid_height_in_render_mode(text, false, 16.0);
         assert_eq!(live_height, reading_height, "阅读模式：{text:?}");
@@ -187,7 +241,12 @@ fn container_blank_rows_keep_geometry_and_existing_caret_stops() {
         ("- 上文\n  \n- 下文", "  ", "- 上文\n", false),
     ] {
         let line_start = marker.len();
-        let blank_at = line_start + if blank_text.trim().is_empty() { 0 } else { blank_text.len() };
+        let blank_at = line_start
+            + if blank_text.trim().is_empty() {
+                0
+            } else {
+                blank_text.len()
+            };
         let next_line_start = line_start + blank_text.len() + 1;
         for live in [true, false] {
             for caret in [0, text.len()] {
@@ -199,18 +258,42 @@ fn container_blank_rows_keep_geometry_and_existing_caret_stops() {
                 let (x, y, height) = laid.point_of(blank_at).expect("容器内空行有独立坐标");
                 let (_, previous_y, _) = laid.point_of(marker.len() - 1).expect("上文可定位");
                 let (_, next_y, _) = laid.point_of(text.len()).expect("下文可定位");
-                assert!(previous_y < y && y < next_y, "空行应处于引用或列表内容之间: {text:?}");
-                let hit = laid.hit(x + 0.01, y + height * 0.5).expect("容器内空行可命中");
-                assert_eq!(hit.source, Some(blank_at), "容器内空行点回自身，live={live}: {text:?}");
+                assert!(
+                    previous_y < y && y < next_y,
+                    "空行应处于引用或列表内容之间: {text:?}"
+                );
+                let hit = laid
+                    .hit(x + 0.01, y + height * 0.5)
+                    .expect("容器内空行可命中");
+                assert_eq!(
+                    hit.source,
+                    Some(blank_at),
+                    "容器内空行点回自身，live={live}: {text:?}"
+                );
                 engine.set_selection(text::Selection::caret(blank_at));
                 if live && !quote_blank {
-                    assert_ne!(engine.buffer().selection().head, blank_at, "容器内空行仍不能作为编辑落点");
-                    assert!(engine.buffer().selection().head <= blank_at || engine.buffer().selection().head >= next_line_start,
-                        "容器内空行只能规范到相邻合法落点");
+                    assert_ne!(
+                        engine.buffer().selection().head,
+                        blank_at,
+                        "容器内空行仍不能作为编辑落点"
+                    );
+                    assert!(
+                        engine.buffer().selection().head <= blank_at
+                            || engine.buffer().selection().head >= next_line_start,
+                        "容器内空行只能规范到相邻合法落点"
+                    );
                 } else if live {
-                    assert_eq!(engine.buffer().selection().head, blank_at, "引用标记之后的空行仍是合法落点");
+                    assert_eq!(
+                        engine.buffer().selection().head,
+                        blank_at,
+                        "引用标记之后的空行仍是合法落点"
+                    );
                 } else {
-                    assert_eq!(engine.buffer().selection().head, blank_at, "只读模式允许保留容器空行源文位置");
+                    assert_eq!(
+                        engine.buffer().selection().head,
+                        blank_at,
+                        "只读模式允许保留容器空行源文位置"
+                    );
                 }
             }
         }
@@ -233,7 +316,13 @@ fn source_blank_rows_roundtrip_pointer_hits_in_live_and_readonly_modes() {
             engine.readonly = !live;
             relayout(&mut engine);
             let blank_starts = (0..engine.buffer().line_count())
-                .filter(|&line| engine.buffer().slice(engine.buffer().line_range(line)).trim().is_empty())
+                .filter(|&line| {
+                    engine
+                        .buffer()
+                        .slice(engine.buffer().line_range(line))
+                        .trim()
+                        .is_empty()
+                })
                 .map(|line| engine.buffer().line_range(line).start)
                 .collect::<Vec<_>>();
 
@@ -241,9 +330,15 @@ fn source_blank_rows_roundtrip_pointer_hits_in_live_and_readonly_modes() {
                 engine.set_selection(text::Selection::caret(at));
                 relayout(&mut engine);
                 let laid = engine.laid().unwrap();
-                let (x, y, height) = laid.point_of(at).unwrap_or_else(|| panic!("空行 {at} 没有光标位置：{text:?}"));
+                let (x, y, height) = laid
+                    .point_of(at)
+                    .unwrap_or_else(|| panic!("空行 {at} 没有光标位置：{text:?}"));
                 let hit = laid.hit(x + 0.01, y + height * 0.5).expect("空行可点击");
-                assert_eq!(hit.source, Some(at), "空行坐标应点回自身，live={live}：{text:?}");
+                assert_eq!(
+                    hit.source,
+                    Some(at),
+                    "空行坐标应点回自身，live={live}：{text:?}"
+                );
                 engine.set_selection(text::Selection::caret(hit.source.unwrap()));
                 relayout(&mut engine);
                 assert_eq!(engine.buffer().selection().head, at);
@@ -266,12 +361,20 @@ fn vertical_moves_visit_each_consecutive_source_blank_row() {
         for expected in &stops[1..] {
             goal = engine.move_vertical(true, false, goal);
             relayout(&mut engine);
-            assert_eq!(engine.buffer().selection().head, *expected, "向下每行一站，live={live}");
+            assert_eq!(
+                engine.buffer().selection().head,
+                *expected,
+                "向下每行一站，live={live}"
+            );
         }
         for expected in stops[..3].iter().rev() {
             goal = engine.move_vertical(false, false, goal);
             relayout(&mut engine);
-            assert_eq!(engine.buffer().selection().head, *expected, "向上每行一站，live={live}");
+            assert_eq!(
+                engine.buffer().selection().head,
+                *expected,
+                "向上每行一站，live={live}"
+            );
         }
     }
 }

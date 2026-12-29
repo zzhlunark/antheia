@@ -232,7 +232,9 @@ impl Widget for Progress {
         let (start, end) = match fraction {
             Some(_) => (0.0, filled),
             None => {
-                let elapsed = (ui.ctx.now()).saturating_duration_since(ui.ctx.epoch).as_secs_f32();
+                let elapsed = (ui.ctx.now())
+                    .saturating_duration_since(ui.ctx.epoch)
+                    .as_secs_f32();
                 let start = (elapsed / SWEEP_SECONDS).fract() * (1.0 + SWEEP) - SWEEP;
                 ui.ctx.repaint = true;
                 (start.max(0.0), (start + SWEEP).min(1.0))

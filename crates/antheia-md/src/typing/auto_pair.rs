@@ -60,10 +60,7 @@ const PAIRS: &[(char, char, &str, usize)] = &[
 /// 英文的 `"` / `'` 是不带方向的，要靠 [`smart_quote`] 猜；
 /// 而 `“` 和 `”` 是两个不同的字符，用户敲哪个就是哪个。
 /// 所以这类走配对表，只是表里不需要「猜左边还是右边」。
-const CJK_QUOTES: &[(char, char, &str, usize)] = &[
-    ('“', '”', "“”", 3),
-    ('‘', '’', "‘’", 3),
-];
+const CJK_QUOTES: &[(char, char, &str, usize)] = &[('“', '”', "“”", 3), ('‘', '’', "‘’", 3)];
 
 /// 自动配对的结果。
 ///
@@ -131,7 +128,10 @@ pub fn marker_run(typed: char, before: &str, after: &str) -> Option<Run> {
         return None;
     }
     let rest = &before[..before.len() - left * typed.len_utf8()];
-    let opening = rest.chars().next_back().is_none_or(|c| c.is_whitespace() || "([{\"'“‘（【《「『".contains(c));
+    let opening = rest
+        .chars()
+        .next_back()
+        .is_none_or(|c| c.is_whitespace() || "([{\"'“‘（【《「『".contains(c));
     if !opening {
         return Some(if right > 0 { Run::Skip } else { Run::Plain });
     }
@@ -232,10 +232,18 @@ mod tests {
     fn second_star_between_a_pair_makes_bold() {
         assert_eq!(marker_run('*', "*", "*"), Some(Run::Deepen("**")));
         assert_eq!(marker_run('*', "a", "*"), None);
-        assert_eq!(marker_run('*', "**ab*", "*"), Some(Run::Skip), "收尾时越过，不再加一层");
+        assert_eq!(
+            marker_run('*', "**ab*", "*"),
+            Some(Run::Skip),
+            "收尾时越过，不再加一层"
+        );
         assert_eq!(marker_run('~', "~~ab~", "~"), Some(Run::Skip));
         assert_eq!(marker_run('*', "ab*", ""), Some(Run::Plain));
-        assert_eq!(marker_run('*', "**", "**"), Some(Run::Collapse), "整行 *** 是分隔线");
+        assert_eq!(
+            marker_run('*', "**", "**"),
+            Some(Run::Collapse),
+            "整行 *** 是分隔线"
+        );
         assert_eq!(marker_run('*', "x **", "**"), Some(Run::Deepen("**")));
         assert_eq!(marker_run('`', "``", ""), Some(Run::Plain));
     }
@@ -319,7 +327,10 @@ mod tests {
         // `insert` 的前 `caret` 字节，且 `insert` 以左半开头、右半结尾。
         for &(open, close, insert, caret) in PAIRS.iter().chain(CJK_QUOTES.iter()) {
             assert!(insert.starts_with(open), "{open} 的插入串必须以它开头");
-            assert!(insert.ends_with(close), "{open} 的插入串必须以 {close} 结尾");
+            assert!(
+                insert.ends_with(close),
+                "{open} 的插入串必须以 {close} 结尾"
+            );
             assert_eq!(
                 caret,
                 open.len_utf8(),
@@ -340,7 +351,11 @@ mod tests {
     #[test]
     fn smart_quotes_close_after_text() {
         assert_eq!(smart_quote('"', Some('a')), Some('\u{201D}'));
-        assert_eq!(smart_quote('"', Some('。')), Some('\u{201D}'), "中文句号后也是右引号");
+        assert_eq!(
+            smart_quote('"', Some('。')),
+            Some('\u{201D}'),
+            "中文句号后也是右引号"
+        );
         assert_eq!(smart_quote('\'', Some('s')), Some('\u{2019}'));
     }
 
@@ -382,7 +397,10 @@ mod tests {
         // 右边不是同一个字符：正常插入
         assert!(!should_skip_closing(')', None), "右边没东西，正常插入");
         assert!(!should_skip_closing(')', Some('a')));
-        assert!(!should_skip_closing(')', Some(']')), "右边是别的右半边，不越过");
+        assert!(
+            !should_skip_closing(')', Some(']')),
+            "右边是别的右半边，不越过"
+        );
         assert!(!should_skip_closing('）', Some('a')));
     }
 

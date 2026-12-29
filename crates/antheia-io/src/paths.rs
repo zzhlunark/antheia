@@ -11,7 +11,9 @@ pub fn canonical(path: &Path) -> PathBuf {
 /// 去掉 `\\?\` 前缀：`\\?\C:\a` 写成 `C:\a`，`\\?\UNC\srv\share` 写成 `\\srv\share`。
 /// 去掉后会变成另一条路径的（太长、带保留名、以点或空格结尾）保留原样。
 pub fn plain(path: &Path) -> PathBuf {
-    let Some(s) = path.to_str() else { return path.to_path_buf() };
+    let Some(s) = path.to_str() else {
+        return path.to_path_buf();
+    };
     let stripped = if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{rest}")
     } else if let Some(rest) = s.strip_prefix(r"\\?\") {
@@ -27,10 +29,16 @@ pub fn plain(path: &Path) -> PathBuf {
         && stripped.split(['\\', '/']).skip(1).all(|part| {
             let stem = part.split('.').next().unwrap_or("").to_ascii_uppercase();
             let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-                || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
+                || (stem.len() == 4
+                    && (stem.starts_with("COM") || stem.starts_with("LPT"))
+                    && stem.as_bytes()[3].is_ascii_digit());
             !reserved && !part.ends_with(['.', ' '])
         });
-    if safe { PathBuf::from(stripped) } else { path.to_path_buf() }
+    if safe {
+        PathBuf::from(stripped)
+    } else {
+        path.to_path_buf()
+    }
 }
 
 /// 给人看的路径。

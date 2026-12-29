@@ -71,13 +71,21 @@ impl Rect {
     /// 与 `other` 的交集（无交集时宽高为 0）。
     pub fn intersect(&self, other: Rect) -> Rect {
         let (x, y) = (self.x.max(other.x), self.y.max(other.y));
-        let (r, b) = (self.right().min(other.right()), self.bottom().min(other.bottom()));
+        let (r, b) = (
+            self.right().min(other.right()),
+            self.bottom().min(other.bottom()),
+        );
         Rect::new(x, y, (r - x).max(0.0), (b - y).max(0.0))
     }
 
     /// 四边各向内收 `dx`、`dy`。
     pub fn inset(&self, dx: f32, dy: f32) -> Rect {
-        Rect::new(self.x + dx, self.y + dy, (self.w - 2.0 * dx).max(0.0), (self.h - 2.0 * dy).max(0.0))
+        Rect::new(
+            self.x + dx,
+            self.y + dy,
+            (self.w - 2.0 * dx).max(0.0),
+            (self.h - 2.0 * dy).max(0.0),
+        )
     }
 }
 
@@ -155,7 +163,10 @@ pub trait Measure {
 
     /// 各字符的前进宽度，每个字符一项；emoji 序列的宽度记在第一个字符上，其余为 0。
     fn advances_faux(&mut self, kind: FontKind, faux: Faux, size: f32, chars: &[char]) -> Vec<f32> {
-        chars.iter().map(|&c| self.advance_faux(kind, faux, size, c)).collect()
+        chars
+            .iter()
+            .map(|&c| self.advance_faux(kind, faux, size, c))
+            .collect()
     }
 
     /// 字符 `c` 的墨迹在基线上、下的高度（正数）；没有墨迹（空白）时为 `None`。公式排版用。

@@ -147,7 +147,10 @@ fn note_dates(ui: &mut Ui<'_>, dates: &[Date]) -> (u32, u32) {
 
 /// A bit for each of `weekdays`.
 fn mask(weekdays: &[u8]) -> u8 {
-    weekdays.iter().filter(|&&day| day < 7).fold(0, |bits, day| bits | 1 << day)
+    weekdays
+        .iter()
+        .filter(|&&day| day < 7)
+        .fold(0, |bits, day| bits | 1 << day)
 }
 
 /// Selectable dates, both ends included.
@@ -1004,7 +1007,10 @@ fn month(ui: &mut Ui<'_>, mut pick: Pick<'_>, limits: Limits, autofocus: bool) -
             }
             ui.text_leaf(date.day(), t.font_size, color, is_today);
             if is_today {
-                let dot = Style::default().w(TODAY_DOT).h(TODAY_DOT).rounded(TODAY_DOT / 2.0);
+                let dot = Style::default()
+                    .w(TODAY_DOT)
+                    .h(TODAY_DOT)
+                    .rounded(TODAY_DOT / 2.0);
                 let dot = dot.offset(0.0, side / 2.0 - TODAY_DOT - 2.0).bg(color);
                 ui.leaf(dot, (0.0, 0.0), Content::Box);
             }

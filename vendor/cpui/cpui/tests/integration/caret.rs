@@ -139,7 +139,10 @@ fn a_window_that_loses_focus_shows_no_caret() {
 
 /// The bytes the input selects, from its other end to the caret.
 fn selected(harness: &Harness<Form>) -> (usize, usize) {
-    let selection = harness.app.selection.expect("the focused input keeps its caret");
+    let selection = harness
+        .app
+        .selection
+        .expect("the focused input keeps its caret");
     (selection.anchor, selection.caret)
 }
 

@@ -65,7 +65,12 @@ impl Inline {
         self.map.replace(0..n, 0);
         let runs = self
             .runs()
-            .filter_map(|(range, style)| (range.end > n).then_some(Run { end: range.end - n, style }))
+            .filter_map(|(range, style)| {
+                (range.end > n).then_some(Run {
+                    end: range.end - n,
+                    style,
+                })
+            })
             .collect();
         self.text = self.text[n..].to_owned();
         self.runs = runs;

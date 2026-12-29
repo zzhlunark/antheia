@@ -20,15 +20,34 @@ pub(crate) struct Palette {
 }
 
 #[derive(Clone)]
-enum Entry {
+pub(crate) enum Entry {
     Cmd(Cmd),
     File(PathBuf),
 }
 
+/// 关闭前的面板与它列出的项，淡出时照着画。
+pub(crate) type PaletteGhost = (Palette, Vec<Entry>);
+
 /// 面板空着时先列出常用命令。
 const COMMON: &[Cmd] = &[
-    OpenRecent, New, Open, Save, Find, InsertTable, InsertImage, InsertLink, InsertCodeBlock, ViewSource, ViewSplit,
-    ExportHtml, ExportPdf, History, ToggleTheme, Settings, Stats,
+    OpenRecent,
+    New,
+    Open,
+    OpenFolder,
+    Save,
+    Find,
+    InsertTable,
+    InsertImage,
+    InsertLink,
+    InsertCodeBlock,
+    ViewSource,
+    ViewSplit,
+    ExportHtml,
+    ExportPdf,
+    History,
+    ToggleTheme,
+    Settings,
+    Stats,
 ];
 
 /// 最多列出几行。
@@ -43,7 +62,16 @@ impl Workbench {
                 .recent
                 .iter()
                 .map(|r| PathBuf::from(&r.path))
-                .filter(|path| path.exists() && (q.is_empty() || !antheia_io::index::rank(std::iter::once(&*path.to_string_lossy()), &q, 1).is_empty()))
+                .filter(|path| {
+                    path.exists()
+                        && (q.is_empty()
+                            || !antheia_io::index::rank(
+                                std::iter::once(&*path.to_string_lossy()),
+                                &q,
+                                1,
+                            )
+                            .is_empty())
+                })
                 .collect();
             if !q.is_empty() {
                 for hit in antheia_io::index::search(&q, 40) {
@@ -60,14 +88,22 @@ impl Workbench {
         Cmd::ALL
             .iter()
             .copied()
-            .filter(|c| c.info().0.to_lowercase().contains(&q) || format!("{c:?}").to_lowercase().contains(&q))
+            .filter(|c| {
+                c.info().0.to_lowercase().contains(&q)
+                    || format!("{c:?}").to_lowercase().contains(&q)
+            })
             .map(Entry::Cmd)
             .collect()
     }
 
     /// 打开命令面板；`recent` 为查找文件。
     pub(crate) fn open_palette(&mut self, recent: bool) {
-        self.palette = Some(Palette { query: String::new(), selected: 0, recent, focus: true });
+        self.palette = Some(Palette {
+            query: String::new(),
+            selected: 0,
+            recent,
+            focus: true,
+        });
         if recent {
             antheia_io::index::refresh();
         }
@@ -82,7 +118,9 @@ impl Workbench {
         if s.mods.ctrl || s.mods.alt {
             return false;
         }
-        let Some(p) = self.palette.clone() else { return false };
+        let Some(p) = self.palette.clone() else {
+            return false;
+        };
         let n = self.hits_of(&p).len().min(ROWS);
         let p = self.palette.as_mut().unwrap();
         match s.key {
@@ -90,7 +128,10 @@ impl Workbench {
             KeyCode::Named(Key::Up) => p.selected = p.selected.saturating_sub(1),
             KeyCode::Named(Key::Down) => p.selected = (p.selected + 1).min(n.saturating_sub(1)),
             KeyCode::Named(Key::Enter) => {
-                let pick = self.hits_of(&self.palette.clone().unwrap()).get(self.palette.as_ref().unwrap().selected).cloned();
+                let pick = self
+                    .hits_of(&self.palette.clone().unwrap())
+                    .get(self.palette.as_ref().unwrap().selected)
+                    .cloned();
                 self.pending_entry = pick.map(|e| match e {
                     Entry::Cmd(c) => Ok(c),
                     Entry::File(p) => Err(p),
@@ -110,14 +151,30 @@ impl Workbench {
                 Err(path) => self.open_path(path),
             }
         }
-        let Some(p) = self.palette.clone() else { return };
-        let t = self.theme.clone();
+        let open = self.palette.is_some();
+        if let Some(p) = self.palette.clone() {
         let hits = self.hits_of(&p);
-        let k = super::controls::appear(ui, "palette-in");
+            self.ghosts.palette = Some((p, hits));
+        }
+        let Some((p, hits)) = self.ghosts.palette.clone() else {
+            return;
+        };
+        let t = self.theme.clone();
         let (mut query, mut chosen, mut close) = (p.query.clone(), None, false);
-        let placeholder = if p.recent { "文件名、路径或拼音首字母…" } else { "输入命令…" };
+        let placeholder = if p.recent {
+            "文件名、路径或拼音首字母…"
+        } else {
+            "输入命令…"
+        };
         let mut on_card = false;
-        let (_, scrim) = ui.overlay(Place::Fill).fill().pt(60).items_center().justify_start().bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k)).children_with_response(|ui| {
+        let shown = super::fade::fade(ui, "palette-in", open, |ui, k| {
+            ui.overlay(Place::Fill)
+                .fill()
+                .pt(60)
+                .items_center()
+                .justify_start()
+                .bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k))
+                .children_with_response(|ui| {
             let (_, card) = ui
                 .column()
                 .w(480)
@@ -130,17 +187,26 @@ impl Workbench {
                 .opacity(k)
                 .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - k))
                 .children_with_response(|ui| {
-                    let field = ui.text_input(&mut query).placeholder(placeholder).response();
-                    if p.focus {
+                            let field = ui
+                                .text_input(&mut query)
+                                .placeholder(placeholder)
+                                .response();
+                            if p.focus && open {
                         ui.focus(&field);
                     }
                     for (i, entry) in hits.iter().take(ROWS).enumerate() {
                         let (ic, name, key) = match entry {
-                            Entry::Cmd(c) => (c.icon(), c.info().0.to_string(), super::keymap::label(*c)),
+                                    Entry::Cmd(c) => {
+                                        (c.icon(), c.info().0.to_string(), super::keymap::label(*c))
+                                    }
                             Entry::File(path) => (
                                 "file-text",
-                                path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-                                path.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
+                                        path.file_name()
+                                            .map(|n| n.to_string_lossy().into_owned())
+                                            .unwrap_or_default(),
+                                        path.parent()
+                                            .map(|d| d.to_string_lossy().into_owned())
+                                            .unwrap_or_default(),
                             ),
                         };
                         let on = i == p.selected;
@@ -157,9 +223,16 @@ impl Workbench {
                             .hover(move |s| s.bg(h))
                             .children_with_response(|ui| {
                                 ui.glyph(icon(ic), 15.0, rgb(t.text_muted));
-                                ui.text(&name).text_size(13).text_color(rgb(t.text)).truncate().w_fill();
+                                        ui.text(&name)
+                                            .text_size(13)
+                                            .text_color(rgb(t.text))
+                                            .truncate()
+                                            .w_fill();
                                 ui.row().max_w(220).children(|ui| {
-                                    ui.text(&key).text_size(12).text_color(rgb(t.text_faint)).truncate();
+                                            ui.text(&key)
+                                                .text_size(12)
+                                                .text_color(rgb(t.text_faint))
+                                                .truncate();
                                 });
                             });
                         if r.clicked() {
@@ -168,7 +241,16 @@ impl Workbench {
                     }
                 });
             on_card = card.hovered();
+                })
+                .1
         });
+        let Some(scrim) = shown else {
+            self.ghosts.palette = None;
+            return;
+        };
+        if !open {
+            return;
+        }
         if scrim.clicked() && !on_card {
             close = true;
         }
@@ -193,10 +275,22 @@ impl Workbench {
     /// 导出：先选保存位置。
     pub(crate) fn export(&mut self, pdf: bool, ui: &mut Ui<'_>) {
         let e = self.editor();
-        let dir = e.path.as_ref().and_then(|p| p.parent()).map_or_else(super::tabs::home, |p| p.to_path_buf());
-        let stem = e.path.as_ref().and_then(|p| p.file_stem()).map_or("untitled".to_string(), |s| s.to_string_lossy().into_owned());
+        let dir = e
+            .path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map_or_else(super::tabs::home, |p| p.to_path_buf());
+        let stem = e
+            .path
+            .as_ref()
+            .and_then(|p| p.file_stem())
+            .map_or("untitled".to_string(), |s| s.to_string_lossy().into_owned());
         let ext = if pdf { "pdf" } else { "html" };
-        let d = FileDialog::save_file().title(if pdf { "导出 PDF" } else { "导出 HTML" }).directory(dir).file_name(format!("{stem}.{ext}")).filter(ext.to_uppercase(), &[ext]);
+        let d = FileDialog::save_file()
+            .title(if pdf { "导出 PDF" } else { "导出 HTML" })
+            .directory(dir)
+            .file_name(format!("{stem}.{ext}"))
+            .filter(ext.to_uppercase(), &[ext]);
         self.dialog(ui, Pending::Export { pdf }, d);
     }
 
@@ -204,11 +298,26 @@ impl Workbench {
     pub(crate) fn export_to(&mut self, pdf: bool, target: PathBuf) {
         let e = self.editor();
         let source = e.text();
-        let base_dir = e.path.as_ref().and_then(|p| p.parent()).map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
-        let title = target.file_stem().map_or("untitled".to_string(), |s| s.to_string_lossy().into_owned());
-        let theme = if pdf { antheia_view::palette::light().0 } else { antheia_view::palette::from_theme(&self.theme).0 };
-        let chrome = antheia_export::Chrome { header: self.settings.pdf_header.clone(), footer: self.settings.pdf_footer.clone() };
+        let base_dir = e
+            .path
+            .as_ref()
+            .and_then(|p| p.parent())
+            .map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
+        let title = target
+            .file_stem()
+            .map_or("untitled".to_string(), |s| s.to_string_lossy().into_owned());
+        let theme = if pdf {
+            antheia_view::palette::light().0
+        } else {
+            antheia_view::palette::from_theme(&self.theme).0
+        };
+        let chrome = antheia_export::Chrome {
+            header: self.settings.pdf_header.clone(),
+            footer: self.settings.pdf_footer.clone(),
+        };
         let post = self.post();
+        // 导出的分隔线与编辑器同样式。
+        antheia_export::set_rule_style(self.settings.divider());
         std::thread::spawn(move || {
             let data = if pdf {
                 antheia_export::pdf(&source, &title, &theme, Some(&base_dir), &chrome, None)

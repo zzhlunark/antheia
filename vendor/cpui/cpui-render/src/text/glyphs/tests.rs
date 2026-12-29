@@ -18,7 +18,9 @@ fn emoji_sequences_are_composed_by_the_emoji_font() {
         return;
     }
     let size = 20.0;
-    let single = cache.lookup_styled(FontKind::Ui, FontStyle::default(), size, '😀').advance;
+    let single = cache
+        .lookup_styled(FontKind::Ui, FontStyle::default(), size, '😀')
+        .advance;
     assert!(single > 0.0);
     for unit in [
         "❤\u{fe0f}",
@@ -105,7 +107,10 @@ fn advances_of_shaped_text_follow_the_line() {
         pen += advance;
     }
     // System interface fonts kern these pairs, which per-character advances would miss.
-    let plain: f32 = chars.iter().map(|&c| cache.lookup_styled(kind, style, size, c).advance).sum();
+    let plain: f32 = chars
+        .iter()
+        .map(|&c| cache.lookup_styled(kind, style, size, c).advance)
+        .sum();
     if cfg!(target_vendor = "apple") {
         assert!(sum < plain - 1.0, "{sum} {plain}");
     }
@@ -193,7 +198,10 @@ fn check_run(text: &str, expected: &[f32]) {
             );
             assert_eq!(advances.len(), expected.len(), "{text:?} at {scale}");
             assert!(
-                advances.iter().zip(expected).all(|(actual, want)| (actual - want).abs() < 0.01),
+                advances
+                    .iter()
+                    .zip(expected)
+                    .all(|(actual, want)| (actual - want).abs() < 0.01),
                 "{text:?} at {scale}: {advances:?}, expected {expected:?}"
             );
             assert!((frame.advance(font, '—') - 10.0).abs() < 0.01);
@@ -206,8 +214,10 @@ fn check_contextual_marks(text: &str, expected: &[f32]) {
     use crate::{Color, Font, Renderer};
 
     let font = Font::ui(20.0);
-    let digits: String =
-        text.chars().map(|c| if c.is_ascii_alphabetic() { '1' } else { c }).collect();
+    let digits: String = text
+        .chars()
+        .map(|c| if c.is_ascii_alphabetic() { '1' } else { c })
+        .collect();
     let shaped = format!("a\n{text}");
     assert!(!is_complex(&digits), "{digits:?}");
     assert!(is_complex(&shaped), "{shaped:?}");
@@ -234,7 +244,10 @@ fn check_contextual_marks(text: &str, expected: &[f32]) {
                     .collect();
                 assert_eq!(marks.len(), expected.len(), "{run:?} at {scale}");
                 assert!(
-                    marks.iter().zip(expected).all(|(actual, want)| (actual - want).abs() < 0.01),
+                    marks
+                        .iter()
+                        .zip(expected)
+                        .all(|(actual, want)| (actual - want).abs() < 0.01),
                     "{run:?} at {scale}: {marks:?}, expected {expected:?}"
                 );
             });
@@ -573,12 +586,17 @@ fn contextual_quotes_require_both_glyphs_in_the_chosen_font() {
     });
     static PRECEDING: OnceLock<Vec<u8>> = OnceLock::new();
     let preceding = PRECEDING.get_or_init(|| {
-        let glyphs: Vec<_> = "汉“".chars().map(|c| (c, 1000, [0, 0, 1000, 700])).collect();
+        let glyphs: Vec<_> = "汉“"
+            .chars()
+            .map(|c| (c, 1000, [0, 0, 1000, 700]))
+            .collect();
         font_with_glyphs("TestContextPreceding", &glyphs)
     });
     let mut fonts = contextual_fonts();
     fonts.ui.truncate(1);
-    fonts.ui.extend([FontSpec::Bytes(preceding), FontSpec::Bytes(following)]);
+    fonts
+        .ui
+        .extend([FontSpec::Bytes(preceding), FontSpec::Bytes(following)]);
     let mut renderer = Renderer::offscreen_with(250.0, 40.0, 1.0, Color::hex(0), &fonts).unwrap();
     renderer.draw(|frame| {
         for text in ["汉“a”文", "汉“1”文", "文“a”汉", "文“1”汉"] {
@@ -748,7 +766,9 @@ fn a_ligature_asked_for_again_is_the_one_shaped() {
         ..FontSet::default()
     };
     let mut cache = GlyphCache::new(Fonts::load(&set).unwrap());
-    let arrow = cache.ligatures(FontKind::Ui, false, 14.0, "->").expect("Inter draws an arrow");
+    let arrow = cache
+        .ligatures(FontKind::Ui, false, 14.0, "->")
+        .expect("Inter draws an arrow");
     let again = cache.ligatures(FontKind::Ui, false, 14.0, "->").unwrap();
     assert!(std::rc::Rc::ptr_eq(&arrow, &again));
     // Nothing to substitute is remembered too, and other runs are not taken for it.
@@ -787,7 +807,9 @@ fn emoji_sequences_take_the_configured_font_that_has_them() {
         letters.glyphs
     );
     // The selector is not drawn, so the font need not have it.
-    let white = cache.shaped(14.0, "🏳\u{fe0f}").expect("the font has the flag");
+    let white = cache
+        .shaped(14.0, "🏳\u{fe0f}")
+        .expect("the font has the flag");
     assert_eq!((white.slot, white.glyphs.len()), (configured, 1));
     // A sequence it has only part of, or none of, is left to the platform's font, which may
     // compose it; without one it is drawn per character.
@@ -829,7 +851,9 @@ fn changing_fonts_lays_out_the_same_text_again() {
 fn the_gasp_table_tells_where_to_grid_fit() {
     let gasp = |version: u16, ranges: &[(u16, u16)]| -> Vec<u8> {
         let head = [version, ranges.len() as u16];
-        let words = head.into_iter().chain(ranges.iter().flat_map(|&(max, flags)| [max, flags]));
+        let words = head
+            .into_iter()
+            .chain(ranges.iter().flat_map(|&(max, flags)| [max, flags]));
         words.flat_map(u16::to_be_bytes).collect()
     };
     // As Microsoft YaHei: antialiased text grid-fitted up to 21 pixels per em, not above.

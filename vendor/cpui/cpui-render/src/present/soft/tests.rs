@@ -9,7 +9,12 @@ fn presented(painted: Option<&[IRect]>) -> Option<Vec<(u32, u32, u32, u32)>> {
     });
     let mut out = [UNSET; region::MAX];
     let rects = damage(painted, (800, 600), &mut out)?;
-    Some(rects.iter().map(|r| (r.x, r.y, r.width.get(), r.height.get())).collect())
+    Some(
+        rects
+            .iter()
+            .map(|r| (r.x, r.y, r.width.get(), r.height.get()))
+            .collect(),
+    )
 }
 
 #[test]

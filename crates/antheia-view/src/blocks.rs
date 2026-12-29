@@ -69,7 +69,10 @@ impl DocEditor {
         let rects = self.engine.laid()?.selection_rects(sel.start(), sel.end());
         let (first, last) = (rects.first()?, rects.last()?);
         let (ox, oy) = self.origin;
-        Some(((ox + first.0, oy + first.1), (ox + last.0, oy + last.1 + last.3)))
+        Some((
+            (ox + first.0, oy + first.1),
+            (ox + last.0, oy + last.1 + last.3),
+        ))
     }
 
     /// 光标是否在表格里（右键菜单据此显示表格操作）。
@@ -79,7 +82,9 @@ impl DocEditor {
 
     /// 光标所在行的图片宽度设为行宽的 `percent`%（`None` 恢复原始大小）。
     pub fn image_width(&mut self, percent: Option<u32>) -> bool {
-        let ok = self.engine.resize_image(percent.map(antheia_md::resize::Width::Percent));
+        let ok = self
+            .engine
+            .resize_image(percent.map(antheia_md::resize::Width::Percent));
         if ok {
             self.touched(false);
         }
@@ -89,7 +94,9 @@ impl DocEditor {
     /// 光标所在行是否有图片（右键菜单据此显示图片宽度）。
     pub fn caret_line_has_image(&self) -> bool {
         let b = self.engine.buffer();
-        let line = b.slice(b.line_range(b.line_of(b.selection().head))).into_owned();
+        let line = b
+            .slice(b.line_range(b.line_of(b.selection().head)))
+            .into_owned();
         line.contains("![") || line.contains("<img")
     }
 
@@ -191,7 +198,10 @@ mod tests {
 
     #[test]
     fn cached_stats_match_full_calculation_after_selection_and_edits() {
-        let mut editor = DocEditor::new("# 标题\n\nHello, world! 😀\n\n1. 列表 [链接](https://example.com)", None);
+        let mut editor = DocEditor::new(
+            "# 标题\n\nHello, world! 😀\n\n1. 列表 [链接](https://example.com)",
+            None,
+        );
         assert_eq!(editor.stats(), uncached_stats(&editor));
 
         editor.select_range(8..22);
@@ -215,7 +225,9 @@ mod tests {
 
         editor.select_range(0.."中文 words".len());
         let selected = editor.stats().selected;
-        editor.engine.set_selection(Selection::new("中文 words".len(), 0));
+        editor
+            .engine
+            .set_selection(Selection::new("中文 words".len(), 0));
         assert_eq!(editor.stats().selected, selected);
     }
 
@@ -243,10 +255,7 @@ mod tests {
 
         editor.engine.set_selection(Selection::new(0, "中文".len()));
         editor.paste_text("甲\t乙\n丙\t丁");
-        assert_eq!(
-            editor.text(),
-            "| 甲 | 乙 |\n| --- | --- |\n| 丙 | 丁 |\n\n"
-        );
+        assert_eq!(editor.text(), "| 甲 | 乙 |\n| --- | --- |\n| 丙 | 丁 |\n\n");
         assert_eq!(editor.revision, 3);
         editor.undo();
         assert_eq!(editor.text(), "中文");

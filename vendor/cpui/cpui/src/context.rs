@@ -118,7 +118,11 @@ pub(crate) struct Shown {
 
 impl Shown {
     pub(crate) fn set(&mut self, text: impl std::fmt::Display) {
-        if !self.text.as_deref().is_some_and(|shown| writes(&text, shown)) {
+        if !self
+            .text
+            .as_deref()
+            .is_some_and(|shown| writes(&text, shown))
+        {
             self.text = Some(text.to_string());
             self.changed = true;
         }
@@ -1280,7 +1284,8 @@ impl Context {
         // A row, end or offset request for an area that was not declared expires with the frame.
         self.row_requests.clear();
         // One that did not arrive was moved by something else, one that did is settled.
-        self.row_goals.retain(|goal| self.inertia[0].left_of(goal.list()).is_some());
+        self.row_goals
+            .retain(|goal| self.inertia[0].left_of(goal.list()).is_some());
         self.end_requests.clear();
         self.offset_requests.clear();
         self.focus_offsets.clear();
@@ -1343,7 +1348,8 @@ impl Context {
     fn pass<A: App>(&mut self, renderer: &Renderer, app: &mut A) -> Option<Rect> {
         self.custom_scroll = None;
         self.frames += 1;
-        self.labels.begin(renderer.font_system().revision(), self.frames);
+        self.labels
+            .begin(renderer.font_system().revision(), self.frames);
         self.handled = std::mem::take(&mut self.handling);
         std::mem::swap(&mut self.triggered, &mut self.triggering);
         self.triggering.clear();
@@ -1606,7 +1612,8 @@ impl Context {
             self.theme = app;
         }
         let (w, h) = renderer.logical_size();
-        self.tree.open(Style::column().w(w).h(h).padding(self.insets));
+        self.tree
+            .open(Style::column().w(w).h(h).padding(self.insets));
         self.elements.push(Content::Box);
         app.ui(&mut Ui::new(self, renderer));
         Ui::new(self, renderer).toasts();
@@ -1779,9 +1786,15 @@ impl Context {
         for &(id, node) in &self.measured {
             let n = &self.tree.nodes[node as usize];
             let inner = (n.rect.w - n.style.padding.left - n.style.padding.right).max(0.0);
-            let child_scale = self.tree.child_transform_of(node as usize).map_or(1.0, |t| t.scale);
+            let child_scale = self
+                .tree
+                .child_transform_of(node as usize)
+                .map_or(1.0, |t| t.scale);
             let inner = inner / child_scale;
-            let known = self.widths.insert(id, (inner, frame)).map_or(window, |(w, _)| w);
+            let known = self
+                .widths
+                .insert(id, (inner, frame))
+                .map_or(window, |(w, _)| w);
             self.relayout |= (known - inner).abs() > 0.5;
         }
         self.widths.retain(|_, &mut (_, seen)| seen == frame);
@@ -1843,7 +1856,9 @@ impl Context {
         let layer_of = |id: Id| (self.hits.iter()).find(|h| h.0 == id).map(|h| h.2);
         self.escape_target = (self.closers.iter().copied())
             .filter_map(|(id, node)| {
-                let layer = node.map(|node| self.layers[node as usize]).or_else(|| layer_of(id));
+                let layer = node
+                    .map(|node| self.layers[node as usize])
+                    .or_else(|| layer_of(id));
                 Some((layer?, id))
             })
             .max_by_key(|&(layer, _)| layer)
@@ -1910,7 +1925,10 @@ impl Context {
             let scale = self.scale * t.scale;
             let state = self.scroll.entry(id).or_default();
             let find_offset = |requests: &[(Id, f32)]| {
-                requests.iter().find(|&&(area, _)| area == id).map(|&(_, offset)| offset)
+                requests
+                    .iter()
+                    .find(|&&(area, _)| area == id)
+                    .map(|&(_, offset)| offset)
             };
             let focus_offset = find_offset(&self.focus_offsets);
             let asked = focus_offset.or_else(|| find_offset(&self.offset_requests));
@@ -2044,7 +2062,10 @@ impl Context {
             rect.x + padding.left + caret.x,
             rect.y + padding.top + caret.y,
         );
-        let caret_rect = self.tree.transform_of(node_idx).rect(Rect::new(x, y, caret.w, caret.h));
+        let caret_rect = self
+            .tree
+            .transform_of(node_idx)
+            .rect(Rect::new(x, y, caret.w, caret.h));
         // Clip against the scroll area that contains the input, so the candidate window is not
         // placed outside the viewport when the caret is scrolled out of view.
         let visible = self.clips[node_idx].intersect(caret_rect);
@@ -2129,7 +2150,10 @@ impl Context {
     /// it snaps to `target` and stops asking for frames.
     pub(crate) fn spring_with(&mut self, id: Id, target: f32, spring: Spring) -> f32 {
         let frame = self.frames;
-        let entry = self.springs.entry(id).or_insert((SpringValue::at(target), frame));
+        let entry = self
+            .springs
+            .entry(id)
+            .or_insert((SpringValue::at(target), frame));
         entry.1 = frame;
         let settled = if self.theme.motion > 0.0 && spring.settles() {
             entry.0.step(target, self.dt, spring)
@@ -2145,13 +2169,15 @@ impl Context {
 
     /// Places a keyed spring at `value`, at rest; its next move starts from there.
     pub(crate) fn snap_spring(&mut self, id: Id, value: f32) {
-        self.springs.insert(id, (SpringValue::at(value), self.frames));
+        self.springs
+            .insert(id, (SpringValue::at(value), self.frames));
     }
 
     /// Puts the length of [`Self::animate_length`] at `value` at once, from where it next eases:
     /// where an item the pointer carried is let go.
     pub(crate) fn hold_length(&mut self, id: Id, slot: u8, value: f32) {
-        self.anims.insert((id, slot), (Transition::at(value), self.frames));
+        self.anims
+            .insert((id, slot), (Transition::at(value), self.frames));
     }
 
     /// Eases a length in logical pixels toward `target` for control feedback over `factor` times
@@ -2186,7 +2212,9 @@ impl Context {
         let dt = if starts { self.frame_dt } else { self.dt };
         // The whole way in `seconds`.
         let far = (target - if starts { entry.0.shown } else { entry.0.from }).abs();
-        let shown = entry.0.step(target, dt, if far > 0.0 { seconds / far } else { 0.0 });
+        let shown = entry
+            .0
+            .step(target, dt, if far > 0.0 { seconds / far } else { 0.0 });
         if shown != target {
             self.repaint = true;
         }
@@ -2223,7 +2251,8 @@ impl Context {
                 return 0.0;
             }
             // From 0, where it was at rest.
-            self.anims.insert((id, slot), (Transition::at(0.0), self.frames));
+            self.anims
+                .insert((id, slot), (Transition::at(0.0), self.frames));
         }
         let shown = self.animate_seconds(
             id,
@@ -2311,16 +2340,22 @@ impl Context {
         }
         // A tooltip can already be tracking the same anchor with a visibility check.
         if let Some(id) = widget {
-            if self.overlay_anchors.last().is_some_and(|&(anchor, _, _)| anchor == id) {
+            if self
+                .overlay_anchors
+                .last()
+                .is_some_and(|&(anchor, _, _)| anchor == id)
+            {
                 return;
             }
-            self.overlay_anchors.push((id, false, self.full_rect_of(id)));
+            self.overlay_anchors
+                .push((id, false, self.full_rect_of(id)));
         } else if let Place::Anchored { anchor, .. } | Place::Below(anchor) = place
             && anchor.w > 0.0
             && anchor.h > 0.0
         {
             // Legacy rect-only placement has no ID: match only exact previous full bounds.
-            self.overlay_anchors.extend(self.rects.iter().filter_map(|(&id, &(_, full))| {
+            self.overlay_anchors
+                .extend(self.rects.iter().filter_map(|(&id, &(_, full))| {
                 (full == anchor).then_some((id, false, Some(full)))
             }));
         }
@@ -2372,7 +2407,9 @@ impl Context {
 
     /// The previous pass's local-to-window transform of `id`, or identity.
     pub(crate) fn widget_transform(&self, id: Id) -> Transform {
-        self.local_rects.get(&id).map_or(Transform::IDENTITY, |&(_, t)| t)
+        self.local_rects
+            .get(&id)
+            .map_or(Transform::IDENTITY, |&(_, t)| t)
     }
 
     /// The pointer mapped into `id`'s local coordinates from the previous pass.

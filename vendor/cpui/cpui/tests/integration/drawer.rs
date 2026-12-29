@@ -28,7 +28,11 @@ fn a_drawer_closes_when_dragged_far_enough_down() {
     harness.click(Role::Button, "Open");
     harness.frame();
     assert!(harness.app.shown);
-    let panel = harness.get(Role::Dialog, "Move goal").node.bounds().unwrap();
+    let panel = harness
+        .get(Role::Dialog, "Move goal")
+        .node
+        .bounds()
+        .unwrap();
     let grip = (200.0, panel.y0 as f32 + 8.0);
     let hold = |harness: &mut Harness<Drawn>, by: f32| {
         harness.move_to(grip);

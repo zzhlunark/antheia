@@ -11,7 +11,8 @@ struct Page {
 
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(360)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(360))
+            .children(|ui| {
             ui.text("שלום עולם").w_fill().selectable();
             ui.text_input(&mut self.value)
                 .when(self.wrapped, |input| input.multiline(4).w(120));
@@ -60,7 +61,10 @@ impl PageExt for Harness<Page> {
 
     /// Where the caret is drawn: the input method's caret area, read without editing.
     fn drawn(&mut self) -> (f32, f32) {
-        let area = self.frame().ime_area.expect("a focused input reports its caret");
+        let area = self
+            .frame()
+            .ime_area
+            .expect("a focused input reports its caret");
         (area.x, area.y)
     }
 }
@@ -272,8 +276,10 @@ fn arrows_reach_inside_right_to_left_runs_that_start_or_end_a_wrapped_row() {
         (Key::Left, Key::Right, 0, text.len()),
         (Key::Right, Key::Left, text.len(), 0),
     ] {
-        let seen: Vec<usize> =
-            walk(text, true, &[Key::SelectAll, collapse], key).iter().map(|s| s.0).collect();
+        let seen: Vec<usize> = walk(text, true, &[Key::SelectAll, collapse], key)
+            .iter()
+            .map(|s| s.0)
+            .collect();
         assert_eq!(
             (seen[0], seen[seen.len() - 1]),
             (from, to),

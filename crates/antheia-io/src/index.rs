@@ -3,7 +3,7 @@
 //!
 //! 索引过期（默认一分钟）后再次搜索会在后台重扫，扫的过程中仍用旧结果，界面不等。
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ struct State {
     paths: Vec<Box<str>>,
     built: Option<Instant>,
     roots: Vec<PathBuf>,
+    revision: u64,
 }
 
 fn state() -> &'static Mutex<State> {
@@ -30,27 +31,49 @@ fn state() -> &'static Mutex<State> {
 
 static BUILDING: AtomicBool = AtomicBool::new(false);
 
-/// 常用位置：用户目录下的桌面、文档、下载和各个 OneDrive。
-pub fn default_roots() -> Vec<PathBuf> {
-    let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from) else {
-        return Vec::new();
-    };
-    let mut roots: Vec<PathBuf> = ["Desktop", "Documents", "Downloads", "桌面", "文档", "下载"].iter().map(|d| home.join(d)).collect();
-    if let Ok(rd) = std::fs::read_dir(&home) {
-        roots.extend(rd.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("OneDrive"))));
-    }
-    roots.retain(|p| p.is_dir());
-    roots
-}
-
-/// 加入要扫的位置（打开过的文件所在的文件夹）。新位置会让索引在下次搜索时重建。
-pub fn add_root(dir: &Path) {
+/// 设定要扫的文件夹（用户导入的工作区文件夹）。集合变了才让索引重建。
+pub fn set_roots(roots: &[PathBuf]) {
     let mut s = state().lock().unwrap_or_else(|e| e.into_inner());
-    if !s.roots.iter().any(|r| dir.starts_with(r)) {
-        s.roots.retain(|r| !r.starts_with(dir));
-        s.roots.push(dir.to_path_buf());
+    if s.roots != roots {
+        s.roots = roots.to_vec();
+        s.revision = s.revision.wrapping_add(1);
+        s.paths.clear();
         s.built = None;
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::{pending, roots, set_roots};
+
+    #[test]
+    fn setting_workspace_roots_replaces_the_index_scope() {
+        let first = vec![PathBuf::from("workspace-one"), PathBuf::from("workspace-two")];
+        set_roots(&first);
+        assert_eq!(roots(), first);
+
+        let next = vec![PathBuf::from("workspace-three")];
+        set_roots(&next);
+        assert_eq!(roots(), next);
+        assert!(pending());
+
+        set_roots(&[]);
+        assert!(roots().is_empty());
+        assert!(!pending());
+    }
+}
+
+/// 索引还没建好（刚设了文件夹或正在扫）：界面应很快再取一次快照。
+pub fn pending() -> bool {
+    let s = state().lock().unwrap_or_else(|e| e.into_inner());
+    s.built.is_none() && !s.roots.is_empty()
+}
+
+/// 当前的工作区文件夹。
+pub fn roots() -> Vec<PathBuf> {
+    state().lock().unwrap_or_else(|e| e.into_inner()).roots.clone()
 }
 
 /// 索引过期或没建时在后台重建。
@@ -65,20 +88,16 @@ pub fn refresh() {
     std::thread::Builder::new()
         .name("antheia-index".into())
         .spawn(|| {
-            let roots = {
+            let (roots, revision) = {
                 let s = state().lock().unwrap_or_else(|e| e.into_inner());
-                let mut r = default_roots();
-                for extra in &s.roots {
-                    if !r.iter().any(|x| extra.starts_with(x)) {
-                        r.push(extra.clone());
-                    }
-                }
-                r
+                (s.roots.clone(), s.revision)
             };
             let paths = scan(&roots);
             let mut s = state().lock().unwrap_or_else(|e| e.into_inner());
-            s.paths = paths;
-            s.built = Some(Instant::now());
+            if s.revision == revision {
+                s.paths = paths;
+                s.built = Some(Instant::now());
+            }
             BUILDING.store(false, Ordering::Release);
         })
         .map_or_else(|_| BUILDING.store(false, Ordering::Release), |_| ());

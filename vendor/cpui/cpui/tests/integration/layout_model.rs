@@ -19,8 +19,16 @@ impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().w(320).gap(8).children(|ui| {
             ui.stack().children(|ui| {
-                self.avatar = (ui.row().size(40, 40)).children_with_response(|_| {}).1.rect();
-                self.badge = ui.badge(3).self_start().justify_self_end().response().rect();
+                self.avatar = (ui.row().size(40, 40))
+                    .children_with_response(|_| {})
+                    .1
+                    .rect();
+                self.badge = ui
+                    .badge(3)
+                    .self_start()
+                    .justify_self_end()
+                    .response()
+                    .rect();
             });
             self.video = (ui.row().w_fill().aspect_ratio(16.0 / 9.0))
                 .children_with_response(|_| {})
@@ -104,7 +112,10 @@ impl App for More {
                 self.last = ui.button("Whole row").col_span(3).response().rect();
             });
             ui.stack().children(|ui| {
-                self.avatar = (ui.row().size(40, 40)).children_with_response(|_| {}).1.rect();
+                self.avatar = (ui.row().size(40, 40))
+                    .children_with_response(|_| {})
+                    .1
+                    .rect();
                 let badge = ui.badge(3).self_start().justify_self_end();
                 self.badge = badge.offset(6, -6).response().rect();
             });
@@ -161,8 +172,12 @@ fn grid_col_and_row_weights_size_widgets() {
                         self.fixed[1] = ui.column().h(30).children_with_response(|_| {}).1.rect();
                         self.fixed[2] = ui.column().children_with_response(|_| {}).1.rect();
                         self.fixed[3] = ui.column().children_with_response(|_| {}).1.rect();
-                        self.fixed[4] =
-                            ui.column().col_span(2).children_with_response(|_| {}).1.rect();
+                        self.fixed[4] = ui
+                            .column()
+                            .col_span(2)
+                            .children_with_response(|_| {})
+                            .1
+                            .rect();
                     });
                 // Content-sized height ignores row_weights; NaN and omitted weights default to 1.0.
                 ui.grid_cols(3)
@@ -355,7 +370,8 @@ fn a_stack_draws_a_plain_box_over_what_comes_before_it() {
                 });
                 // Over text, drawn after the base rects.
                 ui.stack().size(120, 60).children(|ui| {
-                    ui.container(Style::column().size(120, 60).bg(RED)).children(|ui| {
+                    ui.container(Style::column().size(120, 60).bg(RED))
+                        .children(|ui| {
                         ui.text("Covered");
                     });
                     ui.container(Style::default().size(120, 60).bg(BLUE));
@@ -387,7 +403,10 @@ fn kept_label_layouts_match_fresh_ones_as_labels_change() {
                     texts.swap(0, 1);
                 }
                 ui.text(texts[0]).w(self.width);
-                ui.text(texts[1]).text_sm().w(self.width + 15).line_clamp(self.clamp);
+                ui.text(texts[1])
+                    .text_sm()
+                    .w(self.width + 15)
+                    .line_clamp(self.clamp);
                 // The same label at another width, in fewer lines.
                 ui.text(self.first).w(self.width + 80);
             });

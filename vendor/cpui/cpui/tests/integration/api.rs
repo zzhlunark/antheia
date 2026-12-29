@@ -210,7 +210,10 @@ struct LongRow {
 impl App for LongRow {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let text = "第 1 行：CPU 合成，只画看得见的部分，其余的一概不画";
-        ui.list(1).row_height(30.0).style(Style::column().w(200).h(120)).show(|ui, _| {
+        ui.list(1)
+            .row_height(30.0)
+            .style(Style::column().w(200).h(120))
+            .show(|ui, _| {
             ui.text(text);
             self.button = ui.button("选中").response().rect();
         });
@@ -315,7 +318,8 @@ struct Aligned(Align);
 impl App for Aligned {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().w(200)).children(|ui| {
-            ui.text("对齐的段落会按行对齐：最后一行比较短。").text_align(self.0);
+            ui.text("对齐的段落会按行对齐：最后一行比较短。")
+                .text_align(self.0);
         });
     }
 }
@@ -329,7 +333,9 @@ fn wrapped_lines_follow_the_text_alignment() {
         let image = harness.snapshot();
         let (w, bg) = (image.width as usize, image.pixels[0]);
         let inked = |y: usize| (0..w).find(|&x| image.pixels[y * w + x] != bg);
-        let last = (0..image.height as usize).rev().find(|&y| inked(y).is_some());
+        let last = (0..image.height as usize)
+            .rev()
+            .find(|&y| inked(y).is_some());
         inked(last.unwrap()).unwrap()
     };
     let (start, center, end) = (
@@ -363,7 +369,9 @@ fn frames_are_timed_only_when_asked() {
     let times = harness.ctx.frame_times();
     assert_eq!(times.len(), 2, "each timed frame is kept");
     assert!(
-        times.iter().all(|time| time.total >= time.input + time.layout + time.paint),
+        times
+            .iter()
+            .all(|time| time.total >= time.input + time.layout + time.paint),
         "a frame lasts as long as its phases: {times:?}"
     );
     let trace = harness.ctx.frame_trace();

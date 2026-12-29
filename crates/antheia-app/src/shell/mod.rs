@@ -1,20 +1,27 @@
-//! 工作台：围绕 `antheia_view::DocEditor` 的窗口（标题栏、工具栏、标签页、侧栏大纲与文件、
+//! 超过 500 行：工作台围绕 DocEditor 组装主窗口界面并集中管理应用状态。
+//! 超过 500 行：工作台围绕 DocEditor 组装主窗口界面并集中管理应用状态。
 //! 查找替换、命令面板、右键菜单、状态栏、导出）。
 //!
 //! 每个操作至少两条入口：键盘快捷键 + 命令面板（`commands.rs` 是唯一的命令表），编辑类操作另有
 //! 右键菜单与工具栏。界面每帧整体描述一次（cpui 即时模式），状态都在这里。
 
+mod card;
+mod card_panel;
+#[cfg(test)]
+mod card_tests;
 mod chrome;
 mod code_copy;
-mod fold;
 mod commands;
 mod confirm;
-mod link_dialog;
 mod controls;
+mod fade;
 mod file_ops;
 mod find;
+mod fold;
+mod folders;
 mod history_view;
 pub(crate) mod keymap;
+mod link_dialog;
 pub(crate) mod look;
 mod menu;
 mod overlay;
@@ -24,17 +31,19 @@ mod selbar;
 mod settings;
 mod settings_about;
 mod settings_keys;
+mod settings_rule;
+mod shortcuts;
 pub mod shot;
 mod side_files;
 mod sidebar;
 mod table_grid;
-mod tip;
 mod tabs;
-mod update;
-mod shortcuts;
+mod tip;
 mod toolbar;
+mod update;
 mod view_mode;
 mod welcome;
+mod window_memo;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -114,6 +123,8 @@ pub struct Workbench {
     pub(crate) show_settings: bool,
     /// 设置面板当前分类。
     pub(crate) settings_tab: usize,
+    /// 设置右侧内容区的可用宽度，分隔线卡片按它排列。
+    pub(crate) settings_page_w: f32,
     /// 表格选择器。
     pub(crate) table_picker: Option<table_grid::TablePicker>,
     /// 分栏两侧最近一次同步的滚动比例（防止互相带动时来回抖）。
@@ -125,6 +136,7 @@ pub struct Workbench {
     #[cfg(windows)]
     update: update::UpdateState,
     pub(crate) link_dialog: Option<link_dialog::LinkDialog>,
+    pub(crate) card: Option<Box<card::CardDialog>>,
     /// 侧栏里正在改名的文件。
     pub(crate) renaming: Option<file_ops::Renaming>,
     /// 历史版本面板。
@@ -139,10 +151,13 @@ pub struct Workbench {
     next_tick: Instant,
     /// 启动后要做的事（恢复草稿、检查更新）只做一次。
     started: bool,
+    window_memo: window_memo::WindowMemo,
     /// 关窗确认之后真的关。
     pub(crate) closing: bool,
     /// 设置里正在录的快捷键。
     pub(crate) recording: Option<settings_keys::Recording>,
+    /// 关上后正在淡出的浮层。
+    pub(crate) ghosts: fade::Ghosts,
 }
 
 /// 后台任务的结果。
@@ -186,6 +201,7 @@ impl Workbench {
             mode: view_mode::ViewMode::from_key(&settings.view_mode),
             show_settings: false,
             settings_tab: 0,
+            settings_page_w: 600.0,
             table_picker: None,
             sync_ratio: 0.0,
             welcome_dismissed: false,
@@ -193,6 +209,7 @@ impl Workbench {
             #[cfg(windows)]
             update: Default::default(),
             link_dialog: None,
+            card: None,
             renaming: None,
             history: None,
             dialogs: Vec::new(),
@@ -200,15 +217,22 @@ impl Workbench {
             inbox: Default::default(),
             next_tick: Instant::now() + recovery::TICK,
             started: false,
+            window_memo: Default::default(),
             closing: false,
             recording: None,
+            ghosts: Default::default(),
             settings,
         };
         if wb.settings.sidebar_tab == "files" && wb.sidebar.is_some() {
             wb.sidebar = Some(Side::Files);
         }
+        wb.load_pinned_folders();
         for p in paths {
-            wb.open_path(p);
+            if p.is_dir() {
+                wb.open_folder(p)
+            } else {
+                wb.open_path(p)
+            }
         }
         if wb.tabs.is_empty() {
             wb.new_tab();
@@ -271,7 +295,9 @@ impl Workbench {
         }
         if !self.started {
             self.started = true;
-            if self.settings.window.as_ref().is_some_and(|g| g.maximized) && !ui.window_maximized() {
+            self.keep_window_on_screen(ui);
+            if self.settings.window.as_ref().is_some_and(|g| g.maximized) && !ui.window_maximized()
+            {
                 ui.set_window_maximized(true);
             }
             self.offer_recovery();
@@ -374,7 +400,6 @@ impl Workbench {
             }
         }
     }
-
 }
 
 impl cpui::App for Workbench {
@@ -390,7 +415,11 @@ impl cpui::App for Workbench {
         ui.set_title(self.window_title());
         let t = self.theme.clone();
         let mut keys = Vec::new();
-        let modal = self.confirm.is_some() || self.link_dialog.is_some() || self.show_settings || self.history.is_some();
+        let modal = self.confirm.is_some()
+            || self.link_dialog.is_some()
+            || self.card.is_some()
+            || self.show_settings
+            || self.history.is_some();
         self.editor_mut().modal = modal;
         let covered = self.welcome_visible();
         self.editor_mut().covered = covered;
@@ -409,9 +438,11 @@ impl cpui::App for Workbench {
             if self.tabs.len() > 1 {
                 ui.key("tab-strip", |ui| self.tab_strip(ui));
             }
-            ui.key("body", |ui| ui.row().fill().items_stretch().children(|ui| {
+            ui.key("body", |ui| {
+                ui.row().fill().items_stretch().children(|ui| {
                 ui.key("sidebar", |ui| self.sidebar_panel(ui));
-                ui.key("doc", |ui| ui.stack().fill().children(|ui| {
+                    ui.key("doc", |ui| {
+                        ui.stack().fill().children(|ui| {
                     keys = self.doc_area(ui);
                     if self.welcome_visible() {
                         self.welcome(ui);
@@ -419,8 +450,10 @@ impl cpui::App for Workbench {
                     if self.find.is_some() {
                         self.find_panel(ui);
                     }
-                }));
-            }));
+                        })
+                    });
+                })
+            });
             self.status_bar(ui);
         });
         self.drop_files(ui);
@@ -434,11 +467,21 @@ impl cpui::App for Workbench {
         self.settings_panel(ui);
         self.history_panel(ui);
         self.link_dialog_panel(ui);
+        self.card_panel(ui);
         self.confirm_panel(ui);
         self.toast_panel(ui);
-        let popup = self.menu.is_some() || self.palette.is_some() || self.table_picker.is_some() || self.confirm.is_some() || self.link_dialog.is_some();
-        self.code_copy(ui, popup || modal || self.show_settings || self.history.is_some());
+        let popup = self.menu.is_some()
+            || self.palette.is_some()
+            || self.table_picker.is_some()
+            || self.confirm.is_some()
+            || self.link_dialog.is_some()
+            || self.card.is_some();
+        self.code_copy(
+            ui,
+            popup || modal || self.show_settings || self.history.is_some(),
+        );
         tip::panel(ui, &self.theme, popup);
+        self.track_window(ui);
         if self.closing {
             self.remember_window(ui);
             ui.close_window();
@@ -446,7 +489,9 @@ impl cpui::App for Workbench {
     }
 
     fn paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect) {
-        let Some(tab) = self.tabs.get_mut(self.active) else { return };
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return;
+        };
         match tag {
             TAG_EDITOR => tab.editor.paint(frame, rect),
             TAG_PREVIEW => {
@@ -465,8 +510,17 @@ impl cpui::App for Workbench {
 
 /// 打开主窗口；`paths` 为空时开一张白纸。
 pub fn run() -> Result<(), cpui::Error> {
-    let paths: Vec<PathBuf> = std::env::args().skip(1).filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
+    let paths: Vec<PathBuf> = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with("--"))
+        .map(PathBuf::from)
+        .collect();
     let wb = Workbench::new(paths);
-    let options = crate::window_options(wb.settings.window.clone(), &wb.fonts, &wb.theme, wb.settings.font_size);
+    let options = crate::window_options(
+        wb.settings.window.clone(),
+        &wb.fonts,
+        &wb.theme,
+        wb.settings.font_size,
+    );
     cpui::run(options, wb)
 }

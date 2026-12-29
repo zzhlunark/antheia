@@ -174,7 +174,9 @@ impl History {
             join != Join::Never
                 && step.join == join
                 && step.after.selection() == cursor.selection()
-                && self.last.is_some_and(|last| now.saturating_duration_since(last) < JOIN)
+                && self
+                    .last
+                    .is_some_and(|last| now.saturating_duration_since(last) < JOIN)
         });
         match last {
             // Typing continues where the step's text ends.
@@ -257,7 +259,10 @@ fn hash(text: &str) -> u64 {
 
 /// Returns 0 at the start.
 pub(crate) fn prev_grapheme(text: &str, pos: usize) -> usize {
-    text[..pos].grapheme_indices(true).next_back().map_or(0, |(at, _)| at)
+    text[..pos]
+        .grapheme_indices(true)
+        .next_back()
+        .map_or(0, |(at, _)| at)
 }
 
 /// Returns the length at the end.

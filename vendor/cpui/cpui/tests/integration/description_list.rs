@@ -46,7 +46,8 @@ impl App for Order {
             list.children(|list| {
                 list.item("Status").text("Shipped");
                 list.item(self.label).text(self.note);
-                list.item("Customer").children(|ui| ui.button(self.customer).link().clicked())
+                list.item("Customer")
+                    .children(|ui| ui.button(self.customer).link().clicked())
             })
         });
     }
@@ -84,7 +85,12 @@ fn accessibility_exposes_each_term_before_its_definition() {
     let tree = harness.ctx.accessibility();
     let node = |id| &tree.nodes.iter().find(|(other, _)| *other == id).unwrap().1;
 
-    let list = &tree.nodes.iter().find(|(_, n)| n.role() == Role::DescriptionList).unwrap().1;
+    let list = &tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.role() == Role::DescriptionList)
+        .unwrap()
+        .1;
     let labels = ["Status", "Delivery instructions", "Customer"];
     assert_eq!(list.children().len(), labels.len() * 2);
     for (pair, label) in list.children().as_chunks::<2>().0.iter().zip(labels) {
@@ -216,7 +222,8 @@ impl App for Actions {
                     continue;
                 }
                 let clicked = list.key(id, |list| {
-                    list.item("Location").children(|ui| ui.button(action).link().clicked())
+                    list.item("Location")
+                        .children(|ui| ui.button(action).link().clicked())
                 });
                 if clicked {
                     self.opened = Some(id);

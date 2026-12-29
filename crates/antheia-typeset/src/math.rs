@@ -7,8 +7,8 @@
 //!
 //! 坐标和尺寸都是逻辑像素。
 
-use antheia_md::math::{self, Accent, Class, Font, Grid, Node};
 use crate::geom::{Color, Faux, FontKind, Rect, Stroke};
+use antheia_md::math::{self, Accent, Class, Font, Grid, Node};
 
 use super::{Cx, Item};
 
@@ -450,8 +450,7 @@ impl Math<'_, '_, '_> {
         out.desc = out.desc.max(bottom);
         Laid::new(out, Class::Ord)
     }
-
 }
 
-mod parts;
 mod grid;
+mod parts;

@@ -46,8 +46,18 @@ impl Scene {
 impl App for Scene {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.stack().fill().bg(Color::hex(0x46315d)).children(|ui| {
-            ui.row().absolute().left(0).top(36).size(WIDTH, 17).bg(Color::hex(0x9b6943));
-            let mut container = ui.stack().absolute().left(16).top(12).size(AREA_WIDTH, AREA_HEIGHT);
+            ui.row()
+                .absolute()
+                .left(0)
+                .top(36)
+                .size(WIDTH, 17)
+                .bg(Color::hex(0x9b6943));
+            let mut container = ui
+                .stack()
+                .absolute()
+                .left(16)
+                .top(12)
+                .size(AREA_WIDTH, AREA_HEIGHT);
             container = match self.kind {
                 SceneKind::Scaled => container.scale(1.25),
                 SceneKind::Translated => container.translate(3, 5),
@@ -75,7 +85,9 @@ impl App for Scene {
                 }
             });
             if self.kind == SceneKind::Overlay {
-                ui.overlay(Place::At(47.0, 34.0)).size(31, 19).bg(Color::hex(0xf2c84b));
+                ui.overlay(Place::At(47.0, 34.0))
+                    .size(31, 19)
+                    .bg(Color::hex(0xf2c84b));
             }
         });
     }
@@ -118,7 +130,11 @@ impl Pair {
             })
         };
         Pair {
-            partial: (target().with_buffers(buffers), context(), Scene::new(kind, fixed)),
+            partial: (
+                target().with_buffers(buffers),
+                context(),
+                Scene::new(kind, fixed),
+            ),
             full: (target(), context(), Scene::new(kind, fixed)),
         }
     }
@@ -144,7 +160,12 @@ impl Pair {
             .take(8)
             .map(|(index, (a, b))| (index as u32 % width, index as u32 / width, *a, *b))
             .collect();
-        let different = a.pixels.iter().zip(&b.pixels).filter(|(a, b)| a != b).count();
+        let different = a
+            .pixels
+            .iter()
+            .zip(&b.pixels)
+            .filter(|(a, b)| a != b)
+            .count();
         assert_eq!(
             different, 0,
             "{kind:?}, scroll {scroll} left {different} stale pixels {differences:?}"
@@ -182,7 +203,13 @@ fn custom_scrolled_fixed_content_pixels_match_full_repaint() {
     for buffers in [1, 3] {
         let mut pair = Pair::new(SceneKind::Plain, 1.0, buffers, true);
         pair.warm_up();
-        for (scroll, top) in [(7.0, 29.0), (14.0, 36.0), (3.0, 24.0), (-5.0, 24.0), (0.0, 29.0)] {
+        for (scroll, top) in [
+            (7.0, 29.0),
+            (14.0, 36.0),
+            (3.0, 24.0),
+            (-5.0, 24.0),
+            (0.0, 29.0),
+        ] {
             // The caller supplies both the previous and next caret areas when its position changes.
             pair.partial.2.fixed_top = top;
             pair.full.2.fixed_top = top;

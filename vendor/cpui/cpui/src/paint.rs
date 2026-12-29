@@ -549,7 +549,10 @@ fn paint_node<A: App>(
         }
         Content::Image(bitmap) => {
             // Drawn smaller, the copy averaged to the size.
-            let bitmap = ctx.images.get(bitmap, inner, frame.scale()).unwrap_or(bitmap);
+            let bitmap = ctx
+                .images
+                .get(bitmap, inner, frame.scale())
+                .unwrap_or(bitmap);
             let (w, h) = bitmap.size();
             frame.pixels_scaled(inner, w, h, bitmap.rgba(), visible);
         }
@@ -871,7 +874,9 @@ fn check(
 fn radio(frame: &mut Frame<'_>, theme: &Ink, rect: Rect, clip: Rect, on: f32, hover: f32) {
     let r = rect.h / 2.0;
     frame.rect_clipped(rect, r, choice_edge(theme, on, hover), clip);
-    let fill = theme.surface.mix(theme.accent.mix(theme.accent_hover, hover), on);
+    let fill = theme
+        .surface
+        .mix(theme.accent.mix(theme.accent_hover, hover), on);
     frame.rect_clipped(rect.inset(1.0, 1.0), r - 1.0, fill, clip);
     if on > 0.0 {
         let d = rect.h * 0.38 * on;
@@ -1145,7 +1150,9 @@ pub(crate) fn inspect(ctx: &Context, frame: &mut Frame<'_>) {
     ] {
         frame.rect_clipped(edge, 0.0, accent, clip);
     }
-    let role = ctx.role_of(id).map_or_else(|| "unknown".to_owned(), |role| format!("{role:?}"));
+    let role = ctx
+        .role_of(id)
+        .map_or_else(|| "unknown".to_owned(), |role| format!("{role:?}"));
     let face = Font::ui(11.0);
     let m = frame.metrics(face);
     let text = format!(

@@ -22,7 +22,10 @@ impl App for Page {
             ui.dropdown_menu(&more).children(|ui| {
                 self.renamed += u32::from(ui.menu_item("Rename").clicked());
                 self.deleted += u32::from(ui.menu_item("Delete").danger().clicked());
-                let bold = ui.menu_item("Bold").description("Heavier text").checked(self.bold);
+                let bold = ui
+                    .menu_item("Bold")
+                    .description("Heavier text")
+                    .checked(self.bold);
                 if bold.clicked() {
                     self.bold = !self.bold;
                 }

@@ -71,7 +71,10 @@ fn scanning_font_files_reads_families_and_prefers_the_regular_face() {
         Some("Menlo-Regular")
     );
     assert!(
-        families[0].aliases.iter().any(|alias| alias == "Menlo-Regular"),
+        families[0]
+            .aliases
+            .iter()
+            .any(|alias| alias == "Menlo-Regular"),
         "{:?}",
         families[0].aliases
     );
@@ -150,9 +153,21 @@ fn scanning_collects_and_deduplicates_static_faces() {
     assert_eq!(
         families[0].faces,
         [
-            FontFace { name: "Regular".into(), weight: 400, italic: false },
-            FontFace { name: "Italic".into(), weight: 400, italic: true },
-            FontFace { name: "Medium".into(), weight: 500, italic: false },
+            FontFace {
+                name: "Regular".into(),
+                weight: 400,
+                italic: false
+            },
+            FontFace {
+                name: "Italic".into(),
+                weight: 400,
+                italic: true
+            },
+            FontFace {
+                name: "Medium".into(),
+                weight: 500,
+                italic: false
+            },
         ]
     );
     assert_eq!(families[0].variable_weight, None);

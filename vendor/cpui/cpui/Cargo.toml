@@ -1,7 +1,7 @@
 [package]
 name = "cpui"
 description = "An immediate-mode UI framework rendered on the CPU: small, light on memory and independent of the GPU."
-version = "0.4.1"
+version = "0.4.3"
 edition = "2024"
 rust-version = "1.89"
 publish = true
@@ -16,8 +16,8 @@ categories = ["gui"]
 exclude = ["tests/integration/", "tests/fixtures/"]
 
 [dependencies]
-cpui-render = { path = "../cpui-render", version = "0.4.1" }
-cpui-icons = { path = "../cpui-icons", version = "0.4.1", default-features = false }
+cpui-render = { path = "../cpui-render", version = "0.4.3" }
+cpui-icons = { path = "../cpui-icons", version = "0.4.3", default-features = false }
 winit = { version = "0.30.13", features = ["android-native-activity"] }
 unicode-segmentation = "1"
 unicode-bidi = "0.3"
@@ -76,6 +76,7 @@ jni = "0.22"
 [target.'cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))'.dependencies]
 x11rb = { version = "0.13", default-features = false }
 zed-xim = { version = "0.4.0-zed", default-features = false, features = ["x11rb-client"] }
+encoding_rs = "0.8"
 wayland-backend = { version = "0.3", features = ["client_system"] }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", default-features = false, features = ["client", "unstable", "staging"] }

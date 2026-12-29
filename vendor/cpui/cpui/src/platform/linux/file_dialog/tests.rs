@@ -21,7 +21,9 @@ fn zenity_arguments_follow_the_dialog() {
             "--file-filter=图片 | *.[pP][nN][gG] *.[jJ][pP][gG]",
         ]
     );
-    let save = FileDialog::save_file().directory("/tmp/").file_name("a.txt");
+    let save = FileDialog::save_file()
+        .directory("/tmp/")
+        .file_name("a.txt");
     assert_eq!(
         zenity(&save),
         [

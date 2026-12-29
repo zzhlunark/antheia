@@ -176,6 +176,7 @@ checksum = "fc7eb209b1518d6bb87b283c20095f5228ecda460da70b44f0802523dea6da04"
 name = "antheia-app"
 version = "0.3.1"
 dependencies = [
+ "antheia-card",
  "antheia-engine",
  "antheia-export",
  "antheia-io",
@@ -196,6 +197,15 @@ dependencies = [
  "toml",
  "unicode-segmentation",
  "windows",
+]
+
+[[package]]
+name = "antheia-card"
+version = "0.3.1"
+dependencies = [
+ "image",
+ "pulldown-cmark",
+ "resvg",
 ]
 
 [[package]]
@@ -801,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "cpui"
-version = "0.4.1"
+version = "0.4.3"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -809,6 +819,7 @@ dependencies = [
  "cpui-icons",
  "cpui-render",
  "cpui-test",
+ "encoding_rs",
  "fluent-bundle",
  "fluent-langneg",
  "fluent-syntax",
@@ -839,11 +850,11 @@ dependencies = [
 
 [[package]]
 name = "cpui-icons"
-version = "0.4.1"
+version = "0.4.3"
 
 [[package]]
 name = "cpui-render"
-version = "0.4.1"
+version = "0.4.3"
 dependencies = [
  "fontconfig",
  "harfrust",
@@ -868,7 +879,6 @@ dependencies = [
  "wayland-client",
  "web-sys",
  "web-time",
- "windows",
  "windows-sys 0.59.0",
  "winit",
  "x11rb",
@@ -878,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "cpui-test"
-version = "0.4.1"
+version = "0.4.3"
 dependencies = [
  "cpui",
  "cpui-render",

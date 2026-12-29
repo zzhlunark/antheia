@@ -23,7 +23,13 @@ pub struct CaretAnim {
 impl Default for CaretAnim {
     fn default() -> Self {
         let now = Instant::now();
-        CaretAnim { shown: (0.0, 0.0, 0.0), from: (0.0, 0.0, 0.0), target: None, start: now, last_poke: now }
+        CaretAnim {
+            shown: (0.0, 0.0, 0.0),
+            from: (0.0, 0.0, 0.0),
+            target: None,
+            start: now,
+            last_poke: now,
+        }
     }
 }
 
@@ -76,7 +82,11 @@ impl CaretAnim {
         let k = (now.duration_since(self.start).as_secs_f32() / MOVE.as_secs_f32()).min(1.0);
         let e = antheia_theme::motion::ease_out_cubic(k);
         let lerp = |a: f32, b: f32| a + (b - a) * e;
-        self.shown = (lerp(self.from.0, target.0), lerp(self.from.1, target.1), lerp(self.from.2, target.2));
+        self.shown = (
+            lerp(self.from.0, target.0),
+            lerp(self.from.1, target.1),
+            lerp(self.from.2, target.2),
+        );
         (self.shown, k < 1.0)
     }
 }

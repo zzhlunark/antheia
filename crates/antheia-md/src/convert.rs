@@ -30,4 +30,3 @@ pub(crate) fn html_attr(text: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }
-

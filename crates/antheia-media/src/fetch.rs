@@ -25,12 +25,17 @@ fn client() -> Option<&'static Client> {
 /// 下载 `url` 的全部字节。
 pub(crate) fn get(url: &str) -> Result<Vec<u8>, String> {
     let client = client().ok_or("网络不可用")?;
-    let resp = client.get(url).send().map_err(|e| format!("请求失败：{e}"))?;
+    let resp = client
+        .get(url)
+        .send()
+        .map_err(|e| format!("请求失败：{e}"))?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
     let mut buf = Vec::new();
-    resp.take(MAX_DOWNLOAD + 1).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    resp.take(MAX_DOWNLOAD + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| e.to_string())?;
     if buf.len() as u64 > MAX_DOWNLOAD {
         return Err("图片过大".into());
     }
@@ -64,7 +69,10 @@ pub fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
 }
 
 fn get_bounded(url: &str, max: u64, client: &Client) -> Result<Vec<u8>, String> {
-    let resp = client.get(url).send().map_err(|error| format!("请求失败：{error}"))?;
+    let resp = client
+        .get(url)
+        .send()
+        .map_err(|error| format!("请求失败：{error}"))?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }

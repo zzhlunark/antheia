@@ -10,13 +10,17 @@ struct Rows;
 impl App for Rows {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.heading("多线程绘制");
-        ui.list(10_000).row_height(24.0).style(Style::column().fill()).show(|ui, i| {
+        ui.list(10_000)
+            .row_height(24.0)
+            .style(Style::column().fill())
+            .show(|ui, i| {
             let stripe = if i % 2 == 1 {
                 Color::hex(0xf6f8fa)
             } else {
                 Color::hex(0xffffff)
             };
-            ui.container(Style::row().fill().px(16).gap(12).bg(stripe)).children(|ui| {
+                ui.container(Style::row().fill().px(16).gap(12).bg(stripe))
+                    .children(|ui| {
                 ui.text(i).muted();
                 ui.text(format_args!(
                     "第 {i} 行：文字与 emoji 😀 一起混合，English too"
@@ -34,7 +38,9 @@ impl App for Rows {
 
 /// Returns each frame's pixels after scrolling, hovering and partial redraws.
 fn frames<A: App>(mut app: A, threads: usize) -> Vec<Vec<u32>> {
-    let mut target = Offscreen::new(1500.0, 1100.0, 2.0).unwrap().with_threads(threads);
+    let mut target = Offscreen::new(1500.0, 1100.0, 2.0)
+        .unwrap()
+        .with_threads(threads);
     let mut ctx = Context::new(Theme {
         motion: 0.0,
         ..Theme::light()

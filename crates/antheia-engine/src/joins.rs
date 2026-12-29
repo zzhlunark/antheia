@@ -39,17 +39,26 @@ pub(crate) fn bare_item(line: &str) -> bool {
         return false;
     }
     let body = rest.trim_start_matches([' ', '\t']);
-    let body = body.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '-' | '*' | '+' | '.' | ')'));
+    let body = body.trim_start_matches(|c: char| {
+        c.is_ascii_digit() || matches!(c, '-' | '*' | '+' | '.' | ')')
+    });
     let body = body.trim_start();
-    let body = ["[ ]", "[x]", "[X]"].iter().find_map(|t| body.strip_prefix(t)).unwrap_or(body);
+    let body = ["[ ]", "[x]", "[X]"]
+        .iter()
+        .find_map(|t| body.strip_prefix(t))
+        .unwrap_or(body);
     body.trim().is_empty()
 }
 
 /// 合不进去的行：围栏、公式块、表格、HTML、分隔线。
 pub(crate) fn hard(line: &str) -> bool {
     let t = line.trim_start_matches(['>', ' ', '\t']).trim_end();
-    let rule = t.len() >= 3 && t.chars().all(|c| matches!(c, '-' | '*' | '_' | ' ')) && t.chars().filter(|c| *c != ' ').count() >= 3;
-    rule || ["```", "~~~", "$$", "|", "<"].iter().any(|p| t.starts_with(p))
+    let rule = t.len() >= 3
+        && t.chars().all(|c| matches!(c, '-' | '*' | '_' | ' '))
+        && t.chars().filter(|c| *c != ' ').count() >= 3;
+    rule || ["```", "~~~", "$$", "|", "<"]
+        .iter()
+        .any(|p| t.starts_with(p))
 }
 
 /// 不从 1 起的有序列表项（`3. 丙`）：它打断不了段落，紧跟在段落后面会被当成段落的续行。
@@ -69,9 +78,14 @@ impl Engine {
         if last_no + 1 >= b.line_count() {
             return None;
         }
-        let merged = format!("{}{}", b.slice(first.start..range.start), b.slice(range.end..last.end));
+        let merged = format!(
+            "{}{}",
+            b.slice(first.start..range.start),
+            b.slice(range.end..last.end)
+        );
         let next = b.slice(b.line_range(last_no + 1)).into_owned();
-        let paragraph = !merged.trim().is_empty() && crate::stops::frame_len(&merged) == 0 && !hard(&merged);
+        let paragraph =
+            !merged.trim().is_empty() && crate::stops::frame_len(&merged) == 0 && !hard(&merged);
         (paragraph && late_ordered(&next)).then(|| Edit::insert(last.end, "\n"))
     }
 
@@ -103,14 +117,19 @@ impl Engine {
         let (before, after) = cur.split_at(at - ls);
         let prev = self.line_text_at(l - 1);
         // 空的列表项：整行去掉，回到上一行末尾。
-        let in_list = list_item(&prev[quote(&prev).len()..]) || prev[quote(&prev).len()..].starts_with([' ', '\t']);
+        let in_list = list_item(&prev[quote(&prev).len()..])
+            || prev[quote(&prev).len()..].starts_with([' ', '\t']);
         if bare_item(before) && after.trim().is_empty() && in_list && !quote_blank(&prev) {
             let end = self.buffer().line_range(l - 1).end;
             return self.join(end..ls + cur.len(), end);
         }
         // 引用里紧跟标记：和上一行（跳过分隔行）合成一行。
         let q = quote(&cur);
-        if !q.is_empty() && before == q && !list_item(&cur[q.len()..]) && depth(&prev) == depth(&cur) {
+        if !q.is_empty()
+            && before == q
+            && !list_item(&cur[q.len()..])
+            && depth(&prev) == depth(&cur)
+        {
             let target = if quote_blank(&prev) {
                 let up = l.checked_sub(2).map(|u| self.line_text_at(u));
                 match up {
@@ -168,7 +187,10 @@ impl Engine {
         // 段落之间的空行。
         if next.trim().is_empty() && l + 2 < self.buffer().line_count() {
             let down = self.line_text_at(l + 2);
-            if !down.trim().is_empty() && !hard(&down) && quote(&down).is_empty() == quote(&cur).is_empty() {
+            if !down.trim().is_empty()
+                && !hard(&down)
+                && quote(&down).is_empty() == quote(&cur).is_empty()
+            {
                 let to = start(self, l + 2) + crate::stops::frame_len(&down);
                 return self.join(at..to, at);
             }

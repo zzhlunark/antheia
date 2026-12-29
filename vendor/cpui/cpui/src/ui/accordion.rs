@@ -346,7 +346,9 @@ impl<'a> AccordionItem<'_, 'a> {
             }
         }
         let theme = ui.ctx.theme;
-        let turn = ui.ctx.animate_slower(id, 0, if open { 1.0 } else { 0.0 }, REVEAL);
+        let turn = ui
+            .ctx
+            .animate_slower(id, 0, if open { 1.0 } else { 0.0 }, REVEAL);
         let hover = (ui.ctx).animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
         // A line between sections, none above the first.
         if index > 0 {
@@ -360,7 +362,10 @@ impl<'a> AccordionItem<'_, 'a> {
         let node = ui.open(style, Content::Box);
         ui.interactive(id, node);
         ui.nested(id, |ui| {
-            ui.text_from(self.title.clone()).font_medium().truncate().w_fill();
+            ui.text_from(self.title.clone())
+                .font_medium()
+                .truncate()
+                .w_fill();
             // Points down while closed and up while open.
             ui.chevron(
                 ARROW,

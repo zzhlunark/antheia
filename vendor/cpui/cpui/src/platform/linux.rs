@@ -164,7 +164,12 @@ pub(crate) fn work_areas() -> Option<WorkAreas> {
     let (conn, screen) = RustConnection::connect(None).ok()?;
     let root = conn.setup().roots.get(screen)?.root;
     let cardinals = |name: &str| -> Option<Vec<u32>> {
-        let atom = conn.intern_atom(true, name.as_bytes()).ok()?.reply().ok()?.atom;
+        let atom = conn
+            .intern_atom(true, name.as_bytes())
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
         let request = conn.get_property(false, root, atom, AtomEnum::CARDINAL, 0, u32::MAX);
         Some(request.ok()?.reply().ok()?.value32()?.collect())
     };
@@ -174,7 +179,9 @@ pub(crate) fn work_areas() -> Option<WorkAreas> {
         };
         values.as_chunks::<4>().0.iter().map(rect).collect()
     };
-    let desktop = cardinals("_NET_CURRENT_DESKTOP").and_then(|v| v.first().copied()).unwrap_or(0);
+    let desktop = cardinals("_NET_CURRENT_DESKTOP")
+        .and_then(|v| v.first().copied())
+        .unwrap_or(0);
     let each = cardinals(&format!("_GTK_WORKAREAS_D{desktop}")).map_or_else(Vec::new, rects);
     let all = cardinals("_NET_WORKAREA").map(rects);
     let all = all.and_then(|areas| areas.get(desktop as usize).copied());
@@ -193,7 +200,10 @@ pub(crate) fn watch_screens(changed: impl Fn() + Send + Sync + 'static) {
         let watched = [atom(b"_NET_WORKAREA")?, atom(b"_NET_CURRENT_DESKTOP")?];
         let events = EventMask::PROPERTY_CHANGE | EventMask::STRUCTURE_NOTIFY;
         let watching = ChangeWindowAttributesAux::new().event_mask(events);
-        conn.change_window_attributes(root, &watching).ok()?.check().ok()?;
+        conn.change_window_attributes(root, &watching)
+            .ok()?
+            .check()
+            .ok()?;
         loop {
             match conn.wait_for_event().ok()? {
                 Event::PropertyNotify(e) if watched.contains(&e.atom) => changed(),
@@ -212,7 +222,12 @@ pub(crate) fn composited() -> bool {
     let owned = || {
         let (conn, screen) = RustConnection::connect(None).ok()?;
         let name = format!("_NET_WM_CM_S{screen}");
-        let atom = conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom;
+        let atom = conn
+            .intern_atom(false, name.as_bytes())
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
         let owner = conn.get_selection_owner(atom).ok()?.reply().ok()?.owner;
         Some(owner != NONE)
     };
@@ -390,7 +405,11 @@ fn lost(x: &X11, selection: Atom) {
 /// in parts.
 fn answer(x: &X11, request: &SelectionRequestEvent) {
     let atoms = &x.atoms;
-    let owned = x.owned.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let owned = x
+        .owned
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     let (target, property, requestor) = (request.target, request.property, request.requestor);
     let string = u32::from(AtomEnum::STRING);
     let data = match &owned {
@@ -518,7 +537,9 @@ fn part(x: &X11) -> Option<Reply> {
 /// Reads and deletes the property receiving data: its type and bytes.
 fn take(x: &X11) -> Option<(Atom, Vec<u8>)> {
     let property = x.atoms.property;
-    let request = x.conn.get_property(true, x.window, property, AtomEnum::ANY, 0, u32::MAX);
+    let request = x
+        .conn
+        .get_property(true, x.window, property, AtomEnum::ANY, 0, u32::MAX);
     let reply = request.ok()?.reply().ok()?;
     Some((reply.type_, reply.value))
 }
@@ -547,7 +568,12 @@ fn request(x: &X11, target: Atom) -> Option<Vec<u8>> {
 
 pub(crate) fn text() -> Option<String> {
     let x = (*X.get_or_init(connect))?;
-    match x.owned.lock().unwrap_or_else(PoisonError::into_inner).clone() {
+    match x
+        .owned
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+    {
         Some(Owned::Text(text)) => return Some(String::from_utf8_lossy(&text).into_owned()),
         Some(Owned::Png(_)) => return None,
         None => {}
@@ -558,7 +584,12 @@ pub(crate) fn text() -> Option<String> {
 /// The clipboard's PNG image: ours while we own it with one, none while we own it with text.
 pub(crate) fn image() -> Option<Vec<u8>> {
     let x = (*X.get_or_init(connect))?;
-    match x.owned.lock().unwrap_or_else(PoisonError::into_inner).clone() {
+    match x
+        .owned
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+    {
         Some(Owned::Png(png)) => return Some(png.to_vec()),
         Some(Owned::Text(_)) => return None,
         None => {}
@@ -569,7 +600,13 @@ pub(crate) fn image() -> Option<Vec<u8>> {
 /// antheia patch: the clipboard data for a MIME type such as `text/html`.
 pub(crate) fn mime(name: &str) -> Option<Vec<u8>> {
     let x = (*X.get_or_init(connect))?;
-    let target = x.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom;
+    let target = x
+        .conn
+        .intern_atom(false, name.as_bytes())
+        .ok()?
+        .reply()
+        .ok()?
+        .atom;
     request(x, target)
 }
 
@@ -589,6 +626,8 @@ fn own(data: Owned) {
     // Hold the lock until the ownership request is sent, so [`lost`] cannot interleave.
     let mut owned = x.owned.lock().unwrap_or_else(PoisonError::into_inner);
     *owned = Some(data);
-    let _ = x.conn.set_selection_owner(x.window, x.atoms.clipboard, CURRENT_TIME);
+    let _ = x
+        .conn
+        .set_selection_owner(x.window, x.atoms.clipboard, CURRENT_TIME);
     let _ = x.conn.flush();
 }

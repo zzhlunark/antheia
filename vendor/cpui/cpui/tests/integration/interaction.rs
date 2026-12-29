@@ -42,7 +42,8 @@ struct Form {
 
 impl App for Form {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20.0).gap(10.0).w_fill()).children(|ui| {
+        ui.container(Style::column().p(20.0).gap(10.0).w_fill())
+            .children(|ui| {
             self.clicks += u32::from(ui.button("按钮").clicked());
             let input = ui.text_input(&mut self.name).placeholder("名字");
             self.submitted += u32::from(input.submitted());
@@ -135,7 +136,10 @@ impl App for Rows {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         self.built.clear();
         let built = &mut self.built;
-        let list = ui.list(self.count).row_height(20.0).style(Style::column().fill());
+        let list = ui
+            .list(self.count)
+            .row_height(20.0)
+            .style(Style::column().fill());
         let list = list.show(|ui, i| {
             built.push(i);
             ui.text(format_args!("第 {i} 行"));
@@ -186,7 +190,11 @@ impl App for Jump {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         self.built.clear();
         let built = &mut self.built;
-        let list = ui.list(100_000).row_height(32.0).style(Style::column().fill()).show(|ui, i| {
+        let list = ui
+            .list(100_000)
+            .row_height(32.0)
+            .style(Style::column().fill())
+            .show(|ui, i| {
             built.push(i);
             ui.button(format_args!("Row {i}"));
         });
@@ -633,7 +641,8 @@ fn turning_scroll_motion_off_settles_a_glide_and_keeps_scrolling_directly() {
     assert!(notches(&mut f, 5.0), "the notches glide");
     f.step();
     assert!(f.first_row() < 10, "part of the way");
-    f.ctx.set_theme(Theme::light().with_motion_effect(MotionEffect::Scroll, false));
+    f.ctx
+        .set_theme(Theme::light().with_motion_effect(MotionEffect::Scroll, false));
     f.step();
     assert_eq!(f.first_row(), 10, "the glide lands where it was going");
     // The scrollbar's own fade may run on, but the list itself stops asking for frames.
@@ -724,7 +733,12 @@ struct Sheet {
 
 impl App for Sheet {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let (_, sheet) = ui.scroll().both_axes().w(200).h(100).children_with_response(|ui| {
+        let (_, sheet) = ui
+            .scroll()
+            .both_axes()
+            .w(200)
+            .h(100)
+            .children_with_response(|ui| {
             for row in 0..30 {
                 ui.row().children(|ui| {
                     for column in 0..10 {
@@ -791,7 +805,9 @@ impl App for Panes {
             });
         });
         if self.cover {
-            ui.overlay(Place::Fill).style(Style::default()).children(|_| {});
+            ui.overlay(Place::Fill)
+                .style(Style::default())
+                .children(|_| {});
         }
     }
 }
@@ -937,19 +953,25 @@ struct Layers {
 
 impl App for Layers {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20.0).w_fill()).children(|ui| {
+        ui.container(Style::column().p(20.0).w_fill())
+            .children(|ui| {
             let anchor = Rect::new(20.0, 20.0, 100.0, 30.0);
             if self.menu_open {
-                ui.overlay(Place::Below(anchor)).style(Style::column()).children(|ui| {
+                    ui.overlay(Place::Below(anchor))
+                        .style(Style::column())
+                        .children(|ui| {
                     self.menu_clicks += u32::from(ui.button("浮层按钮").clicked());
                 });
             }
             // The overlay is above, though the button below is declared later.
-            ui.container(Style::column().padding(Edges::xy(0.0, 34.0))).children(|ui| {
+                ui.container(Style::column().padding(Edges::xy(0.0, 34.0)))
+                    .children(|ui| {
                 self.base_clicks += u32::from(ui.button("底层按钮").clicked());
             });
             if self.scrim {
-                ui.overlay(Place::Fill).style(Style::default()).children(|_| {});
+                    ui.overlay(Place::Fill)
+                        .style(Style::default())
+                        .children(|_| {});
             }
         });
     }
@@ -1078,9 +1100,15 @@ fn scrolling_with_an_unrelated_anchor_builds_once_per_frame() {
     impl App for Page {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             self.passes += 1;
-            let fixed =
-                ui.button("Outside the scroll area").w(100).absolute().top(0).left(0).response();
-            ui.overlay_for(&fixed, Place::Below(fixed.rect())).children(|ui| {
+            let fixed = ui
+                .button("Outside the scroll area")
+                .w(100)
+                .absolute()
+                .top(0)
+                .left(0)
+                .response();
+            ui.overlay_for(&fixed, Place::Below(fixed.rect()))
+                .children(|ui| {
                 ui.text("Fixed hint");
             });
             ui.scroll().fill().children(|ui| {

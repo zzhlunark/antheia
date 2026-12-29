@@ -32,7 +32,9 @@ fn down_until_stuck(doc: &str, start: usize) -> Vec<usize> {
         goal = e.move_vertical(true, false, goal);
         relayout(&mut e);
         let h = e.buffer().selection().head;
-        if seen.last() == Some(&h) { break; }
+        if seen.last() == Some(&h) {
+            break;
+        }
         seen.push(h);
     }
     seen
@@ -42,7 +44,11 @@ fn down_until_stuck(doc: &str, start: usize) -> Vec<usize> {
 fn down_leaves_heading_and_table() {
     let doc = "# 标题\n\n正文一\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n结尾";
     let path = down_until_stuck(doc, 2);
-    assert_eq!(*path.last().unwrap() >= doc.len() - "结尾".len(), true, "应能一路走到结尾：{path:?}");
+    assert_eq!(
+        *path.last().unwrap() >= doc.len() - "结尾".len(),
+        true,
+        "应能一路走到结尾：{path:?}"
+    );
 }
 
 #[test]
@@ -54,7 +60,11 @@ fn up_leaves_table() {
         goal = e.move_vertical(false, false, goal);
         relayout(&mut e);
     }
-    assert!(e.buffer().selection().head <= "开头".len(), "{}", e.buffer().selection().head);
+    assert!(
+        e.buffer().selection().head <= "开头".len(),
+        "{}",
+        e.buffer().selection().head
+    );
 }
 
 #[test]
@@ -85,7 +95,10 @@ fn bold_next_to_punctuation_still_bold() {
     e.toggle_mark(crate::Mark::Strong);
     let t = e.buffer().text();
     assert_eq!(t, "这是**“重点”**内容");
-    assert!(antheia_md::format::active(&t, a + 2..b + 2, "**"), "紧挨标点的 ** 也要成立");
+    assert!(
+        antheia_md::format::active(&t, a + 2..b + 2, "**"),
+        "紧挨标点的 ** 也要成立"
+    );
     // 再按一次去掉，不叠加标记。
     e.toggle_mark(crate::Mark::Strong);
     assert_eq!(e.buffer().text(), doc);

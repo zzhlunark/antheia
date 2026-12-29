@@ -123,7 +123,10 @@ impl Shaper {
         let infos = buffer.glyph_infos();
         for (at, (info, position)) in infos.iter().zip(buffer.glyph_positions()).enumerate() {
             // Tracking is on the first glyph of each cluster.
-            let first = self.clusters.last().is_none_or(|(cluster, _)| *cluster != info.cluster);
+            let first = self
+                .clusters
+                .last()
+                .is_none_or(|(cluster, _)| *cluster != info.cluster);
             let advance = position.x_advance - if first { *tracked } else { 0 };
             self.glyphs.push((
                 info.glyph_id as u16,
@@ -173,7 +176,10 @@ fn tracking(
     if harfrust::shape(shaper, buffer, options).is_err() {
         return 0;
     }
-    let shaped = buffer.glyph_infos().first().zip(buffer.glyph_positions().first());
+    let shaped = buffer
+        .glyph_infos()
+        .first()
+        .zip(buffer.glyph_positions().first());
     shaped.map_or(0, |(info, position)| {
         let own = font.glyph_metrics().h_advance(info.glyph_id.into());
         position.x_advance - (own * 64.0).round() as i32

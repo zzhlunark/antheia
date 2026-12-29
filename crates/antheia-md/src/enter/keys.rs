@@ -255,4 +255,3 @@ pub fn fence<'a>(
     let prefix = &line_break(before)[1..];
     Some((format!("\n{prefix}"), format!("\n{prefix}{fence}")))
 }
-

@@ -163,7 +163,10 @@ fn bytes(pixels: &[u32]) -> &[u8] {
 /// Some servers advertise `MIT-SHM` and fail to attach a segment, as forwarded X11 does, so one
 /// is attached and detached to tell. Without a way to tell, the surface keeps presenting.
 fn shares_memory(connection: &RustConnection) -> bool {
-    let known = connection.extension_information(shm::X11_EXTENSION_NAME).ok().flatten();
+    let known = connection
+        .extension_information(shm::X11_EXTENSION_NAME)
+        .ok()
+        .flatten();
     if known.is_none() {
         return false;
     }
@@ -177,7 +180,9 @@ fn shares_memory(connection: &RustConnection) -> bool {
         return true;
     };
     let detach = connection.shm_detach(segment);
-    attach.check().is_ok_and(|()| detach.is_ok_and(|detach| detach.check().is_ok()))
+    attach
+        .check()
+        .is_ok_and(|()| detach.is_ok_and(|detach| detach.check().is_ok()))
 }
 
 /// A 4 KiB empty file to attach: a segment of no length cannot be mapped.

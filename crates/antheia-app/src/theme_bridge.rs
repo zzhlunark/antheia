@@ -8,7 +8,11 @@ use antheia_view::Fonts;
 use crate::session::Settings;
 
 pub fn load_theme(dark: bool) -> Theme {
-    let mut theme = if dark { antheia_theme::DARK.clone() } else { antheia_theme::LIGHT.clone() };
+    let mut theme = if dark {
+        antheia_theme::DARK.clone()
+    } else {
+        antheia_theme::LIGHT.clone()
+    };
     if let Ok(text) = std::fs::read_to_string(crate::session::data_dir().join("custom.toml"))
         && let Ok(overrides) = antheia_theme::ThemeOverride::parse(&text)
     {
@@ -20,10 +24,22 @@ pub fn load_theme(dark: bool) -> Theme {
 /// 正文、英文、代码、公式、界面字体及字重。
 pub(crate) fn fonts(settings: &Settings) -> Fonts {
     let chain = |pick: &str, defaults: &[&str]| {
-        let picked = Some(pick.trim()).filter(|p| !p.is_empty()).map(String::from);
-        picked.into_iter().chain(defaults.iter().map(|d| d.to_string())).collect()
+        let picked = Some(pick.trim())
+            .filter(|p| !p.is_empty())
+            .map(String::from);
+        picked
+            .into_iter()
+            .chain(defaults.iter().map(|d| d.to_string()))
+            .collect()
     };
-    const SANS: &[&str] = &["Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans", "DejaVu Sans"];
+    const SANS: &[&str] = &[
+        "Segoe UI",
+        "Microsoft YaHei UI",
+        "PingFang SC",
+        "Noto Sans CJK SC",
+        "Noto Sans",
+        "DejaVu Sans",
+    ];
     let prose: Vec<String> = chain(&settings.font_family, SANS);
     let english = if settings.english_font.trim().is_empty() {
         prose.clone()
@@ -33,11 +49,27 @@ pub(crate) fn fonts(settings: &Settings) -> Fonts {
     Fonts {
         prose,
         english,
-        mono: chain(&settings.mono_font, &["Cascadia Mono", "Consolas", "JetBrains Mono", "Menlo", "DejaVu Sans Mono"]),
-        math: chain(&settings.math_font, &["Cambria Math", "STIX Two Math", "Latin Modern Math"]),
+        mono: chain(
+            &settings.mono_font,
+            &[
+                "Cascadia Mono",
+                "Consolas",
+                "JetBrains Mono",
+                "Menlo",
+                "DejaVu Sans Mono",
+            ],
+        ),
+        math: chain(
+            &settings.math_font,
+            &["Cambria Math", "STIX Two Math", "Latin Modern Math"],
+        ),
         ui: chain(&settings.ui_font, SANS),
         prose_weight: settings.prose_weight,
-        english_weight: if settings.english_font.trim().is_empty() { settings.prose_weight } else { settings.english_weight },
+        english_weight: if settings.english_font.trim().is_empty() {
+            settings.prose_weight
+        } else {
+            settings.english_weight
+        },
         mono_weight: settings.mono_weight,
         math_weight: settings.math_weight,
         ui_weight: settings.ui_weight,
@@ -51,7 +83,12 @@ pub(crate) fn installed() -> Option<&'static (Vec<String>, Vec<String>)> {
     STARTED.call_once(|| {
         std::thread::spawn(|| {
             let all = cpui_render::installed_fonts();
-            let names = |mono: bool| all.iter().filter(|f| !mono || f.monospaced).map(|f| f.name.clone()).collect();
+            let names = |mono: bool| {
+                all.iter()
+                    .filter(|f| !mono || f.monospaced)
+                    .map(|f| f.name.clone())
+                    .collect()
+            };
             let _ = LIST.set((names(false), names(true)));
         });
     });

@@ -56,7 +56,7 @@ pub trait App: 'static {
     /// Declares the interface of this frame.
     fn ui(&mut self, ui: &mut Ui<'_>);
 
-    /// Receives documents opened by the desktop while the application is running.
+    /// antheia patch: receives documents opened by the desktop while the application is running.
     fn open_files(&mut self, paths: Vec<std::path::PathBuf>) {
         let _ = paths;
     }
@@ -1472,7 +1472,9 @@ fn run_loop<A: App>(
     event_loop: EventLoop<runner::Event>,
     mut runner: Runner<A>,
 ) -> Result<(), Error> {
-    event_loop.run_app(&mut runner).map_err(|e| Error(e.to_string()))?;
+    event_loop
+        .run_app(&mut runner)
+        .map_err(|e| Error(e.to_string()))?;
     runner.error.take().map_or(Ok(()), Err)
 }
 

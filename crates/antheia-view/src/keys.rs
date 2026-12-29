@@ -66,7 +66,10 @@ impl DocEditor {
                 // 翻页：光标按同一 x 落到一屏之外，视口随光标跟过去。
                 let dy = if k == Key::PageDown { page } else { -page };
                 if let Some((x, y, h)) = e.caret_point()
-                    && let Some(at) = e.laid().and_then(|l| l.hit(x, (y + h / 2.0 + dy).max(0.0))).and_then(|h| h.source)
+                    && let Some(at) = e
+                        .laid()
+                        .and_then(|l| l.hit(x, (y + h / 2.0 + dy).max(0.0)))
+                        .and_then(|h| h.source)
                 {
                     e.set_selection(sel_to(e, at, shift));
                 }
@@ -117,7 +120,12 @@ impl DocEditor {
                 let at = if k == Key::Down { e.buffer().len() } else { 0 };
                 e.set_selection(sel_to(e, at, extend));
             }
-            (KeyCode::Named(k @ (Key::Left | Key::WordLeft | Key::Right | Key::WordRight)), false, true, false) => {
+            (
+                KeyCode::Named(k @ (Key::Left | Key::WordLeft | Key::Right | Key::WordRight)),
+                false,
+                true,
+                false,
+            ) => {
                 e.move_horizontal(matches!(k, Key::Right | Key::WordRight), Step::Word, extend);
             }
             (KeyCode::Named(k @ (Key::Backspace | Key::Delete)), false, true, false) => {
@@ -155,7 +163,11 @@ impl DocEditor {
 }
 
 fn sel_to(e: &antheia_engine::Engine, at: usize, extend: bool) -> antheia_engine::text::Selection {
-    let anchor = if extend { e.buffer().selection().anchor } else { at };
+    let anchor = if extend {
+        e.buffer().selection().anchor
+    } else {
+        at
+    };
     antheia_engine::text::Selection::new(anchor, at)
 }
 
@@ -168,10 +180,21 @@ mod tests {
     #[test]
     fn command_arrows_move_to_line_and_document_edges() {
         let text = "alpha beta\ngamma delta";
-        for (key, at) in [(Key::Left, 11), (Key::Right, text.len()), (Key::Up, 0), (Key::Down, text.len())] {
+        for (key, at) in [
+            (Key::Left, 11),
+            (Key::Right, text.len()),
+            (Key::Up, 0),
+            (Key::Down, text.len()),
+        ] {
             let mut editor = DocEditor::new(text, None);
             editor.engine.set_selection(Selection::caret(16));
-            assert!(editor.on_key(Shortcut { mods: Mods { cmd: true, ..Mods::default() }, key: KeyCode::Named(key) }));
+            assert!(editor.on_key(Shortcut {
+                mods: Mods {
+                    cmd: true,
+                    ..Mods::default()
+                },
+                key: KeyCode::Named(key)
+            }));
             assert_eq!(editor.engine.buffer().selection(), Selection::caret(at));
         }
     }
@@ -180,16 +203,29 @@ mod tests {
     fn option_arrows_extend_selection_by_words() {
         let mut editor = DocEditor::new("alpha beta", None);
         editor.engine.set_selection(Selection::caret(10));
-        let mods = Mods { alt: true, shift: true, ..Mods::default() };
-        assert!(editor.on_key(Shortcut { mods, key: KeyCode::Named(Key::Left) }));
+        let mods = Mods {
+            alt: true,
+            shift: true,
+            ..Mods::default()
+        };
+        assert!(editor.on_key(Shortcut {
+            mods,
+            key: KeyCode::Named(Key::Left)
+        }));
         assert_eq!(editor.engine.buffer().selection(), Selection::new(10, 6));
-        assert!(editor.on_key(Shortcut { mods, key: KeyCode::Named(Key::Right) }));
+        assert!(editor.on_key(Shortcut {
+            mods,
+            key: KeyCode::Named(Key::Right)
+        }));
         assert_eq!(editor.engine.buffer().selection(), Selection::caret(10));
     }
 
     #[test]
     fn option_delete_reuses_selection_and_word_deletion() {
-        let mods = Mods { alt: true, ..Mods::default() };
+        let mods = Mods {
+            alt: true,
+            ..Mods::default()
+        };
         for (key, selection, text) in [
             (Key::Backspace, Selection::caret(10), "alpha "),
             (Key::Delete, Selection::caret(6), "alpha "),
@@ -199,7 +235,10 @@ mod tests {
         ] {
             let mut editor = DocEditor::new("alpha beta", None);
             editor.engine.set_selection(selection);
-            assert!(editor.on_key(Shortcut { mods, key: KeyCode::Named(key) }));
+            assert!(editor.on_key(Shortcut {
+                mods,
+                key: KeyCode::Named(key)
+            }));
             assert_eq!(editor.engine.buffer().text(), text);
         }
     }
@@ -207,7 +246,11 @@ mod tests {
     #[test]
     fn command_shift_shortcuts_reach_the_workbench() {
         let shortcuts = ['i', 'c', 'x', '-'].map(|key| Shortcut {
-            mods: Mods { cmd: true, shift: true, ..Mods::default() },
+            mods: Mods {
+                cmd: true,
+                shift: true,
+                ..Mods::default()
+            },
             key: KeyCode::Char(key),
         });
         let mut editor = DocEditor::new("unchanged", None);

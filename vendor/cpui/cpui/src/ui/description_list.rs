@@ -253,7 +253,10 @@ impl<'a> DescriptionItem<'_, 'a> {
         let t = ui.ctx.theme;
         let id = ui.next_id(Kind::Field);
         let row = ui.open(
-            Style::column().w_fill().gap_x(t.spacing * 2.0).gap_y(t.spacing * 0.25),
+            Style::column()
+                .w_fill()
+                .gap_x(t.spacing * 2.0)
+                .gap_y(t.spacing * 0.25),
             Content::Box,
         );
         ui.ctx.tree.nodes[row as usize].pairs = PairLayout::Row;
@@ -263,7 +266,8 @@ impl<'a> DescriptionItem<'_, 'a> {
         let node = &mut ui.ctx.tree.nodes[term as usize];
         node.yields = true;
         node.style = node.style.min_w(node.content.0.min(size));
-        ui.describe(id.with("label"), term, accesskit::Role::Term).label = label;
+        ui.describe(id.with("label"), term, accesskit::Role::Term)
+            .label = label;
         let value = ui.open(Style::column().w_fill(), Content::Box);
         // Text values can break long words; custom widgets keep their layout minimum.
         ui.ctx.tree.nodes[value as usize].yields = text_value;

@@ -160,13 +160,19 @@ impl Engine {
         self.phantom = None;
         self.armed = None;
         let local = parse::reparse(&mut self.parsed, &self.buffer, applied);
-        if local { self.stats.0 += 1 } else { self.stats.1 += 1 }
+        if local {
+            self.stats.0 += 1
+        } else {
+            self.stats.1 += 1
+        }
         self.parsed_gen = self.buffer.generation();
         self.settle_selection(None);
     }
 
     fn remember_pending(&mut self) {
-        let Some(pending) = self.pending_paragraph else { return };
+        let Some(pending) = self.pending_paragraph else {
+            return;
+        };
         let state = self.buffer.history().state_id();
         let end = pending.start.saturating_add(pending.inserted_len);
         if end > self.buffer.len() {
@@ -174,20 +180,32 @@ impl Engine {
             return;
         }
         let expected = self.buffer.slice(pending.start..end).into_owned();
-        self.pending_history = Some(PendingHistory { pending, state, expected });
+        self.pending_history = Some(PendingHistory {
+            pending,
+            state,
+            expected,
+        });
     }
 
     fn restore_pending_if_current(&mut self) {
-        let Some(history) = self.pending_history.clone() else { return };
+        let Some(history) = self.pending_history.clone() else {
+            return;
+        };
         if self.buffer.history().state_id() != history.state {
             return;
         }
-        let end = history.pending.start.saturating_add(history.pending.inserted_len);
-        if end > self.buffer.len() || self.buffer.slice(history.pending.start..end) != history.expected {
+        let end = history
+            .pending
+            .start
+            .saturating_add(history.pending.inserted_len);
+        if end > self.buffer.len()
+            || self.buffer.slice(history.pending.start..end) != history.expected
+        {
             return;
         }
         self.pending_paragraph = Some(history.pending);
-        self.buffer_mut().set_selection(Selection::caret(history.pending.caret));
+        self.buffer_mut()
+            .set_selection(Selection::caret(history.pending.caret));
     }
 
     /// Undo back to a history token without creating a new edit. Used when an
@@ -204,7 +222,11 @@ impl Engine {
         false
     }
 
-    pub(crate) fn restore_ime_transient(&mut self, selection: Selection, pending: Option<PendingParagraph>) {
+    pub(crate) fn restore_ime_transient(
+        &mut self,
+        selection: Selection,
+        pending: Option<PendingParagraph>,
+    ) {
         self.pending_history = None;
         self.pending_paragraph = pending;
         self.phantom = None;
@@ -214,7 +236,10 @@ impl Engine {
 
     /// 设置选区。
     pub fn set_selection(&mut self, sel: Selection) {
-        if self.pending_paragraph.is_some_and(|p| !sel.is_empty() || p.caret != sel.head) {
+        if self
+            .pending_paragraph
+            .is_some_and(|p| !sel.is_empty() || p.caret != sel.head)
+        {
             self.pending_paragraph = None;
             self.pending_history = None;
         } else if sel != self.buffer.selection() && self.pending_paragraph.is_none() {
@@ -299,7 +324,8 @@ impl Engine {
         } else {
             let phantom = self.phantom.filter(|&p| sel.is_empty() && sel.head == p);
             let live = self.live_leaf().filter(|_| phantom.is_none()).filter(|l| {
-                sel.is_empty() || self.dragging && (l.range.contains(&sel.anchor) || l.range.end == sel.anchor)
+                sel.is_empty()
+                    || self.dragging && (l.range.contains(&sel.anchor) || l.range.end == sel.anchor)
             });
             (phantom, live)
         };
@@ -307,7 +333,8 @@ impl Engine {
             l.key == key
                 && self.laid_gen == self.buffer.generation()
                 && self.changed_images.is_empty()
-                && l.live.as_ref().map(|(leaf, p)| (leaf, p)) == live.as_ref().map(|leaf| (leaf, &self.preedit))
+                && l.live.as_ref().map(|(leaf, p)| (leaf, p))
+                    == live.as_ref().map(|leaf| (leaf, &self.preedit))
                 && l.phantom.map(|s| s.at) == phantom
                 && (phantom.is_none() || l.phantom_preedit == self.preedit)
         });

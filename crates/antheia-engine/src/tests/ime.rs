@@ -2,7 +2,10 @@
 use super::*;
 use crate::{Ime, Typing};
 
-const T: Typing = Typing { auto_pair: true, smart_punct: false };
+const T: Typing = Typing {
+    auto_pair: true,
+    smart_punct: false,
+};
 
 fn typed(e: &mut Engine, ime: &mut Ime, pinyin: &[&str]) {
     for p in pinyin {

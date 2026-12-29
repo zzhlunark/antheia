@@ -79,7 +79,11 @@ pub fn cut(table: &str, sel: Range<usize>) -> Option<Cut> {
             out.push_str(line);
         }
         if caret.is_none() && (i == la || i > la) && !delim {
-            caret = Some(if i == la { start + (a - ls).min(out.len() - start) } else { start + cells(&out[start..]).first().map_or(0, |c| c.content.start) });
+            caret = Some(if i == la {
+                start + (a - ls).min(out.len() - start)
+            } else {
+                start + cells(&out[start..]).first().map_or(0, |c| c.content.start)
+            });
         }
         out.push('\n');
     }
@@ -87,14 +91,19 @@ pub fn cut(table: &str, sel: Range<usize>) -> Option<Cut> {
     // 表头删掉了：剩下的第一行顶上来当表头，放到分隔行前面。
     if head_gone {
         let mut rows: Vec<&str> = out.split('\n').collect();
-        if let (Some(d), Some(r)) = (rows.iter().position(|l| is_delimiter(l)), rows.iter().position(|l| !is_delimiter(l))) {
+        if let (Some(d), Some(r)) = (
+            rows.iter().position(|l| is_delimiter(l)),
+            rows.iter().position(|l| !is_delimiter(l)),
+        ) {
             if r > d {
                 let line = rows.remove(r);
                 rows.insert(d, line);
             }
         }
         let out = rows.join("\n");
-        let caret = cells(out.split('\n').next().unwrap_or("")).first().map_or(0, |c| c.content.start);
+        let caret = cells(out.split('\n').next().unwrap_or(""))
+            .first()
+            .map_or(0, |c| c.content.start);
         return Some(Cut::Rows(out, caret));
     }
     let caret = caret.unwrap_or(out.len());
@@ -142,14 +151,18 @@ mod tests {
 
     #[test]
     fn whole_rows_go_away() {
-        let Some(Cut::Rows(t, c)) = cut(T, sel("1", "4")) else { panic!() };
+        let Some(Cut::Rows(t, c)) = cut(T, sel("1", "4")) else {
+            panic!()
+        };
         assert_eq!(t, "| a | b |\n|---|---|\n| 5 | 6 |");
         assert_eq!(&t[c..c + 1], "5");
     }
 
     #[test]
     fn header_can_go_too() {
-        let Some(Cut::Rows(t, c)) = cut(T, sel("a", "2")) else { panic!() };
+        let Some(Cut::Rows(t, c)) = cut(T, sel("a", "2")) else {
+            panic!()
+        };
         assert_eq!(t, "| 3 | 4 |\n|---|---|\n| 5 | 6 |");
         assert_eq!(&t[c..c + 1], "3");
         assert_eq!(whole_rows(T, sel("a", "2")), Some(0..2));
@@ -166,13 +179,17 @@ mod tests {
     #[test]
     fn line_selection_with_newline_removes_row() {
         let r = T.find("| 3").unwrap()..T.find("| 5").unwrap();
-        let Some(Cut::Rows(t, _)) = cut(T, r) else { panic!() };
+        let Some(Cut::Rows(t, _)) = cut(T, r) else {
+            panic!()
+        };
         assert_eq!(t, "| a | b |\n|---|---|\n| 1 | 2 |\n| 5 | 6 |");
     }
 
     #[test]
     fn partial_rows_clear_cells() {
-        let Some(Cut::Rows(t, _)) = cut(T, sel("2", "3")) else { panic!() };
+        let Some(Cut::Rows(t, _)) = cut(T, sel("2", "3")) else {
+            panic!()
+        };
         assert_eq!(t, "| a | b |\n|---|---|\n| 1 |  |\n|  | 4 |\n| 5 | 6 |");
     }
 

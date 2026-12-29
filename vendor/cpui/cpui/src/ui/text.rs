@@ -61,7 +61,8 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn text(&mut self, text: impl Display) -> Element<'_, 'a, Text> {
         let line_height = self.line_height;
-        self.widget_text(text).with(|t| t.spec.line_height = line_height)
+        self.widget_text(text)
+            .with(|t| t.spec.line_height = line_height)
     }
 
     /// Text in a widget's own style: without the line height of the containers around it.

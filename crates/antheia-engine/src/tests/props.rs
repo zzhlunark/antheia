@@ -5,12 +5,31 @@ use proptest::prelude::*;
 use text::{Edit, EditKind, Selection, Transaction};
 
 const PIECES: [&str; 20] = [
-    "a", "中文", " ", "\n", "\n\n", "# ", "- ", "1. ", "> ", "**", "*", "`", "```\n", "$x$",
-    "[l](u)", "| a | b |\n|---|---|\n", "- [ ] ", "😀", "$$\n", "~~",
+    "a",
+    "中文",
+    " ",
+    "\n",
+    "\n\n",
+    "# ",
+    "- ",
+    "1. ",
+    "> ",
+    "**",
+    "*",
+    "`",
+    "```\n",
+    "$x$",
+    "[l](u)",
+    "| a | b |\n|---|---|\n",
+    "- [ ] ",
+    "😀",
+    "$$\n",
+    "~~",
 ];
 
 fn arb_doc() -> impl Strategy<Value = String> {
-    proptest::collection::vec(0usize..PIECES.len(), 0..30).prop_map(|v| v.into_iter().map(|i| PIECES[i]).collect())
+    proptest::collection::vec(0usize..PIECES.len(), 0..30)
+        .prop_map(|v| v.into_iter().map(|i| PIECES[i]).collect())
 }
 
 proptest! {

@@ -38,7 +38,6 @@ pub(crate) struct PdfImage {
     pub(crate) rgb: Vec<u8>,
 }
 
-
 /// 把任意 `image::DynamicImage` 转成 RGB8，并按上限等比缩小。
 ///
 /// 统一转 RGB8 是因为 PDF 的 `/DeviceRGB` 最通用：灰度、调色板、
@@ -114,7 +113,11 @@ pub(crate) fn load_pdf_image(path: &std::path::Path) -> Option<PdfImage> {
 /// （PDF 导出是同步的，不能为了导出去拉网络）。
 pub(crate) fn resolve_image_path(base: &std::path::Path, src: &str) -> Option<std::path::PathBuf> {
     let s = src.trim();
-    if s.is_empty() || s.starts_with("http://") || s.starts_with("https://") || s.starts_with("data:") {
+    if s.is_empty()
+        || s.starts_with("http://")
+        || s.starts_with("https://")
+        || s.starts_with("data:")
+    {
         return None;
     }
     // 解码 %20 这类转义：Markdown 里带空格的路径常常写成 `my%20pic.png`

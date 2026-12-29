@@ -75,7 +75,9 @@ extern "C-unwind" fn provide(
 ) {
     let path = LATER.with_borrow(|later| {
         let (later, providers) = later.as_ref()?;
-        let index = providers.iter().position(|p| Retained::as_ptr(p).cast_mut() == this)?;
+        let index = providers
+            .iter()
+            .position(|p| Retained::as_ptr(p).cast_mut() == this)?;
         later.paths().into_iter().nth(index)
     });
     let Some(path) = path else { return };
@@ -195,7 +197,8 @@ fn ns_image(image: &DragImage) -> Option<Retained<AnyObject>> {
             let out = data.offset(y as isize * bytes_per_row);
             for (x, &pixel) in row.iter().enumerate() {
                 let [a, r, g, b] = pixel.to_be_bytes();
-                out.add(x * 4).copy_from_nonoverlapping([r, g, b, a].as_ptr(), 4);
+                out.add(x * 4)
+                    .copy_from_nonoverlapping([r, g, b, a].as_ptr(), 4);
             }
         }
         let (w, h) = image.logical_size();
@@ -291,8 +294,19 @@ pub(crate) fn drag_out(
                 msg_send![class!(NSURL), fileURLWithPath: &*path];
             writers.extend(url);
         }
-        writers.extend(out.later.as_ref().and_then(lazy_items).into_iter().flatten());
-        writers.extend(out.text.as_deref().filter(|t| !t.is_empty()).and_then(ns_string));
+        writers.extend(
+            out.later
+                .as_ref()
+                .and_then(lazy_items)
+                .into_iter()
+                .flatten(),
+        );
+        writers.extend(
+            out.text
+                .as_deref()
+                .filter(|t| !t.is_empty())
+                .and_then(ns_string),
+        );
         if writers.is_empty() {
             return false;
         }

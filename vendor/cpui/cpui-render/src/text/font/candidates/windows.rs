@@ -8,7 +8,9 @@ pub(super) fn defaults(han: Han) -> Candidates {
     let (mut mono, mut ui_paths): (Vec<FontFile>, Vec<FontFile>) = (Vec::new(), Vec::new());
     let fonts = windows_fonts();
     let system = |list: &[&str]| -> Vec<FontFile> {
-        list.iter().map(|name| FontFile::first(fonts.join(name))).collect()
+        list.iter()
+            .map(|name| FontFile::first(fonts.join(name)))
+            .collect()
     };
     mono.extend(system(&["CascadiaMono.ttf", "consola.ttf"]));
     ui_paths.extend(system(&["segoeui.ttf"]));

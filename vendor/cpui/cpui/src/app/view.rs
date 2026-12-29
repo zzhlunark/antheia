@@ -383,7 +383,8 @@ impl View {
             return;
         };
         self.ctx.set_system_dark(platform::system_dark(&window));
-        self.ctx.set_system_text_scale(platform::text_scale(&window));
+        self.ctx
+            .set_system_text_scale(platform::text_scale(&window));
         window.set_theme(window_theme(self.appearance));
         window.request_redraw();
     }
@@ -480,8 +481,9 @@ impl View {
         {
             use winit::platform::windows::WindowAttributesExtWindows;
             // The window takes drops of its own, which also tell where the pointer is.
-            attributes =
-                attributes.with_skip_taskbar(options.skip_taskbar).with_drag_and_drop(false);
+            attributes = attributes
+                .with_skip_taskbar(options.skip_taskbar)
+                .with_drag_and_drop(false);
         }
         #[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
         {
@@ -490,7 +492,12 @@ impl View {
             use winit::platform::wayland::WindowAttributesExtWayland;
             let executable = || {
                 let path = std::env::args_os().next()?;
-                Some(std::path::Path::new(&path).file_name()?.to_str()?.to_owned())
+                Some(
+                    std::path::Path::new(&path)
+                        .file_name()?
+                        .to_str()?
+                        .to_owned(),
+                )
             };
             if let Some(id) = app_id.map(str::to_owned).or_else(executable) {
                 attributes = attributes.with_name(id.clone(), id);
@@ -536,7 +543,11 @@ impl View {
     ) {
         // The pointer is in the interface's pixels; the system takes those of the window.
         let zoom = self.ctx.zoom();
-        let at = self.ctx.input.pointer.map_or((0.0, 0.0), |(x, y)| (x * zoom, y * zoom));
+        let at = self
+            .ctx
+            .input
+            .pointer
+            .map_or((0.0, 0.0), |(x, y)| (x * zoom, y * zoom));
         let (proxy, key) = (shared.proxy.clone(), self.key);
         let done = move |end| {
             let _ = proxy.send_event(Event::DragOut(key, end));
@@ -788,7 +799,10 @@ impl View {
         if let Some(at) = self.hidden_at.take() {
             platform::move_window(window, at, false);
         }
-        let parent = self.parent.as_ref().and_then(|(_, parent)| parent.upgrade());
+        let parent = self
+            .parent
+            .as_ref()
+            .and_then(|(_, parent)| parent.upgrade());
         platform::show_window(window, self.options.focused, parent.as_deref());
         if std::mem::take(&mut self.focus_on_show) {
             platform::focus_window(window, None);
@@ -807,7 +821,10 @@ impl View {
         let Some(main) = monitors.iter().find(|m| m.primary).or(monitors.first()) else {
             return;
         };
-        let parent = self.parent.as_ref().and_then(|(_, parent)| parent.upgrade());
+        let parent = self
+            .parent
+            .as_ref()
+            .and_then(|(_, parent)| parent.upgrade());
         let parent = parent.and_then(|parent| {
             let (x, y) = screens::position_of(&parent)?;
             let (w, h) = outer(&parent);
@@ -816,7 +833,10 @@ impl View {
         let area = parent.unwrap_or(main.work_area);
         // Kept on the screen the middle is on.
         let (cx, cy) = (area.x + area.w / 2.0, area.y + area.h / 2.0);
-        let screen = monitors.iter().find(|m| m.work_area.contains(cx, cy)).unwrap_or(main);
+        let screen = monitors
+            .iter()
+            .find(|m| m.work_area.contains(cx, cy))
+            .unwrap_or(main);
         let at = middle(area, outer(window), screen.work_area);
         let (monitors, primary) = (window.available_monitors(), window.primary_monitor());
         platform::move_window(window, screens::position_at(monitors, primary, at), false);
@@ -898,7 +918,9 @@ impl View {
     /// Tells the interface where the window is; returns whether that changed for an interface
     /// that reads it.
     pub(super) fn sync_position(&mut self) -> bool {
-        let position = self.window().and_then(|window| screens::position_of(window));
+        let position = self
+            .window()
+            .and_then(|window| screens::position_of(window));
         let changed = position != self.ctx.window_position;
         self.ctx.set_window_position(position);
         changed && self.ctx.position_read.get()
@@ -919,8 +941,10 @@ impl View {
 
     /// Tells the interface whether the window is maximized, which comes with a resize.
     pub(super) fn sync_maximized(&mut self) {
-        let maximized =
-            !MOBILE && self.window().is_some_and(|window| platform::is_maximized(window));
+        let maximized = !MOBILE
+            && self
+                .window()
+                .is_some_and(|window| platform::is_maximized(window));
         self.ctx.set_window_maximized(maximized);
     }
 
@@ -936,6 +960,9 @@ impl View {
             platform::set_sizing_frame(window, !self.decorations);
         }
         window.set_decorations(self.decorations);
+        if let Some(surface) = &mut self.surface {
+            surface.renderer.resize();
+        }
         if self.options.integrated_title_bar {
             self.sync_insets();
         }
@@ -957,7 +984,10 @@ impl View {
     /// their own cursor. Returns whether it is on one: the interface then has no pointer.
     fn track_edge(&mut self, at: Option<(f32, f32)>) -> bool {
         let at = at.filter(|_| self.resizes_by_edges());
-        let Some(window) = self.window().filter(|_| at.is_some() || self.edge.is_some()).cloned()
+        let Some(window) = self
+            .window()
+            .filter(|_| at.is_some() || self.edge.is_some())
+            .cloned()
         else {
             return false;
         };
@@ -1095,15 +1125,15 @@ impl View {
         #[cfg(target_os = "android")]
         let sides = platform::android::insets().map(|s| s.map(i64::from));
         #[cfg(not(target_os = "android"))]
-        let sides = (window.inner_position().ok()).zip(window.outer_position().ok()).map(
-            |(inner, outer)| {
+        let sides = (window.inner_position().ok())
+            .zip(window.outer_position().ok())
+            .map(|(inner, outer)| {
                 let (size, full) = (window.inner_size(), window.outer_size());
                 let (left, top) = (i64::from(inner.x - outer.x), i64::from(inner.y - outer.y));
                 let right = i64::from(full.width) - i64::from(size.width) - left;
                 let bottom = i64::from(full.height) - i64::from(size.height) - top;
                 [left, top, right, bottom]
-            },
-        );
+            });
         let Some([left, top, right, bottom]) = sides else {
             return changed;
         };
@@ -1345,7 +1375,9 @@ impl View {
                 let (x, y) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => {
                         // A page keeps an eighth of the last in view, as browsers do.
-                        let size = self.window().map(|w| w.inner_size().to_logical::<f32>(scale));
+                        let size = self
+                            .window()
+                            .map(|w| w.inner_size().to_logical::<f32>(scale));
                         let size = size.map_or((0.0, 0.0), |s| (s.width, s.height));
                         let page = (size.0 * 0.875, size.1 * 0.875);
                         let (char, line) = self.text_unit();
@@ -1648,14 +1680,20 @@ impl View {
 /// Where a window of `size` goes to be in the middle of `area`, with its top left corner kept in
 /// `within` and as much of the rest as fits.
 fn middle(area: Rect, (w, h): (f32, f32), within: Rect) -> (f32, f32) {
-    let x = (area.x + (area.w - w) / 2.0).min(within.right() - w).max(within.x);
-    let y = (area.y + (area.h - h) / 2.0).min(within.bottom() - h).max(within.y);
+    let x = (area.x + (area.w - w) / 2.0)
+        .min(within.right() - w)
+        .max(within.x);
+    let y = (area.y + (area.h - h) / 2.0)
+        .min(within.bottom() - h)
+        .max(within.y);
     (x, y)
 }
 
 /// A late answer can arrive after another window took the same name and opened the same dialog.
 fn finish_file_dialog(pending: &mut Option<Arc<Id>>, request: &Arc<Id>) -> Option<Id> {
-    pending.take_if(|current| Arc::ptr_eq(current, request)).map(|id| *id)
+    pending
+        .take_if(|current| Arc::ptr_eq(current, request))
+        .map(|id| *id)
 }
 
 /// Time between frames at a refresh rate in millihertz. Windows reports 0 or 1 Hz for the

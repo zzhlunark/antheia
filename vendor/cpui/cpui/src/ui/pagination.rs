@@ -123,7 +123,8 @@ impl Widget for Pagination<'_> {
             if simple {
                 let (first, last) = (current == 0, current + 1 >= pages);
                 let before = previous(ui, locale, first);
-                ui.text(format_args!("{} / {}", current + 1, pages)).text_sm();
+                ui.text(format_args!("{} / {}", current + 1, pages))
+                    .text_sm();
                 let after = next(ui, locale, last);
                 // Transfer only once the new page has built the enabled destination.
                 if first && ui.ctx.focus == Some(before.id) {

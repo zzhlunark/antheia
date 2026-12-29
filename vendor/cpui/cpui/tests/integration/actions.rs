@@ -261,7 +261,9 @@ fn trigger_reports_the_action_within_the_same_frame() {
 fn key_for_gives_the_first_key_of_this_platform() {
     let harness = editor(Editor::default());
     assert_eq!(harness.app.save_key, Some(Shortcut::command('s')));
-    let keymap = Keymap::new().bind("cmd-,", Command::Save).bind("ctrl-alt-s", Command::Save);
+    let keymap = Keymap::new()
+        .bind("cmd-,", Command::Save)
+        .bind("ctrl-alt-s", Command::Save);
     let first = keymap.keys(Command::Save).next();
     if cfg!(target_vendor = "apple") {
         assert_eq!(first, Shortcut::parse("cmd-,"));
@@ -393,7 +395,9 @@ save = mod-s, mod-q, hyper-x
 
 #[test]
 fn a_later_binding_takes_the_key() {
-    let keymap = Keymap::new().with_overrides::<Command>("save = f2\nnext = f2").0;
+    let keymap = Keymap::new()
+        .with_overrides::<Command>("save = f2\nnext = f2")
+        .0;
     assert_eq!(keymap.keys(Command::Save).count(), 0);
     assert_eq!(keymap.keys(Command::Next).count(), 1);
 }

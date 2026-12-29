@@ -371,7 +371,10 @@ impl Icons {
             return true;
         }
         let name = icon.name().to_lowercase();
-        let chinese = CHINESE.iter().find(|(i, _)| *i == icon).map_or("", |(_, words)| words);
+        let chinese = CHINESE
+            .iter()
+            .find(|(i, _)| *i == icon)
+            .map_or("", |(_, words)| words);
         let category = icon.category();
         let group = category.name().to_lowercase();
         query.split_whitespace().all(|term| {
@@ -451,7 +454,9 @@ impl App for Icons {
             ui.column().w_fill().h_fill().gap(16).children(|ui| {
                 self.toolbar(ui, nav, wide);
                 let shown = self.shown();
-                ui.scroll().fill().children(|ui| self.results(ui, &shown, size));
+                ui.scroll()
+                    .fill()
+                    .children(|ui| self.results(ui, &shown, size));
             });
         });
     }
@@ -470,16 +475,21 @@ impl Icons {
 
     /// Every category with the number of icons that match the search.
     fn categories(&mut self, ui: &mut Ui<'_>) {
-        let matching: Vec<IconName> =
-            IconName::ALL.iter().copied().filter(|&icon| self.matches(icon)).collect();
+        let matching: Vec<IconName> = IconName::ALL
+            .iter()
+            .copied()
+            .filter(|&icon| self.matches(icon))
+            .collect();
         let all = if self.chinese { "全部" } else { "All" };
         ui.scroll().w(200).h_fill().children(|ui| {
             ui.column().w_fill().gap(2).children(|ui| {
-                ui.sidebar_item(&mut self.category, None, all).badge(matching.len());
+                ui.sidebar_item(&mut self.category, None, all)
+                    .badge(matching.len());
                 for &category in IconCategory::ALL {
                     let count = matching.iter().filter(|i| i.category() == category).count();
                     let name = self.category_name(category);
-                    ui.sidebar_item(&mut self.category, Some(category), name).badge(count);
+                    ui.sidebar_item(&mut self.category, Some(category), name)
+                        .badge(count);
                 }
             });
         });
@@ -496,7 +506,9 @@ impl Icons {
             let all = if self.chinese { "全部" } else { "All" };
             let mut options = vec![(None, all.to_string())];
             options.extend(
-                IconCategory::ALL.iter().map(|&c| (Some(c), self.category_name(c).to_string())),
+                IconCategory::ALL
+                    .iter()
+                    .map(|&c| (Some(c), self.category_name(c).to_string())),
             );
             self.search(ui, placeholder);
             ui.row().w_fill().gap(12).items_center().children(|ui| {
@@ -525,12 +537,19 @@ impl Icons {
             });
             return;
         }
-        ui.column().w_fill().gap(28).pb(8).children(|ui| match self.category {
+        ui.column()
+            .w_fill()
+            .gap(28)
+            .pb(8)
+            .children(|ui| match self.category {
             Some(category) => ui.key(category, |ui| self.grid(ui, shown, size)),
             None => {
                 for &category in IconCategory::ALL {
-                    let icons: Vec<IconName> =
-                        shown.iter().copied().filter(|icon| icon.category() == category).collect();
+                        let icons: Vec<IconName> = shown
+                            .iter()
+                            .copied()
+                            .filter(|icon| icon.category() == category)
+                            .collect();
                     if !icons.is_empty() {
                         ui.key(category, |ui| self.section(ui, category, &icons, size));
                     }
@@ -568,7 +587,10 @@ impl Icons {
     /// A category's heading above its icons.
     fn section(&mut self, ui: &mut Ui<'_>, category: IconCategory, icons: &[IconName], size: f32) {
         ui.column().w_fill().gap(8).children(|ui| {
-            ui.text(self.category_name(category)).text_sm().font_medium().muted();
+            ui.text(self.category_name(category))
+                .text_sm()
+                .font_medium()
+                .muted();
             self.grid(ui, icons, size);
         });
     }

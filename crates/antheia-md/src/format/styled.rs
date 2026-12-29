@@ -29,9 +29,30 @@ fn flag_of(mark: &str) -> Option<u16> {
 /// 一种格式在原文里可能的写法：（开，闭）。
 fn tokens(flag: u16) -> &'static [(&'static str, &'static str)] {
     match flag {
-        Style::STRONG => &[("**", "**"), ("__", "__"), ("<strong>", "</strong>"), ("<b>", "</b>"), ("<STRONG>", "</STRONG>"), ("<B>", "</B>")],
-        Style::EMPHASIS => &[("*", "*"), ("_", "_"), ("<em>", "</em>"), ("<i>", "</i>"), ("<EM>", "</EM>"), ("<I>", "</I>")],
-        _ => &[("~~", "~~"), ("~", "~"), ("<del>", "</del>"), ("<s>", "</s>"), ("<DEL>", "</DEL>"), ("<S>", "</S>")],
+        Style::STRONG => &[
+            ("**", "**"),
+            ("__", "__"),
+            ("<strong>", "</strong>"),
+            ("<b>", "</b>"),
+            ("<STRONG>", "</STRONG>"),
+            ("<B>", "</B>"),
+        ],
+        Style::EMPHASIS => &[
+            ("*", "*"),
+            ("_", "_"),
+            ("<em>", "</em>"),
+            ("<i>", "</i>"),
+            ("<EM>", "</EM>"),
+            ("<I>", "</I>"),
+        ],
+        _ => &[
+            ("~~", "~~"),
+            ("~", "~"),
+            ("<del>", "</del>"),
+            ("<s>", "</s>"),
+            ("<DEL>", "</DEL>"),
+            ("<S>", "</S>"),
+        ],
     }
 }
 
@@ -40,7 +61,9 @@ fn inlines<'a>(blocks: &'a [Block], out: &mut Vec<&'a Inline>) {
         match b {
             Block::Paragraph(i) | Block::Heading(_, i) => out.push(i),
             Block::Quote(_, bs) | Block::Footnote(_, bs) => inlines(bs, out),
-            Block::Details { summary, blocks, .. } => {
+            Block::Details {
+                summary, blocks, ..
+            } => {
                 out.push(summary);
                 inlines(blocks, out);
             }
@@ -64,10 +87,16 @@ fn glyphs(line: &str) -> Vec<Glyph> {
                 run += 1;
             }
             let flags = inline.runs.get(run).map_or(0, |r| r.style.flags);
-            let Some(s) = inline.map.char_source(t) else { continue };
+            let Some(s) = inline.map.char_source(t) else {
+                continue;
+            };
             let s = inline.source + s;
             if line.get(s..s + ch.len_utf8()) == Some(ch.encode_utf8(&mut [0; 4])) {
-                out.push(Glyph { ch, src: s..s + ch.len_utf8(), flags });
+                out.push(Glyph {
+                    ch,
+                    src: s..s + ch.len_utf8(),
+                    flags,
+                });
             }
         }
     }
@@ -109,7 +138,11 @@ fn runs(on: &[bool]) -> Vec<Range<usize>> {
 
 /// 去掉第 `run` 段字外面那一对标记（在它前后的空隙里找，校验通过的第一种）。
 fn strip(line: &str, gs: &[Glyph], flag: u16, run: Range<usize>) -> Option<(String, Vec<Glyph>)> {
-    let lo = if run.start == 0 { 0 } else { gs[run.start - 1].src.end };
+    let lo = if run.start == 0 {
+        0
+    } else {
+        gs[run.start - 1].src.end
+    };
     let hi = gs.get(run.end).map_or(line.len(), |g| g.src.start);
     let (open_gap, close_gap) = (lo..gs[run.start].src.start, gs[run.end - 1].src.end..hi);
     let mut want: Vec<bool> = gs.iter().map(|g| g.flags & flag != 0).collect();
@@ -131,10 +164,23 @@ fn strip(line: &str, gs: &[Glyph], flag: u16, run: Range<usize>) -> Option<(Stri
 }
 
 /// 给第 `run` 段字加上 `mark`（在前后空隙里挑校验通过的位置，先试紧贴文字的）。
-fn wrap(line: &str, gs: &[Glyph], flag: u16, mark: &str, run: Range<usize>, want: &[bool]) -> Option<(String, Vec<Glyph>)> {
-    let lo = if run.start == 0 { 0 } else { gs[run.start - 1].src.end };
+fn wrap(
+    line: &str,
+    gs: &[Glyph],
+    flag: u16,
+    mark: &str,
+    run: Range<usize>,
+    want: &[bool],
+) -> Option<(String, Vec<Glyph>)> {
+    let lo = if run.start == 0 {
+        0
+    } else {
+        gs[run.start - 1].src.end
+    };
     let hi = gs.get(run.end).map_or(line.len(), |g| g.src.start);
-    let opens: Vec<usize> = boundaries(line, lo..gs[run.start].src.start).rev().collect();
+    let opens: Vec<usize> = boundaries(line, lo..gs[run.start].src.start)
+        .rev()
+        .collect();
     let closes: Vec<usize> = boundaries(line, gs[run.end - 1].src.end..hi).collect();
     for &a in &opens {
         for &b in &closes {
@@ -167,7 +213,12 @@ pub(super) fn toggle(line: &str, sel: Range<usize>, mark: &str) -> Option<Toggle
     let target = if cov.is_empty() {
         // 光标在一段粗体中间：去掉这一段（两端的位置交给按原文的切换）。
         let i = gs.partition_point(|g| g.src.end <= sel.start);
-        let inside = i > 0 && i < gs.len() && on[i - 1] && on[i] && gs[i - 1].src.end == sel.start && gs[i].src.start == sel.start;
+        let inside = i > 0
+            && i < gs.len()
+            && on[i - 1]
+            && on[i]
+            && gs[i - 1].src.end == sel.start
+            && gs[i].src.start == sel.start;
         if !inside {
             return None;
         }
@@ -175,13 +226,19 @@ pub(super) fn toggle(line: &str, sel: Range<usize>, mark: &str) -> Option<Toggle
         want[r.clone()].iter_mut().for_each(|w| *w = false);
         r
     } else {
-        let all = gs[cov.clone()].iter().zip(&on[cov.clone()]).all(|(g, &f)| f || g.ch.is_whitespace());
+        let all = gs[cov.clone()]
+            .iter()
+            .zip(&on[cov.clone()])
+            .all(|(g, &f)| f || g.ch.is_whitespace());
         if all {
             want[cov.clone()].iter_mut().for_each(|w| *w = false);
         } else {
             // 两端的空白留在标记外面。
             let a = (cov.start..cov.end).find(|&i| !gs[i].ch.is_whitespace())?;
-            let b = (cov.start..cov.end).rev().find(|&i| !gs[i].ch.is_whitespace())? + 1;
+            let b = (cov.start..cov.end)
+                .rev()
+                .find(|&i| !gs[i].ch.is_whitespace())?
+                + 1;
             want[a..b].iter_mut().for_each(|w| *w = true);
         }
         cov.clone()
@@ -195,10 +252,24 @@ pub(super) fn toggle(line: &str, sel: Range<usize>, mark: &str) -> Option<Toggle
     for r in touched.iter().rev() {
         (text, cur) = strip(&text, &cur, flag, r.clone())?;
     }
-    let lo = touched.iter().map(|r| r.start).chain([target.start]).min().unwrap_or(0);
-    let hi = touched.iter().map(|r| r.end).chain([target.end]).max().unwrap_or(0);
+    let lo = touched
+        .iter()
+        .map(|r| r.start)
+        .chain([target.start])
+        .min()
+        .unwrap_or(0);
+    let hi = touched
+        .iter()
+        .map(|r| r.end)
+        .chain([target.end])
+        .max()
+        .unwrap_or(0);
     let mut state: Vec<bool> = cur.iter().map(|g| g.flags & flag != 0).collect();
-    for r in runs(&want).into_iter().filter(|r| r.start < hi && lo < r.end).rev() {
+    for r in runs(&want)
+        .into_iter()
+        .filter(|r| r.start < hi && lo < r.end)
+        .rev()
+    {
         state[r.clone()].iter_mut().for_each(|w| *w = true);
         (text, cur) = wrap(&text, &cur, flag, mark, r, &state)?;
     }
@@ -208,16 +279,41 @@ pub(super) fn toggle(line: &str, sel: Range<usize>, mark: &str) -> Option<Toggle
         let at = cur.get(i).map_or(text.len(), |g| g.src.start);
         at..at
     } else {
-        let a = (cov.start..cov.end).find(|&i| !gs[i].ch.is_whitespace()).unwrap_or(cov.start);
-        let b = (cov.start..cov.end).rev().find(|&i| !gs[i].ch.is_whitespace()).map_or(cov.end, |i| i + 1);
+        let a = (cov.start..cov.end)
+            .find(|&i| !gs[i].ch.is_whitespace())
+            .unwrap_or(cov.start);
+        let b = (cov.start..cov.end)
+            .rev()
+            .find(|&i| !gs[i].ch.is_whitespace())
+            .map_or(cov.end, |i| i + 1);
         cur[a].src.start..cur[b - 1].src.end
     };
-    let p = line.bytes().zip(text.bytes()).take_while(|(x, y)| x == y).count();
-    let p = (0..=p).rev().find(|&i| line.is_char_boundary(i) && text.is_char_boundary(i)).unwrap_or(0);
+    let p = line
+        .bytes()
+        .zip(text.bytes())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let p = (0..=p)
+        .rev()
+        .find(|&i| line.is_char_boundary(i) && text.is_char_boundary(i))
+        .unwrap_or(0);
     let max_s = line.len().min(text.len()) - p;
-    let s = line.bytes().rev().zip(text.bytes().rev()).take(max_s).take_while(|(x, y)| x == y).count();
-    let s = (0..=s).rev().find(|&i| line.is_char_boundary(line.len() - i) && text.is_char_boundary(text.len() - i)).unwrap_or(0);
-    Some(Toggle { range: p..line.len() - s, text: text[p..text.len() - s].to_owned(), select })
+    let s = line
+        .bytes()
+        .rev()
+        .zip(text.bytes().rev())
+        .take(max_s)
+        .take_while(|(x, y)| x == y)
+        .count();
+    let s = (0..=s)
+        .rev()
+        .find(|&i| line.is_char_boundary(line.len() - i) && text.is_char_boundary(text.len() - i))
+        .unwrap_or(0);
+    Some(Toggle {
+        range: p..line.len() - s,
+        text: text[p..text.len() - s].to_owned(),
+        select,
+    })
 }
 
 /// 选区里看得见的字是否全有 `mark` 这种格式。
@@ -237,4 +333,3 @@ pub(super) fn active(line: &str, sel: Range<usize>, mark: &str) -> Option<bool> 
     }
     Some(any)
 }
-

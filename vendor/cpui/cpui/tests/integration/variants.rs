@@ -160,7 +160,12 @@ fn a_range_slider_moves_the_nearer_thumb_and_keeps_them_in_order() {
     assert_eq!(thumbs(&harness), [(20.0, 0.0, 80.0), (80.0, 20.0, 100.0)]);
     let band = harness.get(Role::Slider, "Minimum").rect();
     assert_eq!((band.h, harness.only(Role::Group).rect().h), (40.0, 40.0));
-    assert!(harness.all(Role::Slider).iter().all(|thumb| thumb.node.is_disabled()));
+    assert!(
+        harness
+            .all(Role::Slider)
+            .iter()
+            .all(|thumb| thumb.node.is_disabled())
+    );
     harness.click_at((band.x + 68.0, band.y + 2.0));
     assert_eq!(
         (harness.app.low, harness.app.high, harness.app.row_clicks),
@@ -296,7 +301,12 @@ fn sidebar_items_are_links_not_tabs() {
     let inbox = harness.get(Role::Link, "Inbox").node;
     assert!(inbox.supports_action(Action::Click) && inbox.supports_action(Action::Focus));
     assert!(inbox.children().is_empty(), "the link speaks for its text");
-    assert!(!harness.get(Role::Link, "Spam").node.supports_action(Action::Click));
+    assert!(
+        !harness
+            .get(Role::Link, "Spam")
+            .node
+            .supports_action(Action::Click)
+    );
 }
 
 #[derive(Default)]
@@ -309,7 +319,11 @@ struct Composer {
 impl App for Composer {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().w(200).p(8).bordered().children(|ui| {
-            let input = ui.textarea(&mut self.message).multiline(2).w_fill().unframed();
+            let input = ui
+                .textarea(&mut self.message)
+                .multiline(2)
+                .w_fill()
+                .unframed();
             let input = input.response();
             self.input = input.rect();
             self.caret = ui.text_selection(&input).map(|s| s.caret_rect);

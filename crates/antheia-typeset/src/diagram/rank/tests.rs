@@ -131,13 +131,23 @@ fn random_flowcharts_keep_subgraph_boxes_apart() {
 #[test]
 fn back_edges_go_around_the_side() {
     for dir in ["LR", "TD"] {
-        let (f, plan) = plan(&format!("flowchart {dir}\n A --> B\n B --> C{{天气}}\n C --> D\n C --> E\n E -->|再看| C\n"));
+        let (f, plan) = plan(&format!(
+            "flowchart {dir}\n A --> B\n B --> C{{天气}}\n C --> D\n C --> E\n E -->|再看| C\n"
+        ));
         let k = f.edges.len() - 1;
         let route = plan.routes[k].as_ref().unwrap();
         assert!(route.around, "{dir}: E --> C 应绕到侧面");
         let half = if dir == "LR" { 12.0 } else { 30.0 };
-        let right = plan.centers.iter().map(|c| c.0 + half).fold(f32::MIN, f32::max);
-        assert!(route.points[1..3].iter().all(|p| p.0 > right), "{dir}: {:?}", route.points);
+        let right = plan
+            .centers
+            .iter()
+            .map(|c| c.0 + half)
+            .fold(f32::MIN, f32::max);
+        assert!(
+            route.points[1..3].iter().all(|p| p.0 > right),
+            "{dir}: {:?}",
+            route.points
+        );
         assert!(plan.cross >= route.points[1].0, "{dir}: 图要包住绕行的线");
     }
 }

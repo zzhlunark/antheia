@@ -28,8 +28,13 @@ pub(super) fn connect() -> Option<UnixStream> {
     bus.set_read_timeout(Some(HANDSHAKE)).ok()?;
     bus.set_write_timeout(Some(HANDSHAKE)).ok()?;
     // Auth: a zero byte, then the decimal user id in hex.
-    let id: String = uid.to_string().bytes().map(|b| format!("{b:02x}")).collect();
-    bus.write_all(format!("\0AUTH EXTERNAL {id}\r\n").as_bytes()).ok()?;
+    let id: String = uid
+        .to_string()
+        .bytes()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    bus.write_all(format!("\0AUTH EXTERNAL {id}\r\n").as_bytes())
+        .ok()?;
     let mut reply = Vec::new();
     let mut byte = [0];
     while !reply.ends_with(b"\r\n") && reply.len() < 256 {
@@ -71,7 +76,9 @@ pub(super) fn unescape(value: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok());
         match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
             Some(byte) if bytes[i] == b'%' => {
                 out.push(byte);
@@ -236,7 +243,9 @@ pub(super) fn hello(bus: &mut UnixStream) -> Option<String> {
         let message = Message::read(bus)?;
         if message.reply_to == Some(1) {
             let name = Body::new(&message.body, message.big).string();
-            return name.filter(|_| message.kind == Kind::Return).map(str::to_owned);
+            return name
+                .filter(|_| message.kind == Kind::Return)
+                .map(str::to_owned);
         }
     }
 }
@@ -407,7 +416,10 @@ impl<'a> Body<'a> {
     pub(super) fn array(&mut self, alignment: usize) -> Option<usize> {
         let length = self.u32()? as usize;
         self.align(alignment);
-        let end = self.at.checked_add(length).filter(|&end| end <= self.bytes.len())?;
+        let end = self
+            .at
+            .checked_add(length)
+            .filter(|&end| end <= self.bytes.len())?;
         Some(end)
     }
 

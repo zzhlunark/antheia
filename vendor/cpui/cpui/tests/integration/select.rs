@@ -28,7 +28,10 @@ impl App for Thousand {
 
 fn listed(harness: &Harness<Thousand>) -> Vec<String> {
     let options = harness.all(Role::ListBoxOption);
-    options.iter().filter_map(|option| option.name().map(str::to_owned)).collect()
+    options
+        .iter()
+        .filter_map(|option| option.name().map(str::to_owned))
+        .collect()
 }
 
 #[test]
@@ -161,8 +164,10 @@ impl App for Locked {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let all = [(0, "甲"), (1, "乙"), (2, "丙")];
         ui.select(&mut self.pick, &all).disabled_options(&[1]);
-        ui.tabs(&mut self.tab, &[(0, "一"), (1, "二"), (2, "三")]).disabled_tabs(&[1]);
-        ui.multi_combobox(&mut self.roles, &all).disabled_options(&[1]);
+        ui.tabs(&mut self.tab, &[(0, "一"), (1, "二"), (2, "三")])
+            .disabled_tabs(&[1]);
+        ui.multi_combobox(&mut self.roles, &all)
+            .disabled_options(&[1]);
     }
 }
 

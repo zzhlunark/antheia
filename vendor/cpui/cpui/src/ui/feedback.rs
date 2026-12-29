@@ -469,7 +469,9 @@ impl<'a> Ui<'a> {
     }
 
     pub(super) fn spinner_leaf(&mut self, size: f32, color: Color) {
-        let elapsed = (self.ctx.now()).saturating_duration_since(self.ctx.epoch).as_secs_f32();
+        let elapsed = (self.ctx.now())
+            .saturating_duration_since(self.ctx.epoch)
+            .as_secs_f32();
         let head = (elapsed * TURNS_PER_SECOND * SPOKES as f32).floor() as usize % SPOKES;
         self.canvas(size, size).decoration().paint(|p| {
             let c = size / 2.0;
@@ -560,7 +562,13 @@ impl Widget for Kbd {
         let t = ui.ctx.theme;
         // A soft cap as tall as a line of small text, and at least as wide: one key is square.
         let cap = t.font_size_sm + 8.0;
-        let style = Style::row().h(cap).min_w(cap).px(5).center().bg(t.muted).rounded(t.radius_sm);
+        let style = Style::row()
+            .h(cap)
+            .min_w(cap)
+            .px(5)
+            .center()
+            .bg(t.muted)
+            .rounded(t.radius_sm);
         let node = ui.open(style, Content::Box);
         ui.decoration(id, node);
         ui.nested(id, |ui| {
@@ -682,17 +690,28 @@ impl<'a> Empty<'_, 'a> {
             ui.container(inner).children(|ui| {
                 // The icon sits in a tile, as a picture of what is missing.
                 if let Some(icon) = icon {
-                    let tile = Style::row().w(40).h(40).center().rounded(t.radius_lg).bg(t.muted);
+                    let tile = Style::row()
+                        .w(40)
+                        .h(40)
+                        .center()
+                        .rounded(t.radius_lg)
+                        .bg(t.muted);
                     ui.container(tile).children(|ui| {
                         ui.icon_slot(&icon, 22.0, t.foreground);
                     });
                     ui.container(Style::default().h(t.spacing * 2.0));
                 }
-                let title = ui.text_from(title).text_px(t.font_size_heading).font_medium();
+                let title = ui
+                    .text_from(title)
+                    .text_px(t.font_size_heading)
+                    .font_medium();
                 title.text_align(Align::Center);
                 if let Some(text) = description {
                     ui.container(Style::default().h(t.spacing * 0.75));
-                    ui.text_from(text).text_sm().muted().text_align(Align::Center);
+                    ui.text_from(text)
+                        .text_sm()
+                        .muted()
+                        .text_align(Align::Center);
                 }
                 if actions {
                     ui.container(Style::default().h(t.spacing * 3.0));

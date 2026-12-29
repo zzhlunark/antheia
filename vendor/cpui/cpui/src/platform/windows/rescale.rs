@@ -62,7 +62,9 @@ unsafe extern "system" fn subclass(
         WM_WINDOWPOSCHANGING => {
             // SAFETY: `lparam` is the position and size this message proposes.
             let pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
-            let suggested = SUGGESTED.get().filter(|&(window, _)| window == hwnd as usize);
+            let suggested = SUGGESTED
+                .get()
+                .filter(|&(window, _)| window == hwnd as usize);
             if let Some((_, r)) = suggested.filter(|_| pos.flags & SWP_NOSIZE == 0) {
                 SUGGESTED.set(None);
                 (pos.x, pos.y) = (r.left, r.top);

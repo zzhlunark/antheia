@@ -46,32 +46,57 @@ pub(crate) fn live_leaf(parsed: &Markdown, buffer: &Buffer, caret: usize) -> Opt
     // 空的列表项（这一行只有序号、`>`）：没有要露出的原文，整块照排好的样子显示。
     let here = buffer.slice(line_start..line_end);
     let frame = crate::stops::frame_len(&here);
-    if frame > 0 && here[frame..].trim().is_empty() && !parsed.leaves.iter().any(|l| (line_start..=line_end).contains(&l.range.start)) {
+    if frame > 0
+        && here[frame..].trim().is_empty()
+        && !parsed
+            .leaves
+            .iter()
+            .any(|l| (line_start..=line_end).contains(&l.range.start))
+    {
         return None;
     }
     let block_of = |at: usize| {
-        parsed.ranges.iter().rposition(|r| r.start <= at && at < r.end.max(r.start + 1))
+        parsed
+            .ranges
+            .iter()
+            .rposition(|r| r.start <= at && at < r.end.max(r.start + 1))
     };
     // 叶子块的终点，含同一行末尾的空格。
     let tail = |p: &Range<usize>| {
         let open = p.end > p.start && p.end <= len && rope.byte(p.end - 1) != b'\n';
         let spaces = if p.end < len {
-            rope.bytes_at(p.end).take_while(|b| matches!(b, b' ' | b'\t')).count()
+            rope.bytes_at(p.end)
+                .take_while(|b| matches!(b, b' ' | b'\t'))
+                .count()
         } else {
             0
         };
         // 以换行结尾的块（分隔线、代码块）：下一行的行首已经不是它了。
-        if open { p.end + spaces } else { p.end.saturating_sub(1).max(p.start) }
+        if open {
+            p.end + spaces
+        } else {
+            p.end.saturating_sub(1).max(p.start)
+        }
     };
     let current = |r: &Range<usize>| r.start.min(len)..r.end.min(len).max(r.start.min(len));
-    let prev = i.checked_sub(1).map(|k| &parsed.leaves[k]).map(|l| (l, current(&l.range)));
+    let prev = i
+        .checked_sub(1)
+        .map(|k| &parsed.leaves[k])
+        .map(|l| (l, current(&l.range)));
     let next = parsed.leaves.get(i).map(|l| (l, current(&l.range)));
     let (kind, found, leaf, gap) = match (prev, next) {
         (Some((l, p)), _) if caret <= tail(&p) => (l, p.clone(), p.start..tail(&p), false),
         // 光标在块的标记上（`>`、`[!NOTE]`、列表序号），尚未到第一个叶子块。
-        (_, Some((l, n))) if block_of(n.start).is_some() && block_of(n.start) == block_of(caret) => {
+        (_, Some((l, n)))
+            if block_of(n.start).is_some() && block_of(n.start) == block_of(caret) =>
+        {
             // 从这一行的内容起点算起，外框（序号、`>`）不进原文显示。
-            (l, n.clone(), (line_start + frame).min(n.start)..n.end, false)
+            (
+                l,
+                n.clone(),
+                (line_start + frame).min(n.start)..n.end,
+                false,
+            )
         }
         // 光标在叶子块之后的空行上：范围延伸到光标所在行。
         (Some((l, p)), _) => (l, p.clone(), p.start..line_end, true),
@@ -91,5 +116,15 @@ pub(crate) fn live_leaf(parsed: &Markdown, buffer: &Buffer, caret: usize) -> Opt
     let last = rope.byte_to_line(leaf.end.min(len));
     let edge = (!prose && !table && (line <= rope.byte_to_line(leaf.start) || line + 1 >= last))
         .then_some(line);
-    Some(LiveLeaf { block, range, leaf, parsed_end: found.end, prose, table, blank, at: caret, edge })
+    Some(LiveLeaf {
+        block,
+        range,
+        leaf,
+        parsed_end: found.end,
+        prose,
+        table,
+        blank,
+        at: caret,
+        edge,
+    })
 }

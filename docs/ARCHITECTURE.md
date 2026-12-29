@@ -42,9 +42,9 @@
 
 窗口和编辑操作跨平台共用。系统剪贴板、文件打开方式、时区和回收站由 `antheia-app/src/platform` 与 `antheia-io` 按目标系统接入；Linux 窗口可原生运行在 Wayland 或 X11，剪贴板目前使用 X11 CLIPBOARD，在 Wayland 下经 XWayland。
 
-CPUI 在 CPU 上完成文字整形、字形光栅化和像素合成。Windows 不透明窗口可通过 DXGI flip-model swap chain 提交已绘制帧，透明窗口使用分层窗口路径，初始化或呈现失败时回退到 softbuffer。
+CPUI 在 CPU 上完成文字整形、字形光栅化和像素合成。Windows 不透明窗口经 softbuffer 呈现，透明窗口使用分层窗口路径。
 
-另有几层各管一件事：**antheia-theme** 是设计令牌（颜色、尺寸、动效），**antheia-io** 处理编码、换行、原子写和文件监视，**antheia-media** 读取和解码图片，**antheia-export** 用同一套解析和排版生成 HTML 与 PDF。
+另有几层各管一件事：**antheia-theme** 是设计令牌（颜色、尺寸、动效），**antheia-io** 处理编码、换行、原子写和文件监视，**antheia-media** 读取和解码图片，**antheia-export** 用同一套解析和排版生成 HTML 与 PDF，**antheia-card** 把选中的文字排成金句卡（中文禁则断行、字号自适应），经 SVG 由 resvg 出 PNG。
 
 `scripts/check-boundaries.sh` 通过 Cargo metadata 检查 crate 依赖方向，并扫描源码检查 cpui、纯内存层文件访问与 500 行约束。允许依赖表和源码检查位于 `scripts/check-boundaries.py`。
 
@@ -62,7 +62,7 @@ CPUI 在 CPU 上完成文字整形、字形光栅化和像素合成。Windows �
 
 - 位置一律用 UTF-8 字节偏移，只在输入法接口处换成 UTF-16。
 - 内存里只有 LF。原来的编码和换行方式在读文件时记下，写文件时还原。
-- 保存调用原子写；应用通过文件监视定时检查外部修改，并在冲突时交给用户处理。
+- 保存调用原子写；打开的文件与侧栏目录共用一个文件监视服务（一个系统监视器、一条线程、事件去抖），应用定时取外部修改，并在冲突时交给用户处理。
 - 输入法回车上屏的文字原样保留，不做任何自动格式。
 - 颜色只取主题里的令牌，动效只取 `antheia_theme::motion`，详见 [设计规范](DESIGN.md)。
 

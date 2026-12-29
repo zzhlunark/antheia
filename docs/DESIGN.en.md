@@ -26,7 +26,11 @@ Tokens are defined in `antheia-theme`. Interface code refers to them and never w
 
 **Sizes.** Regular controls are 30 high, small controls and list rows 26; interface text is 13, secondary text 12.
 
-**Fonts.** The program ships no fonts. Body text, English, code, math and the interface can each use a locally installed font, with missing characters covered by the font fallback chain. The appearance settings show a weight picker when the system finds multiple weights. Variable fonts expose an adjustable weight range, and layout uses the same requested weight as rendering. Serif, sans-serif and math fonts all come from local installations. Settings also store separate script-font and weight selections. The script wordmark on the welcome page and in "About" is a prepared image, so it does not depend on any font.
+**Fonts.** The program uses installed fonts and a fallback chain for missing characters. Appearance settings group font rows under “Interface”, “Body” and “Cards”. Each row contains its label, a font dropdown and the available weight control. Interface has the interface font. Body has prose, English, code and math fonts. Cards has Chinese and English quote-card fonts. A weight picker appears for families with multiple weights, and variable fonts expose their adjustable weight range. Layout and rendering use the same fonts and weights. The wordmark on the welcome page and in “About” is a prepared image.
+
+**Quote cards.** Chinese and English fonts each have a searchable dropdown. Their initial selections follow the card fonts in settings. Empty card settings inherit the matching body-language fonts and weights. Font choices made inside a card are restored the next time it opens. Choosing “Default” resumes following settings. Chinese and Latin characters use their respective fonts consistently for live previews, wrapping, source lines and PNG export. Narrow windows stack the preview above the controls, and wide windows place them side by side. Legacy Song and script choices and script-font settings migrate to the Chinese card font.
+
+**Divider selection.** The preview, radio dot, name and padding of each appearance-setting style card select that divider when clicked. The selected border and radio dot use the accent color.
 
 **Icons.** Lucide line icons, single color, following the text color. Every icon comes from the icon table in `shell/look.rs`.
 

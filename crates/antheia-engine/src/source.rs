@@ -27,7 +27,11 @@ pub(crate) fn chunks(text: &str) -> Vec<std::ops::Range<usize>> {
         }
         match (fence, mark) {
             (None, Some(m)) if opens => fence = Some(m),
-            (Some(open), Some(m)) if m == open && lead.trim_end().trim_start_matches(m).is_empty() => fence = None,
+            (Some(open), Some(m))
+                if m == open && lead.trim_end().trim_start_matches(m).is_empty() =>
+            {
+                fence = None
+            }
             _ => {}
         }
         prev_blank = blank;
@@ -37,10 +41,17 @@ pub(crate) fn chunks(text: &str) -> Vec<std::ops::Range<usize>> {
     out
 }
 
-pub(crate) fn lay_out_source(input: &LayoutInput<'_>, measure: &mut dyn Measure, memo: &mut Memo, old: Option<&Laid>) -> Laid {
+pub(crate) fn lay_out_source(
+    input: &LayoutInput<'_>,
+    measure: &mut dyn Measure,
+    memo: &mut Memo,
+    old: Option<&Laid>,
+) -> Laid {
     let key = input.key;
-    let reuse: HashMap<u64, Arc<LaidBlock>> =
-        old.filter(|o| o.key == key).map(|o| o.blocks.iter().cloned().collect()).unwrap_or_default();
+    let reuse: HashMap<u64, Arc<LaidBlock>> = old
+        .filter(|o| o.key == key)
+        .map(|o| o.blocks.iter().cloned().collect())
+        .unwrap_or_default();
     memo.prepare(memo_key(|h| {
         for v in [key.width, key.base] {
             v.to_bits().hash(h);
@@ -78,6 +89,7 @@ pub(crate) fn lay_out_source(input: &LayoutInput<'_>, measure: &mut dyn Measure,
         repeat: 0,
         toggles: HashMap::new(),
         bleed: (0.0, 0.0),
+        rule: 0,
     };
     let text = input.buffer.text();
     let ranges = chunks(&text);
@@ -94,7 +106,14 @@ pub(crate) fn lay_out_source(input: &LayoutInput<'_>, measure: &mut dyn Measure,
                 cx.chars = 0;
                 cx.memo.take_touched();
                 let flow = cx.source_lines(chunk, key.width, &mut out.items);
-                Arc::new(LaidBlock::new(flow.height, out.items, out.anchors, cx.text.as_str().into(), cx.chars, cx.memo.take_touched()))
+                Arc::new(LaidBlock::new(
+                    flow.height,
+                    out.items,
+                    out.anchors,
+                    cx.text.as_str().into(),
+                    cx.chars,
+                    cx.memo.take_touched(),
+                ))
             }
         };
         starts.push(chars);
@@ -126,9 +145,18 @@ mod tests {
     fn chunks_split_after_blank_lines() {
         let t = "# a\nb\n\nc\n\n\nd";
         let c = super::chunks(t);
-        assert_eq!(c.iter().map(|r| &t[r.clone()]).collect::<Vec<_>>(), vec!["# a\nb\n", "c\n\n", "d"]);
+        assert_eq!(
+            c.iter().map(|r| &t[r.clone()]).collect::<Vec<_>>(),
+            vec!["# a\nb\n", "c\n\n", "d"]
+        );
         assert_eq!(super::chunks(""), vec![0..0]);
         let t = "```\na\n\nb\n```\n\nc";
-        assert_eq!(super::chunks(t).iter().map(|r| &t[r.clone()]).collect::<Vec<_>>(), vec!["```\na\n\nb\n```\n", "c"]);
+        assert_eq!(
+            super::chunks(t)
+                .iter()
+                .map(|r| &t[r.clone()])
+                .collect::<Vec<_>>(),
+            vec!["```\na\n\nb\n```\n", "c"]
+        );
     }
 }

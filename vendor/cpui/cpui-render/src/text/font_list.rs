@@ -4,9 +4,9 @@
 
 use std::sync::{OnceLock, PoisonError, RwLock};
 
-use skrifa::{Font, Tag};
 use skrifa::font::attribute::Style;
 use skrifa::raw::types::NameId;
+use skrifa::{Font, Tag};
 
 use super::font::{glyph, load, select};
 use super::font_path::{FontFile, normalize};
@@ -41,7 +41,7 @@ pub struct FontFamily {
     pub(crate) file: FontFile,
 }
 
-/// A face in an installed font family.
+/// antheia patch: a face in an installed font family, for weight selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontFace {
     /// The face's typographic subfamily name, such as Regular or SemiBold.
@@ -68,7 +68,8 @@ impl FontFamily {
         let face = face_info(font);
         if !self.faces.contains(&face) {
             self.faces.push(face);
-            self.faces.sort_by_key(|face| (face.weight, face.italic, face.name.clone()));
+            self.faces
+                .sort_by_key(|face| (face.weight, face.italic, face.name.clone()));
         }
         if let Some(range) = variable_weight(font) {
             match &mut self.variable_weight {
@@ -108,7 +109,10 @@ impl FontFamily {
     /// Whether `normalized` is this family's name or one of its aliases.
     fn matches(&self, normalized: &str) -> bool {
         normalize(&self.name) == normalized
-            || self.aliases.iter().any(|alias| normalize(alias) == normalized)
+            || self
+                .aliases
+                .iter()
+                .any(|alias| normalize(alias) == normalized)
     }
 }
 
@@ -202,7 +206,10 @@ fn list() -> Vec<FontFamily> {
         )
         .filter(|name| !name.starts_with('.'))
         .filter_map(|name| {
-            if let Some(found) = scanned.iter().find(|family| family.matches(&normalize(&name))) {
+            if let Some(found) = scanned
+                .iter()
+                .find(|family| family.matches(&normalize(&name)))
+            {
                 return Some(found.clone());
             }
             let file = exact_font(&name)?;

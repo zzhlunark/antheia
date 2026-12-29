@@ -680,7 +680,9 @@ impl Key {
     /// The key of a name in [`Shortcut::parse`], such as `left`, ignoring case.
     pub(crate) fn named(name: &str) -> Option<Key> {
         let mut names = KEY_NAMES.iter();
-        names.find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|&(_, key)| key)
+        names
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|&(_, key)| key)
     }
 }
 
@@ -936,7 +938,8 @@ impl Input {
                 end = i;
             }
         }
-        self.held_keys.extend(later.iter().map(|&(key, from)| (key, from - at)));
+        self.held_keys
+            .extend(later.iter().map(|&(key, from)| (key, from - at)));
         self.key_text.truncate(n + 1);
         self.held_text.push_str(&self.text[at..]);
         self.text.truncate(at);
@@ -976,19 +979,27 @@ impl Input {
 
     // Focus replay is delivered only to the keyboard handler, not to the app's event stream.
     pub(crate) fn widget_keys(&self) -> &[Key] {
-        self.held_focus.phase.for_widget(&self.keys, &self.held_focus.keys)
+        self.held_focus
+            .phase
+            .for_widget(&self.keys, &self.held_focus.keys)
     }
 
     pub(crate) fn widget_keys_mut(&mut self) -> &mut Vec<Key> {
-        self.held_focus.phase.for_widget(&mut self.keys, &mut self.held_focus.keys)
+        self.held_focus
+            .phase
+            .for_widget(&mut self.keys, &mut self.held_focus.keys)
     }
 
     pub(crate) fn widget_text(&self) -> &str {
-        self.held_focus.phase.for_widget(&self.text, &self.held_focus.text)
+        self.held_focus
+            .phase
+            .for_widget(&self.text, &self.held_focus.text)
     }
 
     pub(crate) fn widget_text_mut(&mut self) -> &mut String {
-        self.held_focus.phase.for_widget(&mut self.text, &mut self.held_focus.text)
+        self.held_focus
+            .phase
+            .for_widget(&mut self.text, &mut self.held_focus.text)
     }
 
     pub(crate) fn widget_pasted(&self) -> bool {

@@ -35,7 +35,9 @@ pub(crate) fn watch(changed: impl Fn() + Send + Sync + 'static) {
     if CHANGED.set(Box::new(changed)).is_err() {
         return;
     }
-    let _ = std::thread::Builder::new().name("cpui-screens".into()).spawn(follow);
+    let _ = std::thread::Builder::new()
+        .name("cpui-screens".into())
+        .spawn(follow);
 }
 
 fn follow() {

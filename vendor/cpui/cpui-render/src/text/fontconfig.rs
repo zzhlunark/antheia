@@ -164,8 +164,9 @@ pub(super) fn lookup(family: &str, bold: bool, italic: bool) -> Option<Match> {
     probe.config_substitute().ok()?;
     let probe = without_family(raw::families(&probe), PROBE);
     let added = families_added(&requested, &probe);
-    let installed =
-        added.iter().any(|name| is_generic(name) || names_family(&found.families, name));
+    let installed = added
+        .iter()
+        .any(|name| is_generic(name) || names_family(&found.families, name));
     (!added.is_empty() && installed).then_some(found)
 }
 
@@ -275,7 +276,10 @@ fn weight(opentype: u16) -> i32 {
         (1000, 215),
     ];
     let w = i32::from(opentype).clamp(100, 1000);
-    let i = STEPS.iter().position(|&(ot, _)| ot >= w).unwrap_or(STEPS.len() - 1);
+    let i = STEPS
+        .iter()
+        .position(|&(ot, _)| ot >= w)
+        .unwrap_or(STEPS.len() - 1);
     if i == 0 || STEPS[i].0 == w {
         return STEPS[i].1;
     }
@@ -336,7 +340,10 @@ fn family_key(family: &str) -> String {
 
 fn without_family(families: Vec<String>, family: &str) -> Vec<String> {
     let family = family_key(family);
-    families.into_iter().filter(|name| family_key(name) != family).collect()
+    families
+        .into_iter()
+        .filter(|name| family_key(name) != family)
+        .collect()
 }
 
 /// Returns the names `requested` has beyond `probe`, keeping order and multiplicity.
@@ -511,7 +518,10 @@ mod raw {
             .extension()
             .and_then(std::ffi::OsStr::to_str)
             .is_some_and(|ext| ext.eq_ignore_ascii_case("ttc") || ext.eq_ignore_ascii_case("otc"));
-        let index = pattern.face_index().ok().and_then(|index| u32::try_from(index & 0xFFFF).ok());
+        let index = pattern
+            .face_index()
+            .ok()
+            .and_then(|index| u32::try_from(index & 0xFFFF).ok());
         Some(FontFile {
             path,
             postscript,

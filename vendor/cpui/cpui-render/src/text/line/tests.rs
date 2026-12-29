@@ -92,7 +92,9 @@ fn reusing_a_buffer_for_another_paragraph_does_not_reuse_its_bidi_levels() {
     let mut r = renderer();
     let dir = Direction::Rtl;
     let mut buf = String::from("a שלום bcd");
-    let expected = renderer().font_system().caret_x_row(FACE, "אבגדהוז", 0..12, dir, 2);
+    let expected = renderer()
+        .font_system()
+        .caret_x_row(FACE, "אבגדהוז", 0..12, dir, 2);
     // Measure two equal-length paragraphs through the same buffer without advancing the frame.
     let _ = r.font_system().measure_row(FACE, &buf, 0..12, dir);
     let ptr = buf.as_ptr();
@@ -109,15 +111,19 @@ fn reusing_a_buffer_for_another_paragraph_does_not_reuse_its_bidi_levels() {
     let open = buf.find('(').unwrap();
     let close = buf.find(')').unwrap();
     assert!(
-        r.font_system().caret_x_row(FACE, &buf, open..buf.len(), dir, open)
-            < r.font_system().caret_x_row(FACE, &buf, open..buf.len(), dir, close)
+        r.font_system()
+            .caret_x_row(FACE, &buf, open..buf.len(), dir, open)
+            < r.font_system()
+                .caret_x_row(FACE, &buf, open..buf.len(), dir, close)
     );
     buf.clear();
     buf.push_str("אבג (g)");
     assert_eq!(buf.as_ptr(), ptr);
     assert!(
-        r.font_system().caret_x_row(FACE, &buf, open..buf.len(), dir, open)
-            > r.font_system().caret_x_row(FACE, &buf, open..buf.len(), dir, close)
+        r.font_system()
+            .caret_x_row(FACE, &buf, open..buf.len(), dir, open)
+            > r.font_system()
+                .caret_x_row(FACE, &buf, open..buf.len(), dir, close)
     );
 
     // Same inside a single frame, where `Bidi::new_frame` has not run between calls.
@@ -139,7 +145,12 @@ fn the_caret_starts_at_the_right_of_a_right_to_left_paragraph() {
     let text = "אבג";
     let width = r.font_system().measure(Font::ui(16.0), text);
     assert!((r.font_system().caret_x(FACE, text, Direction::Rtl, 0) - width).abs() < 0.01);
-    assert!(r.font_system().caret_x(FACE, text, Direction::Rtl, text.len()).abs() < 0.01);
+    assert!(
+        r.font_system()
+            .caret_x(FACE, text, Direction::Rtl, text.len())
+            .abs()
+            < 0.01
+    );
 }
 
 #[test]
@@ -170,7 +181,8 @@ fn a_selection_across_both_directions_is_two_pieces() {
     // Select `c`, the space and `א`, which is at the far right of the Hebrew.
     let end = text.find('ב').unwrap();
     let mut pieces = Vec::new();
-    r.font_system().selection_spans(FACE, text, Direction::Ltr, 2..end, |a, b| {
+    r.font_system()
+        .selection_spans(FACE, text, Direction::Ltr, 2..end, |a, b| {
         pieces.push((a, b))
     });
     assert_eq!(pieces.len(), 2, "{pieces:?}");
@@ -189,7 +201,8 @@ fn arabic_letters_join() {
 fn the_line_cache_is_bounded() {
     let r = renderer();
     for i in 0..LINE_HARD_LIMIT * 3 {
-        r.font_system().measure(Font::ui(16.0), &format!("שלום {i}"));
+        r.font_system()
+            .measure(Font::ui(16.0), &format!("שלום {i}"));
     }
     let glyphs = r.fonts.0.borrow();
     assert!(glyphs.lines.count <= LINE_HARD_LIMIT);
@@ -200,11 +213,17 @@ fn the_line_cache_is_bounded() {
 fn one_text_at_many_sizes_is_bounded_too() {
     let r = renderer();
     for i in 0..LINE_HARD_LIMIT * 3 {
-        r.font_system().measure(Font::ui(8.0 + i as f32 * 0.25), "שלום עולם");
+        r.font_system()
+            .measure(Font::ui(8.0 + i as f32 * 0.25), "שלום עולם");
     }
     let glyphs = r.fonts.0.borrow();
-    let variants: usize =
-        glyphs.lines.generations.iter().flat_map(|g| g.values()).map(Vec::len).sum();
+    let variants: usize = glyphs
+        .lines
+        .generations
+        .iter()
+        .flat_map(|g| g.values())
+        .map(Vec::len)
+        .sum();
     assert!(variants <= 2 * LINE_HARD_LIMIT, "{variants}");
 }
 
@@ -508,8 +527,9 @@ fn hit_testing_a_shaped_line_keeps_graphemes_whole_and_splits_ligatures() {
         "cafe\u{301}",
         "a \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} b",
     ] {
-        let bounds: Vec<usize> =
-            (text.grapheme_indices(true).map(|(i, _)| i)).chain([text.len()]).collect();
+        let bounds: Vec<usize> = (text.grapheme_indices(true).map(|(i, _)| i))
+            .chain([text.len()])
+            .collect();
         let width = fonts.measure(FACE, text);
         for step in 0..=(width * 2.0) as usize {
             let hit = fonts.index_at(FACE, text, Direction::Ltr, step as f32 / 2.0);

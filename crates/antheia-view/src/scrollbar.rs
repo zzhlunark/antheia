@@ -39,8 +39,14 @@ impl Bar {
 
     /// 0 为细、1 为粗；还在变化时返回 `true`。
     pub(crate) fn heat(&self) -> (f32, bool) {
-        let target = if self.near || self.drag.is_some() { 1.0 } else { 0.0 };
-        let Some(since) = self.since else { return (target, false) };
+        let target = if self.near || self.drag.is_some() {
+            1.0
+        } else {
+            0.0
+        };
+        let Some(since) = self.since else {
+            return (target, false);
+        };
         let k = motion::progress(since.elapsed(), motion::FAST, motion::ease_out_cubic);
         let from = 1.0 - target;
         (from + (target - from) * k, k < 1.0)
@@ -73,18 +79,41 @@ impl Bar {
     }
 
     /// 画在视口右缘。
-    pub fn paint(&self, frame: &mut Frame<'_>, view: Rect, scroll: f32, content: f32, palette: &Palette) {
-        let Some((top, len)) = Self::thumb(view, scroll, content) else { return };
+    pub fn paint(
+        &self,
+        frame: &mut Frame<'_>,
+        view: Rect,
+        scroll: f32,
+        content: f32,
+        palette: &Palette,
+    ) {
+        let Some((top, len)) = Self::thumb(view, scroll, content) else {
+            return;
+        };
         let (heat, _) = self.heat();
         let w = THIN + (THICK - THIN) * heat;
         let alpha = 0.5 + 0.25 * heat + if self.drag.is_some() { 0.15 } else { 0.0 };
         let x = view.x + view.w - INSET - w;
-        frame.rect_clipped(Rect::new(x, top, w, len), w / 2.0, color(palette.scrollbar.alpha(alpha)), view);
+        frame.rect_clipped(
+            Rect::new(x, top, w, len),
+            w / 2.0,
+            color(palette.scrollbar.alpha(alpha)),
+            view,
+        );
     }
 }
 
 /// 表格底下的横向滚动条（画在 `clip` 的底边上）；`hot` 为指针在上面或正在拖动，画粗一些。
-pub fn paint_horizontal(frame: &mut Frame<'_>, clip: Rect, view: Rect, offset: f32, max: f32, content: f32, hot: bool, palette: &Palette) {
+pub fn paint_horizontal(
+    frame: &mut Frame<'_>,
+    clip: Rect,
+    view: Rect,
+    offset: f32,
+    max: f32,
+    content: f32,
+    hot: bool,
+    palette: &Palette,
+) {
     if max <= 0.0 {
         return;
     }
@@ -94,8 +123,18 @@ pub fn paint_horizontal(frame: &mut Frame<'_>, clip: Rect, view: Rect, offset: f
     let h = if hot { THICK - 2.0 } else { THIN };
     let y = clip.y + clip.h - h - 2.0;
     if hot {
-        frame.rect_clipped(Rect::new(clip.x, y, clip.w, h), h / 2.0, color(palette.scrollbar.alpha(0.12)), view);
+        frame.rect_clipped(
+            Rect::new(clip.x, y, clip.w, h),
+            h / 2.0,
+            color(palette.scrollbar.alpha(0.12)),
+            view,
+        );
     }
     let alpha = if hot { 0.8 } else { 0.55 };
-    frame.rect_clipped(Rect::new(x, y, len, h), h / 2.0, color(palette.scrollbar.alpha(alpha)), view);
+    frame.rect_clipped(
+        Rect::new(x, y, len, h),
+        h / 2.0,
+        color(palette.scrollbar.alpha(alpha)),
+        view,
+    );
 }

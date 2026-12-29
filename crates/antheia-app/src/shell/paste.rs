@@ -12,7 +12,9 @@ use crate::image_location::{ImageLocation, markdown_path, unique_path};
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico"];
 
 pub(crate) fn is_image(p: &Path) -> bool {
-    p.extension().and_then(|e| e.to_str()).is_some_and(|e| IMAGE_EXT.iter().any(|x| x.eq_ignore_ascii_case(e)))
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| IMAGE_EXT.iter().any(|x| x.eq_ignore_ascii_case(e)))
 }
 
 impl Workbench {
@@ -47,11 +49,18 @@ impl Workbench {
         }
     }
 
-    fn store_image(&mut self, stem: &str, ext: &str, write: impl FnOnce(&Path) -> std::io::Result<()>) {
+    fn store_image(
+        &mut self,
+        stem: &str,
+        ext: &str,
+        write: impl FnOnce(&Path) -> std::io::Result<()>,
+    ) {
         let Some(doc) = self.editor().path.clone() else {
             return self.toast("先保存文档，才能插入图片");
         };
-        let Some((dir, prefix)) = ImageLocation::from_key(&self.settings.image_location).resolve(&doc) else {
+        let Some((dir, prefix)) =
+            ImageLocation::from_key(&self.settings.image_location).resolve(&doc)
+        else {
             return self.toast("无法确定图片目录");
         };
         if let Err(err) = std::fs::create_dir_all(&dir) {
@@ -61,23 +70,36 @@ impl Workbench {
         if let Err(err) = write(&file) {
             return self.toast(format!("写入图片失败：{err}"));
         }
-        let name = file.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
-        let md = format!("![{}]({})", stem, markdown_path(&prefix, &name).replace(' ', "%20"));
+        let name = file
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let md = format!(
+            "![{}]({})",
+            stem,
+            markdown_path(&prefix, &name).replace(' ', "%20")
+        );
         self.editor_mut().insert(&md);
     }
 
     pub(crate) fn insert_image_file(&mut self, src: &Path) {
-        let stem = src.file_stem().map_or("image".into(), |s| s.to_string_lossy().into_owned());
-        let ext = src.extension().map_or("png".into(), |s| s.to_string_lossy().to_lowercase());
+        let stem = src
+            .file_stem()
+            .map_or("image".into(), |s| s.to_string_lossy().into_owned());
+        let ext = src
+            .extension()
+            .map_or("png".into(), |s| s.to_string_lossy().to_lowercase());
         let src = src.to_path_buf();
         self.store_image(&stem, &ext, |dest| std::fs::copy(&src, dest).map(|_| ()));
     }
 
-    /// 拖进窗口的文件：图片插入引用，其余当文档打开。
+    /// 拖进窗口的文件：文件夹加入工作区，图片插入引用，其余当文档打开。
     pub(crate) fn drop_files(&mut self, ui: &mut Ui<'_>) {
         let paths: Vec<PathBuf> = ui.dropped_files().to_vec();
         for p in paths {
-            if is_image(&p) {
+            if p.is_dir() {
+                self.open_folder(p);
+            } else if is_image(&p) {
                 self.insert_image_file(&p);
             } else {
                 self.open_path(p);
@@ -86,7 +108,9 @@ impl Workbench {
     }
 
     pub(crate) fn choose_image(&mut self, ui: &mut Ui<'_>) {
-        let d = FileDialog::open_files().title("插入图片").filter("图片", IMAGE_EXT);
+        let d = FileDialog::open_files()
+            .title("插入图片")
+            .filter("图片", IMAGE_EXT);
         self.dialog(ui, Pending::Image, d);
     }
 

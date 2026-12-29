@@ -70,7 +70,13 @@ fn syntax_colors_are_distinguishable_from_the_code_background() {
             ("type_name", sc.type_name),
         ] {
             let r = c.contrast(t.code_bg);
-            assert!(r >= 3.0, "{}: syntax.{} contrast {:.2}:1 on code_bg", t.name, name, r);
+            assert!(
+                r >= 3.0,
+                "{}: syntax.{} contrast {:.2}:1 on code_bg",
+                t.name,
+                name,
+                r
+            );
         }
     }
 }
@@ -128,7 +134,10 @@ fn typography_is_identical_across_appearances() {
         d.typography.letter_spacing, l.typography.letter_spacing
     );
     assert_eq!(d.typography.code_scale, l.typography.code_scale);
-    assert_eq!(d.typography.inline_code_scale, l.typography.inline_code_scale);
+    assert_eq!(
+        d.typography.inline_code_scale,
+        l.typography.inline_code_scale
+    );
     assert_eq!(d.typography.paragraph_gap, l.typography.paragraph_gap);
     assert_eq!(d.typography.heading_scale, l.typography.heading_scale);
     assert_eq!(d.typography.heading_weight, l.typography.heading_weight);

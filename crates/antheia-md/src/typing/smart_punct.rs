@@ -54,7 +54,10 @@ pub fn replacement(typed: char, before: &str) -> Option<Replacement> {
                 if before.ends_with("---") {
                     None
                 } else {
-                    Some(Replacement { back: 2, with: '\u{2014}' })
+                    Some(Replacement {
+                        back: 2,
+                        with: '\u{2014}',
+                    })
                 }
             } else {
                 None
@@ -63,7 +66,10 @@ pub fn replacement(typed: char, before: &str) -> Option<Replacement> {
         // `...` → 省略号（U+2026）。只吃两个点，第三个点由 `typed` 自己顶替
         '.' => {
             if before.ends_with("..") {
-                Some(Replacement { back: 2, with: '\u{2026}' })
+                Some(Replacement {
+                    back: 2,
+                    with: '\u{2026}',
+                })
             } else {
                 None
             }

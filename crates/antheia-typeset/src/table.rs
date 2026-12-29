@@ -56,7 +56,11 @@ impl Cx<'_, '_> {
             self.column_bounds(rows, cols, &live, pad_x, |r, c| para(head && r == 0, c));
         // 每列至少留几个字宽（内容本身更窄时按内容），列多的表宁可横向滚动也不挤成一字一行。
         let floor = base * 6.0 + pad_x * 2.0;
-        let min: Vec<f32> = min.iter().zip(&max).map(|(lo, hi)| lo.max(hi.min(floor))).collect();
+        let min: Vec<f32> = min
+            .iter()
+            .zip(&max)
+            .map(|(lo, hi)| lo.max(hi.min(floor)))
+            .collect();
         let widths = column_widths(&min, &max, width);
         let total: f32 = widths.iter().sum::<f32>() + 1.0;
         let (x, view) = self.table_place(x, width, total);

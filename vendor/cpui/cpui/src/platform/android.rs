@@ -159,7 +159,10 @@ fn text_event<'local>(
 
 /// Queues an event for the next frame and wakes the event loop.
 fn queue_text_event(event: TextEvent) {
-    TEXT_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+    TEXT_EVENTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(event);
     wake();
 }
 
@@ -195,7 +198,10 @@ pub(crate) fn take_insets_changed() -> bool {
 }
 
 pub(crate) fn text_pending() -> bool {
-    !TEXT_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    !TEXT_EVENTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty()
 }
 
 pub(crate) fn take_text_events() -> Vec<TextEvent> {
@@ -243,7 +249,9 @@ const UI_MODE_NIGHT_YES: i32 = 0x20;
 
 pub(crate) fn night_mode() -> bool {
     with_configuration(|env, config| {
-        let mode = env.get_field(config, jni_str!("uiMode"), jni_sig!(jint))?.i()?;
+        let mode = env
+            .get_field(config, jni_str!("uiMode"), jni_sig!(jint))?
+            .i()?;
         Ok(mode & UI_MODE_NIGHT_MASK == UI_MODE_NIGHT_YES)
     })
     .unwrap_or(false)
@@ -252,7 +260,8 @@ pub(crate) fn night_mode() -> bool {
 /// The font size as a scale: `Configuration.fontScale`, 1 when unknown.
 pub(crate) fn font_scale() -> f32 {
     with_configuration(|env, config| {
-        env.get_field(config, jni_str!("fontScale"), jni_sig!(jfloat))?.f()
+        env.get_field(config, jni_str!("fontScale"), jni_sig!(jfloat))?
+            .f()
     })
     .unwrap_or(1.0)
 }
@@ -279,7 +288,10 @@ pub(crate) fn clipboard_text() -> Option<String> {
             )?
             .l()?;
         if clip.is_null()
-            || env.call_method(&clip, jni_str!("getItemCount"), jni_sig!("()I"), &[])?.i()? == 0
+            || env
+                .call_method(&clip, jni_str!("getItemCount"), jni_sig!("()I"), &[])?
+                .i()?
+                == 0
         {
             return Ok(None);
         }
@@ -436,7 +448,9 @@ pub(crate) fn insets() -> Option<[i32; 4]> {
             jni_str!("displayCutout"),
             jni_str!("ime"),
         ] {
-            types |= env.call_static_method(class, name, jni_sig!("()I"), &[])?.i()?;
+            types |= env
+                .call_static_method(class, name, jni_sig!("()I"), &[])?
+                .i()?;
         }
         let edges = env
             .call_method(

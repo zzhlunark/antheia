@@ -88,8 +88,12 @@ mod dictionary {
         if let Some(known) = KNOWN.with_borrow(|known| known.get(paragraph).cloned()) {
             return Some(known);
         }
-        let offsets: Rc<[u32]> = SEGMENTER
-            .with(|segmenter| segmenter.segment_str(paragraph).map(|at| at as u32).collect());
+        let offsets: Rc<[u32]> = SEGMENTER.with(|segmenter| {
+            segmenter
+                .segment_str(paragraph)
+                .map(|at| at as u32)
+                .collect()
+        });
         KNOWN.with_borrow_mut(|known| {
             if known.len() >= REMEMBERED {
                 known.clear();

@@ -14,7 +14,10 @@ pub struct Selection {
 impl Selection {
     /// 位于 `at` 的光标。
     pub const fn caret(at: usize) -> Self {
-        Self { anchor: at, head: at }
+        Self {
+            anchor: at,
+            head: at,
+        }
     }
 
     /// 从 `anchor` 到 `head` 的选区。
@@ -44,6 +47,9 @@ impl Selection {
 
     /// 按映射函数移动两端（编辑后重定位用）。
     pub fn map(self, f: impl Fn(usize) -> usize) -> Self {
-        Self { anchor: f(self.anchor), head: f(self.head) }
+        Self {
+            anchor: f(self.anchor),
+            head: f(self.head),
+        }
     }
 }

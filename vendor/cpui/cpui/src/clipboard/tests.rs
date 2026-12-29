@@ -54,8 +54,16 @@ fn bitmaps_read_as_the_same_pixels_in_png() {
     palette.extend([0x23, 0, 0, 0, 0x01, 0, 0, 0]);
     // 16 bits as 5, 6 and 5 with the masks after the header.
     let mut masked = header(2, -2, 16, BI_BITFIELDS);
-    masked.extend([0xf800_u32, 0x07e0, 0x001f].into_iter().flat_map(u32::to_le_bytes));
-    masked.extend([0xf800_u16, 0x07e0, 0x001f, 0xffff].into_iter().flat_map(u16::to_le_bytes));
+    masked.extend(
+        [0xf800_u32, 0x07e0, 0x001f]
+            .into_iter()
+            .flat_map(u32::to_le_bytes),
+    );
+    masked.extend(
+        [0xf800_u16, 0x07e0, 0x001f, 0xffff]
+            .into_iter()
+            .flat_map(u16::to_le_bytes),
+    );
     for dib in [rows, zero_alpha, palette, masked] {
         let image = from_dib(&dib).unwrap();
         assert_eq!(image.size(), (2, 2));

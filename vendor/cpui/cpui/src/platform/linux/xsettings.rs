@@ -27,7 +27,9 @@ static FONTS: Answer<DesktopTextSettings> = Answer::new();
 pub(crate) fn watch(changed: impl Fn() + Send + 'static) {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("cpui-xsettings".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("cpui-xsettings".into())
+            .spawn(move || {
             let _ = follow(&changed);
             FONTS.publish(None, false);
         });
@@ -67,7 +69,12 @@ fn follow(changed: &dyn Fn()) -> Option<()> {
     let watching = ChangeWindowAttributesAux::new().event_mask(events);
     conn.change_window_attributes(root, &watching).ok()?;
     loop {
-        let owner = conn.get_selection_owner(atoms.selection).ok()?.reply().ok()?.owner;
+        let owner = conn
+            .get_selection_owner(atoms.selection)
+            .ok()?
+            .reply()
+            .ok()?
+            .owner;
         if owner != NONE {
             // An owner already gone reports an error, which is ignored; its successor announces
             // itself.
@@ -103,7 +110,9 @@ fn read(conn: &RustConnection, root: Window, owner: Window, atoms: &Atoms) -> De
         let cookie = conn.get_property(false, window, name, AtomEnum::ANY, 0, u32::MAX / 4);
         Some(cookie.ok()?.reply().ok()?.value)
     };
-    let daemon = (owner != NONE).then(|| property(owner, atoms.settings)).flatten();
+    let daemon = (owner != NONE)
+        .then(|| property(owner, atoms.settings))
+        .flatten();
     let resources = property(root, AtomEnum::RESOURCE_MANAGER.into());
     settings_of(daemon.as_deref(), resources.as_deref())
 }

@@ -35,9 +35,19 @@ impl Laid {
     /// `blocks` 范围内的各段文字。
     pub(crate) fn spans(&self, blocks: Range<usize>) -> impl Iterator<Item = SpanRef<'_>> {
         let blocks = blocks.start.min(self.blocks.len())..blocks.end.min(self.blocks.len());
-        self.blocks[blocks.clone()].iter().zip(blocks).flat_map(move |((_, b), i)| {
+        self.blocks[blocks.clone()]
+            .iter()
+            .zip(blocks)
+            .flat_map(move |((_, b), i)| {
             b.items.iter().filter_map(move |item| match item {
-                Item::Text { x, baseline, size, text, span: Some(span), .. } => Some(SpanRef {
+                    Item::Text {
+                        x,
+                        baseline,
+                        size,
+                        text,
+                        span: Some(span),
+                        ..
+                    } => Some(SpanRef {
                     top: self.tops[i],
                     x: *x,
                     baseline: *baseline,
@@ -53,7 +63,9 @@ impl Laid {
 
     /// 包含原文位置 `source` 的顶层块（脚注排在最后、范围不按先后，从后往前找）。
     pub fn block_of(&self, source: usize) -> Option<usize> {
-        self.ranges.iter().rposition(|r| r.start <= source && source <= r.end)
+        self.ranges
+            .iter()
+            .rposition(|r| r.start <= source && source <= r.end)
     }
 
     /// 内容 y 处的顶层块。
@@ -74,7 +86,15 @@ impl Laid {
         let rel = source - self.ranges[block].start;
         let last_before = |strict: bool| {
             self.spans(block..block + 1)
-                .filter(|s| s.span.source.is_some_and(|v| if strict { (v as usize) < rel } else { v as usize <= rel }))
+                .filter(|s| {
+                    s.span.source.is_some_and(|v| {
+                        if strict {
+                            (v as usize) < rel
+                        } else {
+                            v as usize <= rel
+                        }
+                    })
+                })
                 .max_by_key(|s| s.span.source)
         };
         // 应画在上一显示行末尾：取在它之前结束的那段的末尾。
@@ -95,7 +115,12 @@ impl Laid {
     }
 
     fn spot_point(&self, block: usize, relative: usize) -> Option<Point> {
-        self.blocks.get(block)?.1.items.iter().find_map(|item| match item {
+        self.blocks
+            .get(block)?
+            .1
+            .items
+            .iter()
+            .find_map(|item| match item {
             Item::Spot { rect, at: (_, at) } if *at as usize == relative => {
                 Some((rect.x, self.tops[block] + rect.y, rect.h))
             }
@@ -106,10 +131,20 @@ impl Laid {
     /// 内容坐标 `(x, y)` 处的原文位置：落在字缝取近的一边，不在文字上取最近的行。
     pub fn hit(&self, x: f32, y: f32) -> Option<Hit> {
         if let Some(phantom) = self.phantom.filter(|p| y >= p.y && y < p.y + p.h) {
-            return Some(Hit { block: self.block_of(phantom.at)?, source: Some(phantom.at) });
+            return Some(Hit {
+                block: self.block_of(phantom.at)?,
+                source: Some(phantom.at),
+            });
         }
-        if let Some(row) = self.blank_rows.iter().find(|row| y >= row.y && y < row.y + row.height) {
-            return Some(Hit { block: row.block, source: Some(row.at) });
+        if let Some(row) = self
+            .blank_rows
+            .iter()
+            .find(|row| y >= row.y && y < row.y + row.height)
+        {
+            return Some(Hit {
+                block: row.block,
+                source: Some(row.at),
+            });
         }
         let i = self.block_at(y);
         let blocks = i.saturating_sub(1)..(i + 2).min(self.blocks.len());
@@ -119,7 +154,10 @@ impl Laid {
             {
                 let (top, height) = line_box(s.top + s.baseline, s.size);
                 if y >= top && y <= top + height {
-                    return Some(Hit { block: s.block, source: Some(self.ranges[s.block].start + source as usize) });
+                    return Some(Hit {
+                        block: s.block,
+                        source: Some(self.ranges[s.block].start + source as usize),
+                    });
                 }
             }
         }
@@ -129,7 +167,11 @@ impl Laid {
             let width: f32 = s.span.advances.iter().sum();
             // 落在行框里为 0；落在行与行之间时按到行中线的距离挑，不让上一块（字号更大的标题）
             // 的行框抢走点击。
-            let dy = if y >= y0 && y <= y0 + h { 0.0 } else { (y - (y0 + h / 2.0)).abs() };
+            let dy = if y >= y0 && y <= y0 + h {
+                0.0
+            } else {
+                (y - (y0 + h / 2.0)).abs()
+            };
             let dx = (s.x - x).max(x - (s.x + width)).max(0.0);
             if best.as_ref().is_some_and(|(d, _)| *d <= (dy, dx)) {
                 continue;
@@ -143,15 +185,27 @@ impl Laid {
                 }
                 pen += w;
             }
-            let source = s.span.source_of(s.text, at).map(|r| r + self.ranges[s.block].start);
-            best = Some(((dy, dx), Hit { block: s.block, source }));
+            let source = s
+                .span
+                .source_of(s.text, at)
+                .map(|r| r + self.ranges[s.block].start);
+            best = Some((
+                (dy, dx),
+                Hit {
+                    block: s.block,
+                    source,
+                },
+            ));
         }
         // 图片、公式里没有可定位的字：点中时光标移到它的原文处。
         for block in blocks {
             let top = self.tops[block];
             for item in &self.blocks[block].1.items {
                 let spot = match item {
-                    Item::Image { rect, at: Some(at), .. } | Item::Spot { rect, at } => Some((rect, at)),
+                    Item::Image {
+                        rect, at: Some(at), ..
+                    }
+                    | Item::Spot { rect, at } => Some((rect, at)),
                     _ => None,
                 };
                 if let Some((rect, (_, source))) = spot

@@ -32,8 +32,10 @@ impl App for Page {
             Some(theme) => ui.with_theme(theme, texts),
             None => texts(ui),
         };
-        self.menu_opened |=
-            ui.context_menu(&row).children(|ui| ui.menu_item("Menu").clicked()).is_some();
+        self.menu_opened |= ui
+            .context_menu(&row)
+            .children(|ui| ui.menu_item("Menu").clicked())
+            .is_some();
     }
 }
 
@@ -125,7 +127,11 @@ fn a_combobox_opened_by_text_after_a_long_press_filters_the_first_pass() {
     let mut picker = Picker::default();
     ctx.frame(&mut target, &mut picker);
     ctx.frame(&mut target, &mut picker);
-    let field = ctx.accessibility().nodes.into_iter().find(|(_, n)| n.role() == Role::ComboBox);
+    let field = ctx
+        .accessibility()
+        .nodes
+        .into_iter()
+        .find(|(_, n)| n.role() == Role::ComboBox);
     let bounds = field.unwrap().1.bounds().unwrap();
     ctx.input.pointer = Some((
         ((bounds.x0 + bounds.x1) / 2.0) as f32,

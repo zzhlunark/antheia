@@ -134,7 +134,10 @@ impl Face {
             && selected.system
             && let Some(name) = &name
         {
-            let own = selected.instance.as_ref().map_or(REGULAR, |i| i.weight(&font));
+            let own = selected
+                .instance
+                .as_ref()
+                .map_or(REGULAR, |i| i.weight(&font));
             if let Some(found) = weight::system_instance(&data, name, own, wanted) {
                 let system = SystemOutlines::new(&file.path, &found.postscript, &found.font)?;
                 return Some(Face {
@@ -201,7 +204,11 @@ pub(crate) fn instance(font: &Font, coords: &[i16]) -> Font {
 
 /// The normalized coordinates of the instance `at` builds.
 fn coords(at: InstanceBuilder) -> Vec<i16> {
-    at.build().normalized_coords().iter().map(|c| c.to_bits()).collect()
+    at.build()
+        .normalized_coords()
+        .iter()
+        .map(|c| c.to_bits())
+        .collect()
 }
 
 /// Opens font `index` of `data`, a file or a collection.
@@ -228,7 +235,9 @@ pub(crate) fn fonts(data: &Arc<FontData>) -> impl Iterator<Item = (u32, Font)> +
 
 /// The glyph of `c` in `font`; 0 when it lacks it.
 pub(crate) fn glyph(font: &Font, c: char) -> u16 {
-    font.charmap().map_unicode(c).map_or(0, |glyph| glyph.to_u32() as u16)
+    font.charmap()
+        .map_unicode(c)
+        .map_or(0, |glyph| glyph.to_u32() as u16)
 }
 
 /// Whether the font at `index` of `data` has the table `tag`.
@@ -400,7 +409,11 @@ fn find(data: &Arc<FontData>, postscript: &str) -> Option<(u32, Font, Option<Ins
     }
     fonts(data).find_map(|(index, font)| {
         let named = font.named_instances().iter().find(|named| {
-            named.postscript_name().and_then(|id| name(&font, id)).as_deref() == Some(postscript)
+            named
+                .postscript_name()
+                .and_then(|id| name(&font, id))
+                .as_deref()
+                == Some(postscript)
         })?;
         let instance = Instance::new(&font, named.index())?;
         Some((index, font, Some(instance)))
@@ -513,7 +526,10 @@ static BUILT_IN: Mutex<Vec<(PathBuf, Arc<FontData>)>> = Mutex::new(Vec::new());
 
 /// Returns the fonts given as bytes so far.
 pub(super) fn built_ins() -> Vec<(PathBuf, Arc<FontData>)> {
-    BUILT_IN.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    BUILT_IN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
 }
 
 /// Registers `bytes` and returns the [`FontFile`] that [`load`] maps back to them.

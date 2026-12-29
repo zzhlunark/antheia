@@ -112,10 +112,14 @@ impl App for Everything {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         self.frames += 1;
         if self.frames == 1 {
-            ui.toast("已保存").description("所有更改都已写入磁盘。").persistent();
+            ui.toast("已保存")
+                .description("所有更改都已写入磁盘。")
+                .persistent();
             self.tasks = vec!["写", "审", "发"];
         }
-        ui.reorderable(&mut self.tasks, |task| *task).row().show(|ui, task, _| {
+        ui.reorderable(&mut self.tasks, |task| *task)
+            .row()
+            .show(|ui, task, _| {
             ui.text(*task);
         });
         ui.set_action_enabled(Command::Rescan, self.saved > 0);
@@ -136,7 +140,9 @@ impl App for Everything {
         });
         ui.row().w_fill().h(100).gap(8).children(|ui| {
             ui.column().w(200).children(|ui| {
-                ui.tree(&mut self.selected).selection(&mut self.picked).children(|tree| {
+                ui.tree(&mut self.selected)
+                    .selection(&mut self.picked)
+                    .children(|tree| {
                     tree.item(1, "src").default_open(true).children(|tree| {
                         tree.item(2, "main.rs").show();
                         tree.item(3, "lib.rs").show();
@@ -154,12 +160,14 @@ impl App for Everything {
                 row.text(i * 3);
             });
         });
-        ui.container(Style::column().p(16.0).gap(10.0).w_fill()).children(|ui| {
+        ui.container(Style::column().p(16.0).gap(10.0).w_fill())
+            .children(|ui| {
             ui.heading("你好，CPUI").letter_spacing(0.5);
             // Punctuation fonts decided from the text around them.
             ui.text("他说“你好”。");
             ui.text("中文——English “引用”");
-            ui.text(format_args!("点了 {} 次", self.count)).text_color(muted);
+                ui.text(format_args!("点了 {} 次", self.count))
+                    .text_color(muted);
             ui.row().gap(8).children(|ui| {
                 if ui.button(format_args!("点击 {}", self.count)).clicked() {
                     self.count += 1;
@@ -174,7 +182,10 @@ impl App for Everything {
                 let (path, offset) = (&mut self.path, self.frames as f32);
                 ui.canvas(40, 16).paint(|p| {
                     path.clear();
-                    path.move_to(2.0, 2.0).line_to(14.0, 14.0).line_to(2.0, 14.0).close();
+                        path.move_to(2.0, 2.0)
+                            .line_to(14.0, 14.0)
+                            .line_to(2.0, 14.0)
+                            .close();
                     p.fill_path(path, FillRule::EvenOdd, muted);
                     path.clear();
                     path.move_to(18.0, 8.0).line_to(38.0, 8.0);
@@ -212,7 +223,12 @@ impl App for Everything {
                 .overflow_hidden()
                 .hover(|s| s.bg(t.muted));
             card.focus_within(|s| s.ring(3, t.ring)).children(|ui| {
-                ui.row().px(4).rounded_sm().bg(t.muted).overflow_hidden().children(|ui| {
+                    ui.row()
+                        .px(4)
+                        .rounded_sm()
+                        .bg(t.muted)
+                        .overflow_hidden()
+                        .children(|ui| {
                     ui.text("悬停时变色");
                 });
             });
@@ -232,7 +248,11 @@ impl App for Everything {
                 .selectable()
                 .clicked_key();
             self.saved += u32::from(opened.is_some());
-            self.input = ui.text_input(&mut self.name).placeholder("输入文字").response().rect();
+                self.input = ui
+                    .text_input(&mut self.name)
+                    .placeholder("输入文字")
+                    .response()
+                    .rect();
             let cities = ui.combobox(&mut self.city, &CITIES).placeholder("城市");
             cities.disabled_options(&[CITIES[1].0]);
             let mut closed = None;
@@ -242,8 +262,11 @@ impl App for Everything {
             ui.number_input(&mut self.amount, 0..=100);
             ui.text_input(&mut self.secret).password();
         });
-        ui.custom_area(7, Sizing::Fixed(200.0), Sizing::Fixed(80.0)).opaque();
-        ui.scroll().style(Style::column().w_fill().h(120.0)).children(|ui| {
+        ui.custom_area(7, Sizing::Fixed(200.0), Sizing::Fixed(80.0))
+            .opaque();
+        ui.scroll()
+            .style(Style::column().w_fill().h(120.0))
+            .children(|ui| {
             for i in 0..20 {
                 ui.text(format_args!("滚动区域第 {i} 行"));
             }
@@ -252,7 +275,10 @@ impl App for Everything {
         list.row_key(|i| i).show(|ui, i| {
             ui.text(i);
         });
-        ui.list(1000).row_height(24.0).style(Style::column().fill()).show(|ui, i| {
+        ui.list(1000)
+            .row_height(24.0)
+            .style(Style::column().fill())
+            .show(|ui, i| {
             ui.button(format_args!("第 {i} 行"));
         });
     }
@@ -277,7 +303,11 @@ fn steady_frames_do_not_allocate() {
     translations();
     let mut renderer = Offscreen::new(800.0, 600.0, 2.0).unwrap();
     let mut ctx = Context::new(Theme::light());
-    ctx.set_keymap(Keymap::new().bind("mod-s", Command::Save).bind("f5", Command::Rescan));
+    ctx.set_keymap(
+        Keymap::new()
+            .bind("mod-s", Command::Save)
+            .bind("f5", Command::Rescan),
+    );
     let mut app = Everything {
         name: "已有内容 שלום".into(),
         selected: Some(2),
@@ -411,9 +441,12 @@ fn an_open_combobox_filtering_by_a_query_does_not_allocate() {
     }
     let list = |ctx: &Context| {
         let nodes = ctx.accessibility().nodes;
-        let options =
-            nodes.iter().filter(|(_, n)| n.role() == cpui::accesskit::Role::ListBoxOption);
-        options.filter_map(|(_, n)| n.label().map(str::to_owned)).collect::<Vec<_>>()
+        let options = nodes
+            .iter()
+            .filter(|(_, n)| n.role() == cpui::accesskit::Role::ListBoxOption);
+        options
+            .filter_map(|(_, n)| n.label().map(str::to_owned))
+            .collect::<Vec<_>>()
     };
     assert_eq!(list(&ctx), ["Berlin", "Lisbon"], "open and filtered");
 
@@ -442,9 +475,11 @@ struct Translated;
 #[cfg(feature = "i18n")]
 impl App for Translated {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(16.0).gap(8.0)).children(|ui| {
+        ui.container(Style::column().p(16.0).gap(8.0))
+            .children(|ui| {
             ui.heading(cpui::t!("title"));
-            ui.button(cpui::t!("save")).tooltip(cpui::t!("save.tooltip"));
+                ui.button(cpui::t!("save"))
+                    .tooltip(cpui::t!("save.tooltip"));
         });
     }
 }
@@ -614,7 +649,13 @@ impl App for ScaledCanvas {
             .scale(self.zoom)
             .translate(self.pan.0, self.pan.1)
             .children(|ui| {
-                ui.card().absolute().left(20).top(20).w(200).gap(8).children(|ui| {
+                ui.card()
+                    .absolute()
+                    .left(20)
+                    .top(20)
+                    .w(200)
+                    .gap(8)
+                    .children(|ui| {
                     ui.heading("Node");
                     ui.slider(&mut self.gain, 0.0..=1.0);
                     self.button = ui.button("Run").response().rect();

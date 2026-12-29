@@ -20,7 +20,12 @@ impl Builder<'_> {
                 }
             }
             // `` `<b>`{=html} ``：pandoc 的原始 HTML，按 HTML 处理而不是显示成代码。
-            Event::Code(text) if self.source.get(self.end..).is_some_and(|s| s.starts_with("{=html}")) => {
+            Event::Code(text)
+                if self
+                    .source
+                    .get(self.end..)
+                    .is_some_and(|s| s.starts_with("{=html}")) =>
+            {
                 self.attr_ok = true;
                 match &mut self.html {
                     Some(block) => block.push_str(&text),
@@ -293,13 +298,16 @@ impl Builder<'_> {
             | TagEnd::DefinitionListDefinition => {}
         }
     }
-
 }
 
 /// 去掉开头的 pandoc 属性块 `{.class}`、`{#id}`、`{=format}`。
 fn strip_attr(text: &str) -> &str {
-    let Some(rest) = text.strip_prefix('{') else { return text };
-    let Some(end) = rest.find('}') else { return text };
+    let Some(rest) = text.strip_prefix('{') else {
+        return text;
+    };
+    let Some(end) = rest.find('}') else {
+        return text;
+    };
     let inner = &rest[..end];
     let ok = end <= 64 && inner.starts_with(['.', '#', '=']) && !inner.contains(['{', '\n']);
     if ok { &rest[end + 1..] } else { text }

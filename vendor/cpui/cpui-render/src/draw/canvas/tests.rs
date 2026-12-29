@@ -385,7 +385,10 @@ fn strokes_of_no_length_draw_their_round_ends() {
     };
     for scale in [1.0, 1.25, 1.5, 2.0] {
         for dot in dots {
-            let ink: f32 = mask(&[dot], scale).iter().map(|&a| f32::from(a) / 255.0).sum();
+            let ink: f32 = mask(&[dot], scale)
+                .iter()
+                .map(|&a| f32::from(a) / 255.0)
+                .sum();
             let disc = PI * scale * scale;
             assert!((ink / disc - 1.0).abs() < 0.2, "{dot:?} ×{scale}: {ink}");
         }
@@ -449,8 +452,7 @@ fn rounded_rect_spans_match_pixel_by_pixel() {
                     }
                     let px = x as f32 + 0.5;
                     let r = corner_radius(radii, px < center.0, py < center.1);
-                    let d = rounded_distance(area, r, px, py);
-                    let cov = ((0.5 - d).clamp(0.0, 1.0) * 255.0) as u32;
+                    let cov = rounded_coverage(area, r, x, y);
                     if cov > 0 {
                         *p = blend(*p, color, cov);
                     }

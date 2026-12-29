@@ -358,7 +358,8 @@ impl Element<'_, '_, Button> {
             self.tooltip = Some(self.spec().text.clone());
         }
         self.tooltip_key = key;
-        self.with(|b| b.action = Some((action, key))).disabled(!enabled)
+        self.with(|b| b.action = Some((action, key)))
+            .disabled(!enabled)
     }
 }
 
@@ -382,7 +383,9 @@ impl Widget for Button {
             ui.ctx.trigger(action);
         }
         let t = ui.ctx.theme;
-        let hover = ui.ctx.animate(id, 0, if response.hovered { 1.0 } else { 0.0 });
+        let hover = ui
+            .ctx
+            .animate(id, 0, if response.hovered { 1.0 } else { 0.0 });
         let clear = t.muted.alpha(0.0);
         // (background, hover, pressed, text, border).
         let (bg, over, down, text, border) = match self.variant {

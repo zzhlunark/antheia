@@ -22,7 +22,10 @@ impl Measure for CpuiMeasure<'_> {
     fn measure_faux(&mut self, kind: FontKind, faux: Faux, size: f32, text: &str) -> f32 {
         text.chars()
             .filter(|c| !matches!(c, '\n' | '\r'))
-            .map(|c| self.fonts.advance(Fonts::font_for_char(kind, faux, size, c), c))
+            .map(|c| {
+                self.fonts
+                    .advance(Fonts::font_for_char(kind, faux, size, c), c)
+            })
             .sum()
     }
 
@@ -30,7 +33,8 @@ impl Measure for CpuiMeasure<'_> {
         if matches!(c, '\n' | '\r') {
             return 0.0;
         }
-        self.fonts.advance(Fonts::font_for_char(kind, faux, size, c), c)
+        self.fonts
+            .advance(Fonts::font_for_char(kind, faux, size, c), c)
     }
 
     fn ink(&mut self, kind: FontKind, faux: Faux, size: f32, c: char) -> Option<(f32, f32)> {

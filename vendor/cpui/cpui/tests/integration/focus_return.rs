@@ -39,7 +39,10 @@ impl App for Page {
             if ui.button("Delete").clicked() {
                 ui.open_dialog("delete");
             }
-            let _ = ui.alert_dialog("delete", "Delete?").confirm("Yes").confirmed();
+            let _ = ui
+                .alert_dialog("delete", "Delete?")
+                .confirm("Yes")
+                .confirmed();
             if ui.button("Goal").clicked() {
                 ui.open_dialog("goal");
             }

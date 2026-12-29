@@ -5,8 +5,8 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use antheia_md::mermaid::Pie;
 use crate::geom::{Color, Rect, Stroke};
+use antheia_md::mermaid::Pie;
 
 use super::super::{Cx, Item};
 use super::{Look, bounds, ellipse, palette};

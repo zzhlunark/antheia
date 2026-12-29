@@ -138,13 +138,8 @@ fn conditional_atomic_save_detects_encoding_and_line_ending_changes() {
 
     write_atomic_encoded(&path, "base\n", Encoding::Utf8).unwrap();
     write_atomic_encoded(&path, "base\r\n", Encoding::Utf8).unwrap();
-    let error = write_atomic_encoded_if_unchanged(
-        &path,
-        "edited\n",
-        Encoding::Utf8,
-        "base\n",
-        Eol::Lf,
-    )
+    let error =
+        write_atomic_encoded_if_unchanged(&path, "edited\n", Encoding::Utf8, "base\n", Eol::Lf)
     .unwrap_err();
     assert!(matches!(
         error,
@@ -154,13 +149,8 @@ fn conditional_atomic_save_detects_encoding_and_line_ending_changes() {
     ));
 
     write_atomic_encoded(&path, "base\n", Encoding::Utf8Bom).unwrap();
-    let error = write_atomic_encoded_if_unchanged(
-        &path,
-        "edited\n",
-        Encoding::Utf8,
-        "base\n",
-        Eol::Lf,
-    )
+    let error =
+        write_atomic_encoded_if_unchanged(&path, "edited\n", Encoding::Utf8, "base\n", Eol::Lf)
     .unwrap_err();
     assert!(matches!(
         error,

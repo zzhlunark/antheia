@@ -53,7 +53,8 @@ struct Scene {
 impl App for Scene {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let muted = ui.theme().muted_foreground;
-        ui.container(Style::column().p(16.0).gap(10.0).w_fill()).children(|ui| {
+        ui.container(Style::column().p(16.0).gap(10.0).w_fill())
+            .children(|ui| {
             ui.heading("局部重画");
             ui.text(format_args!("点了 {} 次，等级 {}", self.count, self.level))
                 .text_color(muted);
@@ -68,16 +69,27 @@ impl App for Scene {
                 // A gradient and a dashed border with per-corner radii, which the checkbox turns.
                 let tone = Color::hex(if self.agree { 0x16a34a } else { 0x2563eb });
                 let fade = Gradient::linear(90.0, tone, tone.alpha(0.0));
-                ui.row().size(60, 24).rounded(8).rounded_br(0).bg_gradient(fade);
+                    ui.row()
+                        .size(60, 24)
+                        .rounded(8)
+                        .rounded_br(0)
+                        .bg_gradient(fade);
                 let dashed = ui.row().size(60, 24).rounded(6).border(1, muted);
                 dashed.when(self.agree, |row| row.border_dashed());
             });
-            self.input = ui.text_input(&mut self.name).placeholder("输入文字").response().rect();
+                self.input = ui
+                    .text_input(&mut self.name)
+                    .placeholder("输入文字")
+                    .response()
+                    .rect();
             ui.custom_area(1, Sizing::Fixed(120.0), Sizing::Fixed(40.0))
                 .opaque()
                 .revision(self.level);
         });
-        ui.list(500).row_height(22.0).style(Style::column().fill()).show(|ui, i| {
+        ui.list(500)
+            .row_height(22.0)
+            .style(Style::column().fill())
+            .show(|ui, i| {
             let bg = if i % 2 == 0 {
                 Color::hex(0xf0f3f6)
             } else {
@@ -153,8 +165,9 @@ impl Pair {
                 "a target that keeps alpha leaves pixels clear"
             );
         }
-        let diff: Vec<usize> =
-            (0..a.pixels.len()).filter(|&i| a.pixels[i] != b.pixels[i]).collect();
+        let diff: Vec<usize> = (0..a.pixels.len())
+            .filter(|&i| a.pixels[i] != b.pixels[i])
+            .collect();
         if let (Some(&first), Some(&last)) = (diff.first(), diff.last()) {
             let w = a.width as usize;
             panic!(
@@ -256,7 +269,8 @@ fn text_overflowing_its_squeezed_box_is_fully_redrawn() {
     impl App for Squeezed {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.container(Style::column().p(10)).children(|ui| {
-                ui.container(Style::row().w(120).h(20).items_stretch()).children(|ui| {
+                ui.container(Style::row().w(120).h(20).items_stretch())
+                    .children(|ui| {
                     ui.text(self.text);
                 });
             });
@@ -280,7 +294,12 @@ fn text_overflowing_its_squeezed_box_is_fully_redrawn() {
     let mut fresh = Context::new(theme);
     fresh.frame(&mut full, &mut Squeezed { text: second });
     let (a, b) = (partial.snapshot(), full.snapshot());
-    let differ = a.pixels.iter().zip(&b.pixels).filter(|(x, y)| x != y).count();
+    let differ = a
+        .pixels
+        .iter()
+        .zip(&b.pixels)
+        .filter(|(x, y)| x != y)
+        .count();
     assert_eq!(differ, 0, "partial repaint left {differ} stale pixels");
 }
 
@@ -291,8 +310,14 @@ fn tight_text_is_fully_redrawn_when_its_color_changes() {
     impl App for Tight {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             ui.column().p(20).gap(24).children(|ui| {
-                ui.text("Ågjpqy").text_size(28).line_height(8).text_color(self.0);
-                ui.text("Wi").text_size(16).letter_spacing(-25).text_color(self.0);
+                ui.text("Ågjpqy")
+                    .text_size(28)
+                    .line_height(8)
+                    .text_color(self.0);
+                ui.text("Wi")
+                    .text_size(16)
+                    .letter_spacing(-25)
+                    .text_color(self.0);
             });
         }
     }
@@ -342,7 +367,12 @@ impl<A: App> Twins<A> {
         renderer.invalidate();
         ctx.frame(renderer, app);
         let (a, b) = (self.partial.0.snapshot(), self.full.0.snapshot());
-        let differ = a.pixels.iter().zip(&b.pixels).filter(|(x, y)| x != y).count();
+        let differ = a
+            .pixels
+            .iter()
+            .zip(&b.pixels)
+            .filter(|(x, y)| x != y)
+            .count();
         assert_eq!(differ, 0, "{differ} stale pixels at {} ms", self.ms);
         out
     }
@@ -384,7 +414,11 @@ fn a_moving_box_shadow_leaves_no_stale_pixels() {
     impl App for Panel {
         fn ui(&mut self, ui: &mut Ui<'_>) {
             let shadow = BoxShadow::new(6, ui.theme().shadow);
-            let scroll = ui.scroll().size(192, 120).p(20).scrollbar(cpui::Scrollbar::Never);
+            let scroll = ui
+                .scroll()
+                .size(192, 120)
+                .p(20)
+                .scrollbar(cpui::Scrollbar::Never);
             scroll.children(|ui| {
                 let (_, response) = ui
                     .row()
@@ -435,11 +469,22 @@ struct Feed {
 
 impl App for Feed {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.row().w_fill().h(36).px(12).bg(Color::hex(0xf3f4f6)).children(|ui| {
+        ui.row()
+            .w_fill()
+            .h(36)
+            .px(12)
+            .bg(Color::hex(0xf3f4f6))
+            .children(|ui| {
             ui.text("动态 Feed");
         });
         // Tags, scrolled sideways.
-        ui.scroll().flex_row().w_fill().h(64).p(8).gap(8).children(|ui| {
+        ui.scroll()
+            .flex_row()
+            .w_fill()
+            .h(64)
+            .p(8)
+            .gap(8)
+            .children(|ui| {
             for k in 0..12 {
                 let tag = ui.row().w(96).h(40).px(8).bg_surface().rounded_md();
                 tag.shadow_sm().children(|ui| {
@@ -491,7 +536,8 @@ impl App for Chart {
         let square = Style::default().absolute().left(x).top(y).size(8, 8);
         ui.container(Style::stack().fill()).children(|ui| {
             ui.custom_area(0, 60, 40).revision(self.revision.into());
-            ui.container(square.bg(Color::hex(0x28538b))).children(|_| {});
+            ui.container(square.bg(Color::hex(0x28538b)))
+                .children(|_| {});
         });
     }
 
@@ -539,8 +585,9 @@ fn scrolled_content_matches_full_frames() {
             // Pixels are copied at any scale, whatever the edges of the scroll areas.
             for dx in [30.0, 45.0, -20.0, 60.0] {
                 let at = Some((180.0, 70.0));
-                let damaged =
-                    twins.step(|c| (c.input.pointer, c.input.scroll_x) = (at, dx)).damaged;
+                let damaged = twins
+                    .step(|c| (c.input.pointer, c.input.scroll_x) = (at, dx))
+                    .damaged;
                 assert!(damaged < w * 64.0 / 2.0, "{scale}× {buffers}: {damaged}");
             }
             // Drag the switch just above the area, under the 36 high bar and the 64 high tags:
@@ -567,7 +614,12 @@ fn a_virtual_list_keeps_copying_across_rows() {
                 ui.text("Header");
             });
             ui.list(1000).row_height(28.7).fill().show(|ui, i| {
-                ui.row().fill().px(12).bg_surface().shadow_sm().children(|ui| {
+                ui.row()
+                    .fill()
+                    .px(12)
+                    .bg_surface()
+                    .shadow_sm()
+                    .children(|ui| {
                     ui.text(format_args!("第 {i} 行 Row"));
                 });
             });

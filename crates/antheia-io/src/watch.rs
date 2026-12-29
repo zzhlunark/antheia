@@ -23,10 +23,14 @@
 //! - 目录事件、`Access` 事件一律忽略（只过滤到目标文件）
 //! - 一次保存常常产生多个事件（截断 + 写入 + 改属性），
 //!   靠 debounce 合成一次，否则会弹好几个提示
+//! - 迟到的事件（例如 macOS FSEvents 在开始监视后补发的旧事件）只会让应用多读一次磁盘，
+//!   应用按内容比对，内容没变就什么也不做
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
-use std::time::{Duration, SystemTime};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::SystemTime;
+
+mod hub;
 
 /// 一个被侦测到的外部改动。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,21 +41,13 @@ pub struct ExternalChange {
     pub modified: Option<SystemTime>,
 }
 
-/// 空闲时着循环多久醒一次，只为了能看到停止信号。
+/// 盯住一个文件的改动。drop 掉就撤销订阅。
 ///
-/// 为什么不能无限期等：那样 `Drop for NotifyHandle` 的 `join()`
-/// 会等到下一次文件改动才返回 —— 而那可能永远不来。
-/// 真机上就是「Ctrl+N 直接卡死」。
-const IDLE_POLL: Duration = Duration::from_millis(200);
-
-/// 盯住一个文件的改动。drop 掉就停止侦测。
-///
-/// 侦测跑在独立线程上，不占 UI 线程；`receiver` 由调用方在自己的
-/// 事件循环里非阻塞地取（或交给执行器去等）。
+/// 所有文件与目录共用一个监视服务（[`hub`]）：一个系统监视器、一条线程，同目录只注册一次。
+/// `try_recv` 由调用方在自己的事件循环里非阻塞地取。
 pub struct FileWatcher {
     rx: Receiver<ExternalChange>,
-    /// 保留 handle：drop 它才能让后台线程停下来
-    _stop: NotifyHandle,
+    _sub: Subscription,
     path: PathBuf,
 }
 
@@ -63,18 +59,10 @@ impl FileWatcher {
     /// 监听就失效了 —— 表现为「第一次保存能被发现，之后就再也发现不了」。
     pub fn watch(path: &Path) -> std::io::Result<Self> {
         let path = path.to_path_buf();
-        let dir = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
         let (tx, rx) = channel();
-        let stop = NotifyHandle::spawn(dir, path.clone(), tx)?;
-        Ok(Self {
-            rx,
-            _stop: stop,
-            path,
-        })
+        let want = hub::Want::File { target: path.clone(), tx };
+        let sub = Subscription(hub::subscribe(&parent_dir(&path), want)?);
+        Ok(Self { rx, _sub: sub, path })
     }
 
     /// 被侦测的文件。
@@ -90,103 +78,27 @@ impl FileWatcher {
     }
 }
 
-/// 后台线程的停止把手。
-struct NotifyHandle {
-    stop_tx: std::sync::mpsc::Sender<()>,
-    join: Option<std::thread::JoinHandle<()>>,
+/// 文件所在目录；没有父目录时是当前目录。
+fn parent_dir(path: &Path) -> PathBuf {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
-impl NotifyHandle {
-    fn spawn(
-        dir: PathBuf,
-        target: PathBuf,
-        tx: std::sync::mpsc::Sender<ExternalChange>,
-    ) -> std::io::Result<Self> {
-        use notify::{RecursiveMode, Watcher as _};
+/// 服务里的一份订阅，drop 时撤销。
+pub(crate) struct Subscription(u64);
 
-        let (raw_tx, raw_rx) = channel::<notify::Result<notify::Event>>();
-        let mut watcher = notify::recommended_watcher(move |res| {
-            // 发送失败说明接收端已经没了（正在关闭），忽略即可
-            let _ = raw_tx.send(res);
-        })
-        .map_err(|e| std::io::Error::other(e.to_string()))?;
-        watcher
-            .watch(&dir, RecursiveMode::NonRecursive)
-            .map_err(|e| std::io::Error::other(e.to_string()))?;
-
-        let (stop_tx, stop_rx) = channel::<()>();
-        let join = std::thread::Builder::new()
-            .name("antheia-file-watch".into())
-            .spawn(move || {
-                // `watcher` 必须活在这个线程里，drop 了侦测就停了
-                let _watcher = watcher;
-                let mut pending: Option<ExternalChange> = None;
-                loop {
-                    // 有待上报的改动时用「带超时的收」来等 debounce，
-                    // 否则无限期等待（不轮询，线程真正睡着）
-                    // 这里不能用无超时的 `recv()`。
-                    //
-                    // 无超演示的话，线程会一直睡在 `recv()` 上，而停止信号
-                    // 只在下一条文件事件到来后才被看到。于是
-                    // `Drop for NotifyHandle` 里的 `join()` 会无限期等下去 —— 真机上
-                    // 表现为「Ctrl+N 直接卡死」：新标签要停掉旧的 watcher。
-                    //
-                    // 带超时就能周期性醒来看一眼停止信号。空闲时每 200ms
-                    // 醒一次，开销可忽略（不碰磁盘，只是一次系统调用），
-                    // 而且这个线程一个文档只有一条。
-                    let recv = raw_rx.recv_timeout(IDLE_POLL);
-                    match recv {
-                        Ok(result) => {
-                            if let Some(change) = change_from_result(result, &target) {
-                                // 合成：把最后一个改动留着，等安静了再发
-                                pending = Some(match pending.take() {
-                                    Some(mut prev) => {
-                                        prev.modified = change.modified;
-                                        prev
-                                    }
-                                    None => change,
-                                });
-                            }
-                        }
-                        Err(RecvTimeoutError::Timeout) => {
-                            // 两种超时共用一个分支，靠 `pending` 区分：
-                            //
-                            // * 有待上报的改动 → 这是 debounce 窗口到了，上报；
-                            // * 没有 → 空闲超时，什么都不做，回到循环顶
-                            //   再看停止信号（这就是改成 `recv_timeout` 的目的）。
-                            if let Some(c) = pending.take()
-                                && tx.send(c).is_err()
-                            {
-                                break; // 调用方没了
-                            }
-                        }
-                        Err(RecvTimeoutError::Disconnected) => break,
-                    }
-                    // 停止信号优先：每轮都看一眼
-                    if stop_rx.try_recv().is_ok() {
-                        break;
-                    }
-                }
-            })
-            .map_err(std::io::Error::other)?;
-
-        Ok(Self {
-            stop_tx,
-            join: Some(join),
-        })
+impl Subscription {
+    /// 登记一个目录订阅：列表可能变了时调用 `notify`（在监视线程上，已去抖）。
+    pub(crate) fn dir(dir: &Path, notify: impl Fn() + Send + 'static) -> std::io::Result<Self> {
+        hub::subscribe(dir, hub::Want::Dir { notify: Box::new(notify) }).map(Self)
     }
 }
 
-impl Drop for NotifyHandle {
+impl Drop for Subscription {
     fn drop(&mut self) {
-        // 先发停止信号（可能已经把接收端 drop 了，失败也无所谓），
-        // 后台线程会从 recv 的 Err 分支退出
-        let _ = self.stop_tx.send(());
-        if let Some(j) = self.join.take() {
-            // join 可能阻塞一会儿（线程正睡在空闲轮询里），
-            // 但最长就是一个 IDLE_POLL，可以接受
-            let _ = j.join();
-        }
+        hub::unsubscribe(self.0);
     }
 }
 
@@ -219,11 +131,11 @@ fn change_from_event(event: &notify::Event, target: &Path) -> Option<ExternalCha
 
 /// 监听错误也可能伴随事件丢失，通过已有通道触发一次磁盘重读，由应用比对内容。
 fn change_from_result(
-    result: notify::Result<notify::Event>,
+    result: &notify::Result<notify::Event>,
     target: &Path,
 ) -> Option<ExternalChange> {
     match result {
-        Ok(event) => change_from_event(&event, target),
+        Ok(event) => change_from_event(event, target),
         Err(_) => Some(rescan_change(target)),
     }
 }

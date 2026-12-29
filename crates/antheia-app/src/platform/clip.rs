@@ -2,7 +2,10 @@
 //! 补上 BMP 文件头后转成 PNG。
 
 use windows::Win32::Foundation::HGLOBAL;
-use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW,
+};
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::core::w;
 
@@ -49,9 +52,17 @@ fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     let bits = u16::from_le_bytes(dib[14..16].try_into().ok()?);
     let used = u32::from_le_bytes(dib[32..36].try_into().ok()?) as usize;
     let compression = u32::from_le_bytes(dib[16..20].try_into().ok()?);
-    let palette = if bits <= 8 { (if used == 0 { 1usize << bits } else { used }) * 4 } else { 0 };
+    let palette = if bits <= 8 {
+        (if used == 0 { 1usize << bits } else { used }) * 4
+    } else {
+        0
+    };
     // BI_BITFIELDS 在 40 字节头后面跟三个掩码。
-    let masks = if compression == 3 && header == 40 { 12 } else { 0 };
+    let masks = if compression == 3 && header == 40 {
+        12
+    } else {
+        0
+    };
     let offset = 14 + header + masks + palette;
     let mut bmp = Vec::with_capacity(14 + dib.len());
     bmp.extend_from_slice(b"BM");

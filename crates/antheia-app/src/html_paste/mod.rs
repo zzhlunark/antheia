@@ -34,9 +34,35 @@ pub fn looks_like_html(text: &str) -> bool {
     }
     // 已知块级标签至少出现一个
     const BLOCK: &[&str] = &[
-        "<p", "<div", "<h1", "<h2", "<h3", "<h4", "<h5", "<h6", "<ul", "<ol", "<li", "<table",
-        "<tr", "<td", "<th", "<blockquote", "<pre", "<br", "<hr", "<span", "<strong", "<b>", "<em",
-        "<i>", "<a ", "<img", "<code", "<s>", "<del",
+        "<p",
+        "<div",
+        "<h1",
+        "<h2",
+        "<h3",
+        "<h4",
+        "<h5",
+        "<h6",
+        "<ul",
+        "<ol",
+        "<li",
+        "<table",
+        "<tr",
+        "<td",
+        "<th",
+        "<blockquote",
+        "<pre",
+        "<br",
+        "<hr",
+        "<span",
+        "<strong",
+        "<b>",
+        "<em",
+        "<i>",
+        "<a ",
+        "<img",
+        "<code",
+        "<s>",
+        "<del",
     ];
     let lower = t.to_ascii_lowercase();
     BLOCK.iter().any(|tag| lower.contains(tag))

@@ -317,7 +317,8 @@ impl Tree {
             return (0, 0);
         }
         let start = self.grid_weights.len() as u32;
-        self.grid_weights.extend(weights.iter().map(|&w| sanitize_weight(w)));
+        self.grid_weights
+            .extend(weights.iter().map(|&w| sanitize_weight(w)));
         (start, weights.len() as u32)
     }
 
@@ -362,7 +363,10 @@ impl Tree {
 
     /// The accumulated local-to-window transform of node `index`.
     pub(crate) fn transform_of(&self, index: usize) -> Transform {
-        self.transforms.get(index).copied().unwrap_or(Transform::IDENTITY)
+        self.transforms
+            .get(index)
+            .copied()
+            .unwrap_or(Transform::IDENTITY)
     }
 
     /// The rectangle of node `index` in window logical coordinates.
@@ -650,7 +654,10 @@ impl Tree {
             let child_scale = self.child_transform_of(i).map_or(1.0, |t| t.scale);
             let (inner, min_inner) = (inner * child_scale, min_inner * child_scale);
             // Aspect ratio sets the content-sized side from the other.
-            let ratio = node.style.aspect_ratio.filter(|r| *r > 0.0 && sizing == Sizing::Fit);
+            let ratio = node
+                .style
+                .aspect_ratio
+                .filter(|r| *r > 0.0 && sizing == Sizing::Fit);
             let fixed = match (sizing, ratio, axis) {
                 (Sizing::Fixed(v), ..) => Some(v),
                 (_, Some(ratio), Axis::Y) => Some(node.rect.w / ratio),
@@ -814,7 +821,10 @@ impl Tree {
         } else {
             let widths = self.pair_widths(list);
             let available = inner - widths.gap;
-            let label = widths.label.min(available * 0.5).min(available - widths.value_min);
+            let label = widths
+                .label
+                .min(available * 0.5)
+                .min(available - widths.value_min);
             (label >= widths.label_min).then_some((label, available - label))
         };
         let (direction, align) = if columns.is_some() {
@@ -1113,7 +1123,9 @@ impl Tree {
     ///
     /// Returns the next line's first child (or [`NONE`]), width with gaps, height and child count.
     fn line_from(&self, start: u32) -> (u32, f32, f32, u32) {
-        let (gap, _) = self.nodes[self.nodes[start as usize].parent as usize].style.gaps();
+        let (gap, _) = self.nodes[self.nodes[start as usize].parent as usize]
+            .style
+            .gaps();
         let (mut width, mut height, mut line, mut count) = (0.0f32, 0.0f32, None, 0u32);
         let mut child = start;
         while child != NONE {
@@ -1271,7 +1283,8 @@ impl Tree {
         self.drawn.resize(self.nodes.len(), ((0.0, 0.0), (0, 0)));
         self.transforms.clear();
         if !self.child_transforms.is_empty() {
-            self.transforms.resize(self.nodes.len(), Transform::IDENTITY);
+            self.transforms
+                .resize(self.nodes.len(), Transform::IDENTITY);
         }
         if let Some(root) = self.nodes.first() {
             self.drawn[0].0 = (root.rect.x, root.rect.y);

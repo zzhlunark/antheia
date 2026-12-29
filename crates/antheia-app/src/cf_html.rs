@@ -81,13 +81,13 @@ fn find_header_end(raw: &[u8]) -> usize {
 
 #[cfg(windows)]
 pub fn read_clipboard_html() -> Option<String> {
-    use windows::core::w;
     use windows::Win32::Foundation::HGLOBAL;
     use windows::Win32::System::DataExchange::{
         CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
         RegisterClipboardFormatW,
     };
     use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::core::w;
 
     unsafe {
         let format = RegisterClipboardFormatW(w!("HTML Format"));
@@ -136,8 +136,24 @@ pub fn read_clipboard_html() -> Option<String> {
 pub fn has_rich_structure(html: &str) -> bool {
     let lower = html.to_ascii_lowercase();
     const RICH: &[&str] = &[
-        "<p>", "<p ", "<h1", "<h2", "<h3", "<h4", "<h5", "<h6", "<b>", "<strong", "<i>", "<em>",
-        "<ul", "<ol", "<table", "<a ", "<blockquote", "<o:p>",
+        "<p>",
+        "<p ",
+        "<h1",
+        "<h2",
+        "<h3",
+        "<h4",
+        "<h5",
+        "<h6",
+        "<b>",
+        "<strong",
+        "<i>",
+        "<em>",
+        "<ul",
+        "<ol",
+        "<table",
+        "<a ",
+        "<blockquote",
+        "<o:p>",
     ];
     RICH.iter().any(|tag| lower.contains(tag))
 }
@@ -168,7 +184,8 @@ mod tests {
     /// 头部行长度固定后 = 头部总长 + 片段在 HTML 里的偏移。
     #[test]
     fn parses_the_fragment_out_of_a_standard_payload() {
-        let html = "<html><body><!--StartFragment--><p>你好 **世界**</p><!--EndFragment--></body></html>";
+        let html =
+            "<html><body><!--StartFragment--><p>你好 **世界**</p><!--EndFragment--></body></html>";
         let head = format!(
             "Version:0.9\r\nStartHTML:{:09}\r\nEndHTML:{:09}\r\nStartFragment:{:09}\r\nEndFragment:{:09}\r\n",
             0, 0, 0, 0

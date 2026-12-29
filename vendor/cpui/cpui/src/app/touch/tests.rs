@@ -114,8 +114,11 @@ impl App for MobileForm {
                     ui.text(format_args!("Intro {i}"));
                 }
                 self.input_rect = ui.text_input(&mut self.text).w_fill().response().rect();
-                self.slider_rect =
-                    ui.slider(&mut self.slider, 0.0..=100.0).w_fill().response().rect();
+                self.slider_rect = ui
+                    .slider(&mut self.slider, 0.0..=100.0)
+                    .w_fill()
+                    .response()
+                    .rect();
                 let btn = ui.button("Save").response();
                 self.button_rect = btn.rect();
                 self.clicks += u32::from(btn.clicked());
@@ -430,7 +433,10 @@ fn dragging_a_grabbed_widget_that_caught_a_fling_is_not_cancelled() {
     let at = center(d.app.slider_rect);
     d.start(2, at);
     d.move_to(2, (at.0 + 40.0, at.1));
-    assert!(d.touch.end(2, (at.0 + 40.0, at.1), false, d.now, &mut d.ctx));
+    assert!(
+        d.touch
+            .end(2, (at.0 + 40.0, at.1), false, d.now, &mut d.ctx)
+    );
     assert!(!d.ctx.input.cancel);
 }
 

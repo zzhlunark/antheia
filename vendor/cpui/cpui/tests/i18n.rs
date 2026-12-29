@@ -31,7 +31,10 @@ files = { $count } 个文件
 ";
 
 fn install() {
-    Translations::new().add("en-US", EN).add("zh-CN", ZH).install();
+    Translations::new()
+        .add("en-US", EN)
+        .add("zh-CN", ZH)
+        .install();
 }
 
 #[test]
@@ -65,7 +68,10 @@ fn check_reports_what_does_not_match() {
     assert!(problems[0].starts_with("en-US: line 3: "), "{problems:#?}");
     assert!(problems.contains(&"zh-CN: extra is not in en-US".to_owned()));
     assert!(problems.contains(&"zh-CN: open uses $path, en-US uses $name".to_owned()));
-    let missing = Translations::new().add("en-US", EN).add("zh-CN", ZH).check();
+    let missing = Translations::new()
+        .add("en-US", EN)
+        .add("zh-CN", ZH)
+        .check();
     assert_eq!(missing, ["zh-CN: only-english is missing"]);
 }
 

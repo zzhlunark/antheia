@@ -3,7 +3,6 @@
 
 use super::*;
 
-
 /// 在原文 `source` 的 `*cursor..end` 中找刚放进文字第 `at` 个字节起的 `text`，记到 `map`，
 /// `*cursor` 移到找到处之后。
 ///
@@ -72,7 +71,6 @@ pub(crate) fn backlink(blocks: &mut Vec<Block>, number: &str) {
         },
     );
 }
-
 
 /// 给标题生成锚点的规则：转成小写，空格换成 `-`，去掉其他标点（保留 `-`、`_`）。
 pub fn slug(text: &str) -> String {

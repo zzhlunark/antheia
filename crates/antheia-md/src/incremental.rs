@@ -92,7 +92,10 @@ fn shift_range(range: &Range<usize>, delta: isize) -> Range<usize> {
 /// pandoc 表格的横线（`-----`、`--- ---`、`+---+`）：它们决定表格从哪到哪，可能跨空行。
 fn pandoc_rule(line: &str) -> bool {
     let t = line.trim();
-    t.len() >= 3 && (t.bytes().all(|b| b == b'-' || b == b' ') && t.contains("---") || t.starts_with("+-") || t.starts_with("+="))
+    t.len() >= 3
+        && (t.bytes().all(|b| b == b'-' || b == b' ') && t.contains("---")
+            || t.starts_with("+-")
+            || t.starts_with("+="))
 }
 
 fn block_may_affect_boundary(block: &Block) -> bool {
@@ -229,7 +232,8 @@ impl Markdown {
         // 紧挨窗口的公式块也算：`$$` 可以和前后的文字写在一起，边界由它决定。
         let near_at = first.saturating_sub(1)..(end + 1).min(body);
         let near = &self.blocks[near_at.clone()];
-        if near.iter().any(|b| matches!(b, Block::Math(..))) || replaced.iter().any(block_may_affect_boundary)
+        if near.iter().any(|b| matches!(b, Block::Math(..)))
+            || replaced.iter().any(block_may_affect_boundary)
             || (self.has_toc && replaced.iter().any(heading))
         {
             return None;
@@ -251,7 +255,11 @@ impl Markdown {
         let table = |b: &Block| matches!(b, Block::Table(..));
         let outside = |i: usize| {
             let r = &self.ranges[i];
-            let r = if i >= end { shift_range(r, byte_delta) } else { r.clone() };
+            let r = if i >= end {
+                shift_range(r, byte_delta)
+            } else {
+                r.clone()
+            };
             r.end <= new_len && !slice(r).contains('|')
         };
         if (replaced.iter().any(table) && !window.contains('|'))

@@ -23,7 +23,9 @@ pub(crate) struct Clicks {
 impl Clicks {
     fn press(&mut self, x: f32, y: f32) -> u32 {
         let now = Instant::now();
-        let again = self.at.is_some_and(|(t, x0, y0)| now - t < MULTI_CLICK && (x - x0).abs() < MULTI_SLOP && (y - y0).abs() < MULTI_SLOP);
+        let again = self.at.is_some_and(|(t, x0, y0)| {
+            now - t < MULTI_CLICK && (x - x0).abs() < MULTI_SLOP && (y - y0).abs() < MULTI_SLOP
+        });
         self.count = if again { self.count + 1 } else { 1 };
         self.at = Some((now, x, y));
         self.count
@@ -50,11 +52,17 @@ impl DocEditor {
     pub(crate) fn pointer(&mut self, ui: &mut Ui<'_>, resp: &Response) {
         let notch = notch_px(ui);
         let input = ui.input();
-        let Some((px, py)) = input.pointer else { return self.leave() };
+        let Some((px, py)) = input.pointer else {
+            return self.leave();
+        };
         let a = self.area;
         let inside = resp.hovered();
         let (pressed, released, down) = (input.pressed, input.released, input.down);
-        let (mid_press, mid_release, mid_down) = (input.middle_pressed, input.middle_released, input.middle_down);
+        let (mid_press, mid_release, mid_down) = (
+            input.middle_pressed,
+            input.middle_released,
+            input.middle_down,
+        );
         let (shift, ctrl) = (input.shift, input.command);
         let lines = input.scroll_notches;
         // 滚轮一格折成 40：cpui 按系统“每格滚几行”给出距离，这里换回编辑器自己的步长。
@@ -66,7 +74,11 @@ impl DocEditor {
 
         // 自动滚动中：指针决定速度；任意键退出，按住中键拖动则松开即停。
         if self.auto_scroll.is_some() {
-            if pressed || mid_press || secondary || (mid_release && self.auto_scroll.is_some_and(|s| s.held)) {
+            if pressed
+                || mid_press
+                || secondary
+                || (mid_release && self.auto_scroll.is_some_and(|s| s.held))
+            {
                 self.auto_scroll = None;
             } else if let Some(s) = self.auto_scroll.as_mut() {
                 s.moved(py, mid_down);
@@ -100,9 +112,16 @@ impl DocEditor {
         } else if !down && !pressed {
             // 悬停：表格滚动条、链接提示、右缘滚动条变粗。
             let near = inside && Bar::is_near(a, px);
-            let table = inside.then(|| self.engine.table_bar_at(cx, cy)).flatten().map(|b| (b.block, b.index));
-            let link = inside.then(|| self.engine.laid().and_then(|l| l.link_at(cx, cy))).flatten().map(|u| (u.to_string(), px, py));
-            let changed = self.table_hover != table || self.link_hover.as_ref().map(|l| &l.0) != link.as_ref().map(|l| &l.0);
+            let table = inside
+                .then(|| self.engine.table_bar_at(cx, cy))
+                .flatten()
+                .map(|b| (b.block, b.index));
+            let link = inside
+                .then(|| self.engine.laid().and_then(|l| l.link_at(cx, cy)))
+                .flatten()
+                .map(|u| (u.to_string(), px, py));
+            let changed = self.table_hover != table
+                || self.link_hover.as_ref().map(|l| &l.0) != link.as_ref().map(|l| &l.0);
             self.table_hover = table;
             self.link_hover = link;
             if self.bar.hover(near) {
@@ -139,7 +158,8 @@ impl DocEditor {
             && let Some((top, len)) = Bar::thumb(self.area, self.scroll_y, self.bar.content)
         {
             if !(top..top + len).contains(&py) {
-                self.scroll_y += (py - (top + len / 2.0)) * Bar::drag_ratio(self.area, self.bar.content);
+                self.scroll_y +=
+                    (py - (top + len / 2.0)) * Bar::drag_ratio(self.area, self.bar.content);
             }
             self.glide = None;
             self.bar.drag = Some((py, self.scroll_y));
@@ -153,7 +173,11 @@ impl DocEditor {
                 self.engine.set_table_offset(bar.block, bar.index, to);
                 bar.offset = to.clamp(0.0, bar.max);
             }
-            self.table_drag = Some(TableDrag { bar, x0: cx, from: bar.offset });
+            self.table_drag = Some(TableDrag {
+                bar,
+                x0: cx,
+                from: bar.offset,
+            });
             return;
         }
         self.want_focus = true;
@@ -172,7 +196,9 @@ impl DocEditor {
                 return;
             }
         }
-        let Some(at) = self.source_at(px, py) else { return };
+        let Some(at) = self.source_at(px, py) else {
+            return;
+        };
         match self.clicks.press(px, py) {
             2 => {
                 self.engine.select_word(at);
@@ -186,7 +212,11 @@ impl DocEditor {
             }
             _ => {}
         }
-        let at = if shift { at } else { self.heading_prefix_start(at) };
+        let at = if shift {
+            at
+        } else {
+            self.heading_prefix_start(at)
+        };
         let sel = self.engine.buffer().selection();
         let anchor = if shift { sel.anchor } else { at };
         self.engine.set_selection(Selection::new(anchor, at));
@@ -204,7 +234,11 @@ impl DocEditor {
             return false;
         }
         if let Some(d) = self.table_drag {
-            self.engine.set_table_offset(d.bar.block, d.bar.index, d.from + (cx - d.x0) * d.bar.ratio());
+            self.engine.set_table_offset(
+                d.bar.block,
+                d.bar.index,
+                d.from + (cx - d.x0) * d.bar.ratio(),
+            );
             return true;
         }
         if self.crop_move(cx, cy) {
@@ -217,7 +251,9 @@ impl DocEditor {
             }
             self.drag_from.1 = true;
         }
-        let (Some(anchor), Some(at)) = (self.drag_anchor, self.source_at(px, py)) else { return false };
+        let (Some(anchor), Some(at)) = (self.drag_anchor, self.source_at(px, py)) else {
+            return false;
+        };
         self.engine.set_selection(Selection::new(anchor, at));
         // 拖出视口上下沿：跟着滚，选区能一直延伸。
         let (top, bottom) = (self.area.y, self.area.y + self.area.h);
@@ -251,7 +287,11 @@ impl DocEditor {
             return false;
         }
         // 鼠标滚轮按格跳，平滑地滑过去；触控板本来就是逐像素的，直接跟手。
-        let step = if lines { dy / 40.0 * self.base * 1.6 * 3.0 } else { dy };
+        let step = if lines {
+            dy / 40.0 * self.base * 1.6 * 3.0
+        } else {
+            dy
+        };
         if lines && !antheia_theme::motion::reduced() {
             let goal = self.glide.map_or(self.scroll_y, |g| g.0) + step;
             let last = self.glide.map_or(std::time::Instant::now(), |g| g.1);

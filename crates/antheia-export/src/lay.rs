@@ -17,17 +17,34 @@ impl Laidout {
 }
 
 /// 按栏宽 `width`、正文字号 `base`（逻辑像素）排版 `source`；`base_dir` 是相对路径图片的起点。
-pub(crate) fn lay(source: &str, base_dir: Option<&Path>, width: f32, base: f32, theme: &Theme, m: &mut dyn Measure) -> Laidout {
+pub(crate) fn lay(
+    source: &str,
+    base_dir: Option<&Path>,
+    width: f32,
+    base: f32,
+    theme: &Theme,
+    m: &mut dyn Measure,
+) -> Laidout {
     let mut engine = Engine::new(source, base_dir.map(|d| d.join("_.md")));
     engine.live = false;
     engine.readonly = true;
-    let mut key = Key { width, base, tall: 100_000.0, ..Key::default() };
+    let mut key = Key {
+        width,
+        base,
+        tall: 100_000.0,
+        rule: crate::rule_style(),
+        ..Key::default()
+    };
     engine.layout(key.clone(), theme, m);
     let wanted = engine.take_wanted();
     if !wanted.is_empty() {
         for (path, _) in wanted {
             let slot = match antheia_media::load(&path) {
-                Ok(d) => ImageSlot::Ready { width: d.rgba.width(), height: d.rgba.height(), density: d.density },
+                Ok(d) => ImageSlot::Ready {
+                    width: d.rgba.width(),
+                    height: d.rgba.height(),
+                    density: d.density,
+                },
                 Err(_) => ImageSlot::Failed,
             };
             engine.set_image(path, slot);

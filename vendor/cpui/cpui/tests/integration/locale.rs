@@ -21,7 +21,10 @@ impl App for Confirm {
 
 fn buttons<A: App>(harness: &Harness<A>) -> Vec<String> {
     let buttons = harness.all(Role::Button);
-    let mut labels: Vec<_> = buttons.iter().filter_map(|b| b.name().map(str::to_owned)).collect();
+    let mut labels: Vec<_> = buttons
+        .iter()
+        .filter_map(|b| b.name().map(str::to_owned))
+        .collect();
     labels.sort();
     labels
 }

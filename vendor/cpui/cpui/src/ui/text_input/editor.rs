@@ -78,7 +78,9 @@ impl Layout<'_> {
 
     /// The line `pos` is on: the last one starting at or before it.
     pub(super) fn line_of(lines: &[(usize, usize)], pos: usize) -> usize {
-        lines.partition_point(|&(start, _)| start <= pos).saturating_sub(1)
+        lines
+            .partition_point(|&(start, _)| start <= pos)
+            .saturating_sub(1)
     }
 
     /// The row a caret at `pos` is drawn on, where a soft wrap shares `pos` between two rows: the
@@ -112,7 +114,10 @@ impl Layout<'_> {
         if !dir.is_rtl() {
             return 0.0;
         }
-        let used = self.renderer.font_system().measure_line(self.face(), line, dir);
+        let used = self
+            .renderer
+            .font_system()
+            .measure_line(self.face(), line, dir);
         crate::wrap::align_offset(
             crate::style::Align::Start,
             (self.area_width - used).max(0.0),
@@ -376,7 +381,10 @@ impl Layout<'_> {
         let (line, dir) = (&text[start..end], crate::wrap::paragraph_dir(text, start));
         // A right-to-left line is drawn inset from the left edge; measure from where it starts.
         let x = x - self.align_left(line, dir);
-        let at = self.renderer.font_system().index_at(self.face(), line, dir, x);
+        let at = self
+            .renderer
+            .font_system()
+            .index_at(self.face(), line, dir, x);
         // Past the end of a row that a soft wrap continues, the caret stays on that row.
         let wrapped = at == line.len() && lines.get(i + 1).is_some_and(|next| next.0 == end);
         // Where the direction changes, the position nearest `x` may be drawn against the
@@ -494,7 +502,10 @@ impl<'v> Editor<'v, '_> {
 
     /// The position of `pos` from the text area's top left, before scrolling.
     pub(super) fn point(&self, pos: usize) -> (f32, f32) {
-        self.inside(self.layout.point(self.value, &self.lines, (pos, Affinity::Before)))
+        self.inside(
+            self.layout
+                .point(self.value, &self.lines, (pos, Affinity::Before)),
+        )
     }
 
     /// The position of the caret, drawn against its side, from the text area's top left.
@@ -502,13 +513,18 @@ impl<'v> Editor<'v, '_> {
         let Cursor {
             caret, affinity, ..
         } = self.cursor;
-        self.inside(self.layout.point(self.value, &self.lines, (caret, affinity)))
+        self.inside(
+            self.layout
+                .point(self.value, &self.lines, (caret, affinity)),
+        )
     }
 
     /// Keeps a position of a wrapped input at its right edge, which spaces at the end of a line
     /// hang past.
     fn inside(&self, (x, y): (f32, f32)) -> (f32, f32) {
-        let edge = self.wrap.map_or(f32::INFINITY, |width| (width - CARET).max(0.0));
+        let edge = self
+            .wrap
+            .map_or(f32::INFINITY, |width| (width - CARET).max(0.0));
         (x.min(edge), y)
     }
 
@@ -585,7 +601,10 @@ impl<'v> Editor<'v, '_> {
         if !self.multiline {
             text = text.replace('\n', " ");
         }
-        if let Some((end, _)) = self.max_length.and_then(|limit| text.char_indices().nth(limit)) {
+        if let Some((end, _)) = self
+            .max_length
+            .and_then(|limit| text.char_indices().nth(limit))
+        {
             text.truncate(end);
         }
         let changed = *self.value != text;
@@ -758,7 +777,9 @@ impl<'v> Editor<'v, '_> {
                 Key::Enter if multiline => self.insert(ctx, "\n", Join::Typing),
                 Key::Undo | Key::Redo => {
                     let (value, cursor) = (&mut *self.value, &mut self.cursor);
-                    ctx.histories.get_mut(&self.id).is_some_and(|(history, _)| match key {
+                    ctx.histories
+                        .get_mut(&self.id)
+                        .is_some_and(|(history, _)| match key {
                         Key::Undo => history.undo(value, cursor),
                         _ => history.redo(value, cursor),
                     })
@@ -804,8 +825,11 @@ impl<'v> Editor<'v, '_> {
                 // Each end is drawn against the selected text, at the edge of the selection.
                 let range = self.cursor.selection();
                 let (x0, y0) =
-                    self.layout.point(value, &self.lines, (range.start, Affinity::After));
-                let (x1, y1) = self.layout.point(value, &self.lines, (range.end, Affinity::Before));
+                    self.layout
+                        .point(value, &self.lines, (range.start, Affinity::After));
+                let (x1, y1) = self
+                    .layout
+                    .point(value, &self.lines, (range.end, Affinity::Before));
                 let left_is_start = if y0 == y1 {
                     x0 <= x1
                 } else {
@@ -823,7 +847,9 @@ impl<'v> Editor<'v, '_> {
                 let right = matches!(key, Key::Right | Key::WordRight);
                 let word = matches!(key, Key::WordLeft | Key::WordRight);
                 let from = (caret, self.cursor.affinity);
-                let (next, side) = self.layout.horizontal(value, &self.lines, from, right, word);
+                let (next, side) = self
+                    .layout
+                    .horizontal(value, &self.lines, from, right, word);
                 self.cursor.move_to_side(next, side, shift);
             }
             Key::Home => self.cursor.move_to(line.0, shift),
@@ -952,8 +978,9 @@ impl<'v> Editor<'v, '_> {
             ctx.input_lines.push((text.start, text.end));
         } else {
             let base = text.start;
-            let absolute =
-                lines.iter().map(|&(a, b)| (base + shown(a) as u32, base + shown(b) as u32));
+            let absolute = lines
+                .iter()
+                .map(|&(a, b)| (base + shown(a) as u32, base + shown(b) as u32));
             ctx.input_lines.extend(absolute);
         }
         let line_range = first..ctx.input_lines.len() as u32;

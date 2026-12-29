@@ -122,7 +122,11 @@ impl<'u, 'a> Collapsible<'u, 'a> {
         let mut open = match &bound {
             Some(open) => **open,
             None => {
-                let entry = ui.ctx.toggles.entry(id).or_insert((self.default_open, frame));
+                let entry = ui
+                    .ctx
+                    .toggles
+                    .entry(id)
+                    .or_insert((self.default_open, frame));
                 entry.1 = frame;
                 entry.0
             }
@@ -139,7 +143,9 @@ impl<'u, 'a> Collapsible<'u, 'a> {
             *bound = open;
         }
         let theme = ui.ctx.theme;
-        let turn = ui.ctx.animate_slower(id, 0, if open { 1.0 } else { 0.0 }, REVEAL);
+        let turn = ui
+            .ctx
+            .animate_slower(id, 0, if open { 1.0 } else { 0.0 }, REVEAL);
         let hover = (ui.ctx).animate(id, 1, if response.hovered { 1.0 } else { 0.0 });
         let disabled = ui.disabled;
         let style = Style::item(&theme, hover).gap(ARROW_GAP);
@@ -162,7 +168,10 @@ impl<'u, 'a> Collapsible<'u, 'a> {
         ui.ctx.tree.close();
         let access = ui.describe(id, node, accesskit::Role::Button);
         (access.label, access.expanded) = (self.title, Some(open));
-        let body = Style::column().w_fill().gap(theme.spacing).padding(crate::style::Edges {
+        let body = Style::column()
+            .w_fill()
+            .gap(theme.spacing)
+            .padding(crate::style::Edges {
             // Under the title, past the arrow.
             left: crate::style::ITEM_PADDING + ARROW + ARROW_GAP,
             ..Default::default()

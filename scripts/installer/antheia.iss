@@ -87,18 +87,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: no
 [UninstallRun]
 ; 无 —— 用户数据（%APPDATA%\Antheia-MD）保留，不静默删
 
-[Code]
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  OldShortcut: string;
-  OldFolder: string;
-begin
-  if CurStep = ssPostInstall then
-  begin
-    OldFolder := ExpandConstant('{userprograms}\{#MyAppName}');
-    OldShortcut := OldFolder + '\{#MyAppName}.lnk';
-    if FileExists(OldShortcut) then
-      DeleteFile(OldShortcut);
-    RemoveDir(OldFolder);
-  end;
-end;
+[InstallDelete]
+; 清掉旧版本残留的同名菜单目录，必须在 [Icons] 创建新快捷方式之前执行。
+Type: filesandordirs; Name: "{userprograms}\{#MyAppName}"

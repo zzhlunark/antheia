@@ -57,13 +57,18 @@ struct Groups {
 
 impl App for Groups {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let changed = ui.toggle_group(&mut self.align).aria_label("Alignment").children(|group| {
+        let changed = ui
+            .toggle_group(&mut self.align)
+            .aria_label("Alignment")
+            .children(|group| {
             group.item(0, "Left");
             group.item(1, "Center");
             group.item(2, "Right").disabled(true);
         });
         self.changes += u32::from(changed);
-        ui.multi_toggle_group(&mut self.styles).outline().children(|group| {
+        ui.multi_toggle_group(&mut self.styles)
+            .outline()
+            .children(|group| {
             group.item("bold", "Bold");
             group.item("italic", "Italic");
         });

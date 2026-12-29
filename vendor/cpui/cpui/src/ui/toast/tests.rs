@@ -205,8 +205,9 @@ fn the_newest_three_show_and_the_rest_wait() {
         }
     });
     d.after(0.0);
-    let shown: Vec<bool> =
-        (d.toasts().iter()).map(|t| d.ctx.full_rect_of(t.id).is_some()).collect();
+    let shown: Vec<bool> = (d.toasts().iter())
+        .map(|t| d.ctx.full_rect_of(t.id).is_some())
+        .collect();
     assert_eq!(shown, [false, false, true, true, true]);
     d.run(|ui| ui.close_toast("4"));
     d.after(0.0);
@@ -266,7 +267,8 @@ fn top_toasts_keep_below_the_title_bar_and_the_apps_own_bars() {
     use crate::window::TitleBarInsets;
     let top = |bar: f32, own: f32| {
         let mut d = Driver::new();
-        d.ctx.set_title_bar_insets(TitleBarInsets::new(78.0, 0.0, bar));
+        d.ctx
+            .set_title_bar_insets(TitleBarInsets::new(78.0, 0.0, bar));
         d.run(move |ui| {
             ui.set_toast_position(ToastPosition::TopCenter);
             ui.set_toast_insets(Edges {

@@ -294,8 +294,11 @@ impl<'a> Field<'_, 'a> {
             };
             // A press on the label focuses that control, if it can be used.
             let target = at.map_or(stop, |at| Some(declared[at].id));
-            let usable =
-                |id: &Id| ui.ctx.focusables[focusables..].iter().any(|(stop, _)| stop == id);
+            let usable = |id: &Id| {
+                ui.ctx.focusables[focusables..]
+                    .iter()
+                    .any(|(stop, _)| stop == id)
+            };
             if clicked
                 && at.is_none_or(|i| !declared[i].disabled)
                 && let Some(target) = target.filter(usable)
@@ -314,7 +317,9 @@ impl<'a> Field<'_, 'a> {
                 }
                 let access = &mut declared[at];
                 // An error is heard before what the control says of itself.
-                let help = description.clone().filter(|_| access.description.is_empty());
+                let help = description
+                    .clone()
+                    .filter(|_| access.description.is_empty());
                 if let Some(text) = error.clone().or(help) {
                     access.description = text;
                 }
@@ -330,7 +335,10 @@ impl<'a> Field<'_, 'a> {
 
 impl Ui<'_> {
     fn label_width(&self, text: &str, size: f32) -> f32 {
-        self.renderer.font_system().measure(label_font(size), text).ceil()
+        self.renderer
+            .font_system()
+            .measure(label_font(size), text)
+            .ceil()
     }
 
     /// A required label gets a danger-colored asterisk. Returns the text node.

@@ -19,6 +19,7 @@ antheia-engine = { path = "../antheia-engine" }
 antheia-export = { path = "../antheia-export" }
 antheia-md = { path = "../antheia-md" }
 antheia-media = { path = "../antheia-media" }
+antheia-card = { path = "../antheia-card" }
 antheia-theme.workspace = true
 antheia-io.workspace = true
 serde.workspace = true

@@ -293,7 +293,10 @@ impl ShapedLine {
                 previous = Some((i, first));
             }
 
-            let end = self.clusters.get(i + 1).map_or(self.glyphs.len(), |c| c.glyph as usize);
+            let end = self
+                .clusters
+                .get(i + 1)
+                .map_or(self.glyphs.len(), |c| c.glyph as usize);
             let c = &mut self.clusters[i];
             c.x += shift;
             c.pen += shift;
@@ -322,7 +325,10 @@ impl ShapedLine {
         let (first, end) = match self.logical.get(from..to) {
             Some([]) | None => {
                 // Nothing starts in the range: it lies where the next cluster does.
-                let at = self.logical.get(from).map_or(self.clusters.len(), |&i| i as usize);
+                let at = self
+                    .logical
+                    .get(from)
+                    .map_or(self.clusters.len(), |&i| i as usize);
                 (at, at)
             }
             Some(pick) => {
@@ -332,7 +338,11 @@ impl ShapedLine {
                 (low, high)
             }
         };
-        let glyph = |i: usize| self.clusters.get(i).map_or(self.glyphs.len(), |c| c.glyph as usize);
+        let glyph = |i: usize| {
+            self.clusters
+                .get(i)
+                .map_or(self.glyphs.len(), |c| c.glyph as usize)
+        };
         let pen = |i: usize| self.clusters.get(i).map_or(self.width, |c| c.pen);
         Cut {
             clusters: first..end,
@@ -359,7 +369,12 @@ impl ShapedLine {
 
     /// Returns the caret byte position nearest to `x`.
     pub(crate) fn index_at(&self, text: &str, x: f32) -> usize {
-        let Some(c) = self.clusters.iter().find(|c| x < c.x + c.w).or(self.clusters.last()) else {
+        let Some(c) = self
+            .clusters
+            .iter()
+            .find(|c| x < c.x + c.w)
+            .or(self.clusters.last())
+        else {
             return 0;
         };
         let range = c.range.start as usize..c.range.end as usize;
@@ -1039,7 +1054,8 @@ impl GlyphCache {
                 (slot, (style.step != 0).then_some(widen))
             } else if contextual && style.step != 0 {
                 let (slot, _, widen) =
-                    self.fonts.resolve_weighted(kind, style.step, style.italic, c);
+                    self.fonts
+                        .resolve_weighted(kind, style.step, style.italic, c);
                 (slot, Some(widen))
             } else {
                 (self.fonts.resolve(kind, style.italic, c).0, None)
@@ -1099,7 +1115,9 @@ impl GlyphCache {
             } else {
                 style.step
             };
-            let own = (step != 0).then(|| self.fonts.weighted(*slot, step)).flatten();
+            let own = (step != 0)
+                .then(|| self.fonts.weighted(*slot, step))
+                .flatten();
             match own.filter(|&own| self.fonts.covers(*slot, own, source)) {
                 Some(own) => (own, 0),
                 None => (*slot, step.max(0) as u8),
@@ -1154,7 +1172,10 @@ impl GlyphCache {
                 };
                 let face = self.fonts.face(slot).expect("the selected slot is loaded");
                 let extra = self.fonts.feature_list(features);
-                let fragment = self.lines.words.get(&mut self.shaper, face, settings, extra, word);
+                let fragment = self
+                    .lines
+                    .words
+                    .get(&mut self.shaper, face, settings, extra, word);
                 let at = (range.start + at, slot, false);
                 self.place_clusters(placement, &fragment, at, (scale, wider));
             }
@@ -1243,7 +1264,9 @@ impl GlyphCache {
         x: f32,
     ) -> usize {
         if needs_line(text, style, dir) {
-            return self.line(kind, style, size, text, Some(dir)).index_at(text, x);
+            return self
+                .line(kind, style, size, text, Some(dir))
+                .index_at(text, x);
         }
         // `pen` is where the next cluster draws; squeezing moves the boundary with it.
         let mut pen = 0.0;
@@ -1277,7 +1300,9 @@ impl GlyphCache {
         index: usize,
     ) -> f32 {
         if needs_line(text, style, dir) {
-            return self.line(kind, style, size, text, Some(dir)).caret_x(text, index);
+            return self
+                .line(kind, style, size, text, Some(dir))
+                .caret_x(text, index);
         }
         let index = index.min(text.len());
         self.prefix(kind, style, size, text, index)
@@ -1296,7 +1321,10 @@ impl GlyphCache {
         let mut context = PunctuationContext::new(text);
         let (width, _) = self.measure_run(face, &mut context, 0, &text[..index]);
         let trim = self.trim_at(face, &mut context, text, index);
-        width - trim.filter(|trim| trim.first).map_or(0.0, |trim| trim.width)
+        width
+            - trim
+                .filter(|trim| trim.first)
+                .map_or(0.0, |trim| trim.width)
     }
 
     /// Passes the horizontal spans of byte `range`, from the line start, to `span`.

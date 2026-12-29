@@ -16,6 +16,17 @@ pub(crate) enum Choice {
 
 type Then = Box<dyn FnOnce(&mut Workbench, Choice, bool)>;
 
+/// 关闭前的确认框内容（标题、正文、细节、按钮、危险、不再询问），淡出时照着画。
+#[derive(Clone)]
+pub(crate) struct ConfirmGhost(
+    String,
+    String,
+    Option<String>,
+    Vec<String>,
+    bool,
+    Option<bool>,
+);
+
 pub(crate) struct Confirm {
     pub title: String,
     pub body: String,
@@ -31,7 +42,12 @@ pub(crate) struct Confirm {
 
 impl Confirm {
     /// 只有一个动作的确认（另有「取消」）。
-    pub fn new(title: &str, body: &str, action: &str, then: impl FnOnce(&mut Workbench, bool) + 'static) -> Self {
+    pub fn new(
+        title: &str,
+        body: &str,
+        action: &str,
+        then: impl FnOnce(&mut Workbench, bool) + 'static,
+    ) -> Self {
         Self::choices(title, body, &[action], move |w, c, dont| {
             if c == Choice::Button(0) {
                 then(w, dont);
@@ -40,7 +56,12 @@ impl Confirm {
     }
 
     /// 多个选项（另有「取消」）。
-    pub fn choices(title: &str, body: &str, buttons: &[&str], then: impl FnOnce(&mut Workbench, Choice, bool) + 'static) -> Self {
+    pub fn choices(
+        title: &str,
+        body: &str,
+        buttons: &[&str],
+        then: impl FnOnce(&mut Workbench, Choice, bool) + 'static,
+    ) -> Self {
         Confirm {
             title: title.into(),
             body: body.into(),
@@ -60,11 +81,17 @@ impl Workbench {
     }
 
     pub(crate) fn finish_confirm(&mut self, ok: bool) {
-        self.finish_with(if ok { Choice::Button(0) } else { Choice::Cancel });
+        self.finish_with(if ok {
+            Choice::Button(0)
+        } else {
+            Choice::Cancel
+        });
     }
 
     fn finish_with(&mut self, choice: Choice) {
-        let Some(mut c) = self.confirm.take() else { return };
+        let Some(mut c) = self.confirm.take() else {
+            return;
+        };
         if let Some(then) = c.then.take() {
             then(self, choice, c.dont_ask.unwrap_or(false));
         }
@@ -72,15 +99,34 @@ impl Workbench {
     }
 
     pub(crate) fn confirm_panel(&mut self, ui: &mut Ui<'_>) {
-        let Some(c) = self.confirm.as_ref() else { return };
+        let open = self.confirm.is_some();
+        if let Some(c) = self.confirm.as_ref() {
+            self.ghosts.confirm = Some(ConfirmGhost(
+                c.title.clone(),
+                c.body.clone(),
+                c.detail.clone(),
+                c.buttons.clone(),
+                c.danger,
+                c.dont_ask,
+            ));
+        }
+        let Some(ConfirmGhost(title, body, detail, buttons, danger, dont)) =
+            self.ghosts.confirm.clone()
+        else {
+            return;
+        };
         let t = self.theme.clone();
-        let k = super::controls::appear(ui, "confirm-in");
         let mut choice = None;
         let mut flip = false;
-        let (title, body, detail, buttons, danger, dont) = (c.title.clone(), c.body.clone(), c.detail.clone(), c.buttons.clone(), c.danger, c.dont_ask);
         let mut on_card = false;
-        let (_, scrim) = ui.overlay(Place::Fill).fill().center().bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k)).children_with_response(|ui| {
-            let (_, card) = ui.column()
+        let shown = super::fade::fade(ui, "confirm-in", open, |ui, k| {
+            ui.overlay(Place::Fill)
+                .fill()
+                .center()
+                .bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k))
+                .children_with_response(|ui| {
+                    let (_, card) = ui
+                        .column()
                 .w(400)
                 .p(20)
                 .gap(10)
@@ -94,16 +140,33 @@ impl Workbench {
                     ui.text(&title).text_size(15).text_color(rgb(t.text));
                     ui.text(&body).text_size(13).text_color(rgb(t.text_muted));
                     if let Some(d) = &detail {
-                        ui.row().w_fill().px(10).py(6).rounded(6).bg(hover(&t)).children(|ui| {
-                            ui.text(d).mono().text_size(12).text_color(rgb(t.text)).line_clamp(3);
+                                ui.row()
+                                    .w_fill()
+                                    .px(10)
+                                    .py(6)
+                                    .rounded(6)
+                                    .bg(hover(&t))
+                                    .children(|ui| {
+                                        ui.text(d)
+                                            .mono()
+                                            .text_size(12)
+                                            .text_color(rgb(t.text))
+                                            .line_clamp(3);
                         });
                     }
-                    ui.row().w_fill().pt(6).gap(8).items_center().children(|ui| {
+                            ui.row()
+                                .w_fill()
+                                .pt(6)
+                                .gap(8)
+                                .items_center()
+                                .children(|ui| {
                         if let Some(on) = dont {
                             if switch(ui, &t, "confirm-dont-ask", on) {
                                 flip = true;
                             }
-                            ui.text("不再询问").text_size(12.5).text_color(rgb(t.text_muted));
+                                        ui.text("不再询问")
+                                            .text_size(12.5)
+                                            .text_color(rgb(t.text_muted));
                         }
                         ui.spacer();
                         if ui.button("取消").outline().clicked() {
@@ -111,7 +174,11 @@ impl Workbench {
                         }
                         for (i, b) in buttons.iter().enumerate().rev() {
                             let el = ui.button(b);
-                            let el = if i == 0 { if danger { el.danger() } else { el.primary() } } else { el.outline() };
+                                        let el = if i == 0 {
+                                            if danger { el.danger() } else { el.primary() }
+                                        } else {
+                                            el.outline()
+                                        };
                             if el.clicked() {
                                 choice = Some(Choice::Button(i));
                             }
@@ -119,7 +186,16 @@ impl Workbench {
                     });
                 });
             on_card = card.hovered();
+                })
+                .1
         });
+        let Some(scrim) = shown else {
+            self.ghosts.confirm = None;
+            return;
+        };
+        if !open {
+            return;
+        }
         if flip && let Some(c) = self.confirm.as_mut() {
             c.dont_ask = c.dont_ask.map(|v| !v);
         }
@@ -137,7 +213,11 @@ impl Workbench {
             crate::platform::open_url(&url);
             return;
         }
-        let mut c = Confirm::new("打开外部链接", "即将使用默认浏览器打开：", "打开", {
+        let mut c = Confirm::new(
+            "打开外部链接",
+            "即将使用默认浏览器打开：",
+            "打开",
+            {
             let url = url.clone();
             move |w, dont_ask| {
                 if dont_ask {
@@ -146,7 +226,8 @@ impl Workbench {
                 }
                 crate::platform::open_url(&url);
             }
-        });
+            },
+        );
         c.detail = Some(url);
         c.dont_ask = Some(false);
         self.ask(c);
@@ -157,9 +238,15 @@ impl Workbench {
         if self.confirm.is_some() || self.menu.is_some() {
             return;
         }
-        let Some((url, x, y)) = self.editor().link_hover.clone() else { return };
+        let Some((url, x, y)) = self.editor().link_hover.clone() else {
+            return;
+        };
         let t = self.theme.clone();
-        let shown: String = if url.chars().count() > 64 { url.chars().take(61).chain("…".chars()).collect() } else { url };
+        let shown: String = if url.chars().count() > 64 {
+            url.chars().take(61).chain("…".chars()).collect()
+        } else {
+            url
+        };
         let k = super::controls::appear(ui, ("link-tip", shown.clone()));
         ui.overlay(Place::At(x + 12.0, y + 18.0))
             .px(10)
@@ -173,7 +260,9 @@ impl Workbench {
             .flex_col()
             .children(|ui| {
                 ui.text(&shown).text_size(12).text_color(rgb(t.text));
-                ui.text("Ctrl+点击打开").text_size(11).text_color(rgb(t.text_faint));
+                ui.text("Ctrl+点击打开")
+                    .text_size(11)
+                    .text_color(rgb(t.text_faint));
             });
     }
 }

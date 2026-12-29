@@ -26,7 +26,10 @@ impl Ui<'_> {
         }
         let ctx = &mut *self.ctx;
         // A finger down elsewhere hides the menu.
-        let on_menu = ctx.active.or(ctx.hot).is_some_and(|id| ctx.touch.menu.contains(&id));
+        let on_menu = ctx
+            .active
+            .or(ctx.hot)
+            .is_some_and(|id| ctx.touch.menu.contains(&id));
         let showing_menu = ctx.touch.drag.is_none() && (!ctx.input.down || on_menu);
         let touch = &mut ctx.touch;
         touch.handles = [None; 2];
@@ -49,8 +52,10 @@ impl Ui<'_> {
                     let style = Style::column().w(HANDLE_WIDTH).items_center();
                     let (_, id, _) =
                         ui.float_layer(Place::At(x - HANDLE_WIDTH / 2.0, y), style, true, |ui| {
-                            let knob =
-                                Style::default().size(KNOB, KNOB).rounded(KNOB / 2.0).bg(accent);
+                            let knob = Style::default()
+                                .size(KNOB, KNOB)
+                                .rounded(KNOB / 2.0)
+                                .bg(accent);
                             let stem = Style::default().size(2, line).bg(accent);
                             for style in if end == 0 { [knob, stem] } else { [stem, knob] } {
                                 ui.container(style).children(|_| {});
@@ -125,7 +130,9 @@ impl Ui<'_> {
             }
         });
         let ctx = &mut *self.ctx;
-        ctx.touch.menu.extend(ctx.widgets[widgets..].iter().map(|&(id, _)| id));
+        ctx.touch
+            .menu
+            .extend(ctx.widgets[widgets..].iter().map(|&(id, _)| id));
         if ctx.focus.is_some_and(|id| ctx.touch.menu.contains(&id)) {
             ctx.focus = focus;
         }

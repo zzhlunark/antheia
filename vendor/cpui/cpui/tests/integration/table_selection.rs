@@ -25,7 +25,11 @@ impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let columns = [TableColumn::new("名称")];
         let rows = if self.shrunk { 3 } else { 8 };
-        let table = ui.table(&columns, rows).row_height(20.0).h(240).selection(&mut self.picked);
+        let table = ui
+            .table(&columns, rows)
+            .row_height(20.0)
+            .h(240)
+            .selection(&mut self.picked);
         let table = if self.unbound {
             table
         } else {
@@ -172,7 +176,10 @@ struct Wide;
 impl App for Wide {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let columns = [
-            TableColumn::new("名称").w(120).resizable().align(Align::End),
+            TableColumn::new("名称")
+                .w(120)
+                .resizable()
+                .align(Align::End),
             TableColumn::new("大小"),
         ];
         ui.table(&columns, 3).row_height(20.0).show(|row, i| {

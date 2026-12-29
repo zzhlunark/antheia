@@ -121,7 +121,9 @@ impl FontSpec {
     /// ```
     pub fn check(&self) -> Result<(), FontError> {
         let file = self.resolve().ok_or(FontError::NotFound)?;
-        crate::text::font::Face::open(&file).map(drop).ok_or(FontError::Unsupported)
+        crate::text::font::Face::open(&file)
+            .map(drop)
+            .ok_or(FontError::Unsupported)
     }
 
     /// Resolves to a font file; `None` if the path is not a file or the name is unknown, in which
@@ -260,7 +262,9 @@ fn resolve_file_name(name: &str) -> Option<FontFile> {
         return found.clone();
     }
     let found = by_file_name(font_index(), name);
-    lock().get_or_insert_with(HashMap::new).insert(key, found.clone());
+    lock()
+        .get_or_insert_with(HashMap::new)
+        .insert(key, found.clone());
     found
 }
 
@@ -278,8 +282,13 @@ pub(super) fn by_file_name(index: &[(String, PathBuf)], name: &str) -> Option<Fo
     if target.is_empty() {
         return None;
     }
-    let mut matches = index.iter().filter(|(stem, _)| stem.starts_with(&target)).peekable();
-    let first = matches.peek().map(|(_, path)| FontFile::first(path.clone()));
+    let mut matches = index
+        .iter()
+        .filter(|(stem, _)| stem.starts_with(&target))
+        .peekable();
+    let first = matches
+        .peek()
+        .map(|(_, path)| FontFile::first(path.clone()));
     let mut best = None;
     for (_, path) in matches.filter(|(_, path)| is_font_file(path)) {
         let Some(data) = load(path) else {
@@ -312,7 +321,9 @@ pub(super) fn by_file_name(index: &[(String, PathBuf)], name: &str) -> Option<Fo
 /// Whether `path` names a TrueType or OpenType font or collection.
 pub(super) fn is_font_file(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-        ["ttf", "otf", "ttc", "otc"].iter().any(|known| e.eq_ignore_ascii_case(known))
+        ["ttf", "otf", "ttc", "otc"]
+            .iter()
+            .any(|known| e.eq_ignore_ascii_case(known))
     })
 }
 
@@ -456,13 +467,12 @@ mod apple {
         names.iter().map(|name| name.to_string()).collect()
     }
 
-    /// Returns paths of installed font files, including every face in collections.
+    /// antheia patch: returns paths of installed font files, including every face in collections.
     pub(in crate::text) fn font_paths() -> Vec<PathBuf> {
         // SAFETY: no preconditions; the function returns a retained array documented to contain
         // only CFURLs, so it may be used as CFArray<CFURL>.
-        let urls: CFRetained<CFArray<CFURL>> = unsafe {
-            CFRetained::cast_unchecked(CTFontManagerCopyAvailableFontURLs())
-        };
+        let urls: CFRetained<CFArray<CFURL>> =
+            unsafe { CFRetained::cast_unchecked(CTFontManagerCopyAvailableFontURLs()) };
         urls.iter()
             .filter_map(|url| url.to_file_path())
             .filter(|path| super::is_font_file(path))

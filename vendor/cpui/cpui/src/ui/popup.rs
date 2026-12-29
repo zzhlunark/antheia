@@ -220,9 +220,13 @@ impl Drop for Tooltip<'_, '_> {
             let (text, key) = (self.text.clone(), self.key);
             self.show(Style::row().gap(8), |ui| {
                 let t = ui.ctx.theme;
-                ui.text_from(text).text_sm().text_color(t.tooltip_foreground);
+                ui.text_from(text)
+                    .text_sm()
+                    .text_color(t.tooltip_foreground);
                 if let Some(key) = key {
-                    ui.widget_text(key).text_sm().text_color(t.tooltip_foreground.alpha(0.6));
+                    ui.widget_text(key)
+                        .text_sm()
+                        .text_color(t.tooltip_foreground.alpha(0.6));
                 }
             });
         }
@@ -294,7 +298,9 @@ impl<'a> Ui<'a> {
                 let at = since.checked_add(wait);
                 // Moving along a toolbar after another tooltip skips the default wait.
                 let warm = delay.is_none()
-                    && ctx.tooltip_at.is_some_and(|shown| now < shown + TOOLTIP_WARM);
+                    && ctx
+                        .tooltip_at
+                        .is_some_and(|shown| now < shown + TOOLTIP_WARM);
                 let due = at.is_some_and(|at| now >= at);
                 if let Some(at) = at.filter(|at| now < *at && !warm) {
                     ctx.wake_at(at);
@@ -533,7 +539,10 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn open_dialog(&mut self, key: impl Hash) {
         let ctx = &mut *self.ctx;
-        let state = ctx.dialogs.entry(dialog_id(key)).or_insert_with(|| DialogState {
+        let state = ctx
+            .dialogs
+            .entry(dialog_id(key))
+            .or_insert_with(|| DialogState {
             seen: ctx.frames,
             clicks: ctx.clicks,
             opening: Some(ctx.input.keyboard_origin()),
@@ -797,7 +806,12 @@ impl<'a> Ui<'a> {
         if opened {
             self.ctx.popups.insert(id, frame);
         }
-        let open = self.ctx.popups.get_mut(&id).map(|seen| *seen = frame).is_some();
+        let open = self
+            .ctx
+            .popups
+            .get_mut(&id)
+            .map(|seen| *seen = frame)
+            .is_some();
         (open, opened)
     }
 
@@ -850,7 +864,11 @@ impl<'a> Ui<'a> {
     fn end_dialog(&mut self, id: Id) {
         let restore = self.ctx.dialogs.remove(&id).and_then(|state| state.restore);
         let ctx = &mut *self.ctx;
-        if ctx.entry_focus.as_ref().is_some_and(|entry| entry.dialog == id) {
+        if ctx
+            .entry_focus
+            .as_ref()
+            .is_some_and(|entry| entry.dialog == id)
+        {
             ctx.entry_focus = None;
         }
         // A close and reopen can happen without a layout of the closed dialog in between.
@@ -897,13 +915,15 @@ impl<'a> Ui<'a> {
     /// How far the dialog `id` is shown, from 0 to 1: it fades in as it opens and out once
     /// closed. At 0 it is not drawn.
     fn dialog_shown(&mut self, id: Id, open: bool) -> f32 {
-        self.ctx.fade_effect(id, 0, open, REVEAL, MotionEffect::Popup)
+        self.ctx
+            .fade_effect(id, 0, open, REVEAL, MotionEffect::Popup)
     }
 
     /// How far the floating panel of `key` is shown, from 0 to 1: it fades in as it opens and
     /// out once closed. At 0 it is not drawn.
     pub(crate) fn float_shown(&mut self, key: Id, open: bool) -> f32 {
-        self.ctx.fade_effect(key.with("shown"), 0, open, 1.0, MotionEffect::Popup)
+        self.ctx
+            .fade_effect(key.with("shown"), 0, open, 1.0, MotionEffect::Popup)
     }
 
     /// Runs `f`, which declares a panel. Once closed, while it fades out, nothing in it takes
@@ -925,7 +945,9 @@ impl<'a> Ui<'a> {
         let mut cleared = false;
         if !open {
             let ctx = &mut *self.ctx;
-            let inside = ctx.widgets[before.0..].iter().any(|&(id, _)| Some(id) == focus);
+            let inside = ctx.widgets[before.0..]
+                .iter()
+                .any(|&(id, _)| Some(id) == focus);
             ctx.widgets.truncate(before.0);
             ctx.focusables.truncate(before.1);
             ctx.access.truncate(before.2);
@@ -945,7 +967,10 @@ impl<'a> Ui<'a> {
         let t = self.ctx.theme;
         let (window, _) = self.renderer.logical_size();
         let width = width.min(window - 2.0 * DIALOG_MARGIN).max(0.0);
-        let style = self.panel_style(t.spacing * 2.5).w(width).gap(t.spacing * 2.0);
+        let style = self
+            .panel_style(t.spacing * 2.5)
+            .w(width)
+            .gap(t.spacing * 2.0);
         let style = style.shadow(40, 16, self.modal_shadow());
         let style = style.opacity(shown).offset(0, (1.0 - shown) * DIALOG_RISE);
         (Place::Center, style, Some(DIALOG_MARGIN))
@@ -964,7 +989,9 @@ impl<'a> Ui<'a> {
         let (width, height) = self.renderer.logical_size();
         let away = 1.0 - shown;
         let style = self.panel_style(t.spacing * 2.5).gap(t.spacing * 2.0);
-        let style = style.shadow(40, 8, self.modal_shadow()).opacity(shown.min(1.0));
+        let style = style
+            .shadow(40, 8, self.modal_shadow())
+            .opacity(shown.min(1.0));
         // A card floating a little off the edges, which slides in from beyond its own.
         let gap = SHEET_GAP;
         let style = match side {
@@ -972,7 +999,10 @@ impl<'a> Ui<'a> {
                 let size = size.min(width - SHEET_MARGIN).max(0.0);
                 let x = gap - away * (size + gap);
                 let x = if side == Side::Left { x } else { -x };
-                style.w(size).h((height - 2.0 * gap).max(0.0)).offset(x, gap)
+                style
+                    .w(size)
+                    .h((height - 2.0 * gap).max(0.0))
+                    .offset(x, gap)
             }
             Side::Top | Side::Bottom => {
                 let size = size.min(height - SHEET_MARGIN).max(0.0);
@@ -1153,7 +1183,10 @@ impl<'a> Popover<'_, 'a> {
         }
         // Room for a short form: more inside and between its parts than a menu has.
         let spacing = ui.ctx.theme.spacing;
-        let mut style = ui.panel_style(spacing * 2.0).gap(spacing * 1.5).opacity(shown);
+        let mut style = ui
+            .panel_style(spacing * 2.0)
+            .gap(spacing * 1.5)
+            .opacity(shown);
         if let Some(width) = self.width {
             style = style.w(width);
         }
@@ -1541,7 +1574,9 @@ impl<'a> ContextMenu<'_, 'a> {
         let frame = ui.ctx.frames;
         // Text inside that the click was on opens its own edit menu instead.
         let ctx = &*ui.ctx;
-        let text = ctx.text_menu.is_some_and(|m| ctx.secondary == Some(m.target));
+        let text = ctx
+            .text_menu
+            .is_some_and(|m| ctx.secondary == Some(m.target));
         let opening = target.secondary_clicked && !(text && ctx.secondary != Some(target.id));
         if opening && let Some(at) = ui.ctx.input.pointer {
             ui.ctx.menus.insert(target.id, (at, frame));
@@ -1785,7 +1820,10 @@ impl<'a> Dialog<'_, 'a> {
         }
         let panel = ui.dialog_panel(ui.ctx.theme.wider(DIALOG_WIDTH), shown);
         let opening = if open && !ui.inert {
-            ui.ctx.dialogs.get_mut(&self.id).and_then(|state| state.opening.take())
+            ui.ctx
+                .dialogs
+                .get_mut(&self.id)
+                .and_then(|state| state.opening.take())
         } else {
             None
         };
@@ -1799,7 +1837,11 @@ impl<'a> Dialog<'_, 'a> {
             });
         if let (Some(keyboard), Some(scrim), Some(target)) = (opening, scrim, target)
             && ui.ctx.modal == Some(scrim)
-            && ui.ctx.dialogs.get(&self.id).is_some_and(|state| state.opening.is_none())
+            && ui
+                .ctx
+                .dialogs
+                .get(&self.id)
+                .is_some_and(|state| state.opening.is_none())
         {
             ui.ctx.entry_focus = Some(DialogFocus {
                 dialog: self.id,
@@ -2073,7 +2115,8 @@ impl<'a> Drawer<'_, 'a> {
                 open = false;
             } else if open && drag.down > 0.0 {
                 drag.down =
-                    ui.ctx.animate_length_effect(self.id, 1, 0.0, REVEAL, MotionEffect::Popup);
+                    ui.ctx
+                        .animate_length_effect(self.id, 1, 0.0, REVEAL, MotionEffect::Popup);
             }
         }
         let shown = ui.dialog_shown(self.id, open);

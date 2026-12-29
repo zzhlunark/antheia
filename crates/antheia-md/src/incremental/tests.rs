@@ -202,7 +202,14 @@ fn random_edits_match_a_full_parse() {
 #[test]
 fn random_edits_near_math_and_pandoc_tables() {
     let mut pieces = BASE.to_vec();
-    pieces.extend(["  左   右\n ---- ----\n  1    2", "-----------\n 头  尾\n----- -----\n 第一行 a\n 续行\n\n 第二行 b\n-----------", "+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+", "$$\nx^2\n$$", "$$ a\nb $$", "$$x$$"]);
+    pieces.extend([
+        "  左   右\n ---- ----\n  1    2",
+        "-----------\n 头  尾\n----- -----\n 第一行 a\n 续行\n\n 第二行 b\n-----------",
+        "+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+",
+        "$$\nx^2\n$$",
+        "$$ a\nb $$",
+        "$$x$$",
+    ]);
     let mut inserts = INSERTS.to_vec();
     inserts.extend(["-----", "\n---- ----", "$$", "\n$$\n"]);
     random_edits(&pieces, &inserts);
@@ -224,8 +231,7 @@ const BASE: [&str; 13] = [
     "",
 ];
 const INSERTS: [&str; 15] = [
-    "x", " ", "\n", "\n\n", "- ", "  ", "    ", "1. ", "> ", "#", "*", "|", "\n- y", "===",
-    "\n---",
+    "x", " ", "\n", "\n\n", "- ", "  ", "    ", "1. ", "> ", "#", "*", "|", "\n- y", "===", "\n---",
 ];
 
 fn random_edits(pieces: &[&str], inserts: &[&str]) -> usize {
@@ -269,4 +275,3 @@ fn random_edits(pieces: &[&str], inserts: &[&str]) -> usize {
     }
     local
 }
-

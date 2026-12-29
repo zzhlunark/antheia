@@ -13,8 +13,14 @@ pub(super) fn strong(inline: &mut Inline, source: &str) {
         return;
     }
     let escaped = |at: usize| {
-        inline.map.source(at).is_some_and(|s| s > 0 && source.as_bytes().get(s - 1) == Some(&b'\\'))
-            || inline.map.source(at).is_none_or(|s| source.as_bytes().get(s) != Some(&b'*'))
+        inline
+            .map
+            .source(at)
+            .is_some_and(|s| s > 0 && source.as_bytes().get(s - 1) == Some(&b'\\'))
+            || inline
+                .map
+                .source(at)
+                .is_none_or(|s| source.as_bytes().get(s) != Some(&b'*'))
     };
     // 找成对的 `**`：同一段普通文字里，中间不空，且至少有一侧贴着标点（正是解析器放弃的情形）。
     let mut pairs = Vec::new();
@@ -59,7 +65,10 @@ pub(super) fn strong(inline: &mut Inline, source: &str) {
         text.push_str(piece);
         match runs.last_mut() {
             Some(r) if r.style == style => r.end = text.len(),
-            _ => runs.push(Run { end: text.len(), style }),
+            _ => runs.push(Run {
+                end: text.len(),
+                style,
+            }),
         }
     };
     let mut from = 0;
@@ -70,9 +79,21 @@ pub(super) fn strong(inline: &mut Inline, source: &str) {
             let (end, style, skip) = match pair {
                 Some(&(a, _)) if at == a => (a + 2, run.style, true),
                 Some(&(_, b)) if at == b => (b + 2, run.style, true),
-                Some(&(_, b)) => (b.min(run.end), Style { flags: run.style.flags | Style::STRONG, ..run.style }, false),
+                Some(&(_, b)) => (
+                    b.min(run.end),
+                    Style {
+                        flags: run.style.flags | Style::STRONG,
+                        ..run.style
+                    },
+                    false,
+                ),
                 None => {
-                    let next = pairs.iter().map(|&(a, _)| a).filter(|&a| a > at).min().unwrap_or(usize::MAX);
+                    let next = pairs
+                        .iter()
+                        .map(|&(a, _)| a)
+                        .filter(|&a| a > at)
+                        .min()
+                        .unwrap_or(usize::MAX);
                     (next.min(run.end), run.style, false)
                 }
             };
@@ -106,7 +127,8 @@ pub(super) fn spans(plain: &str, skip: impl Fn(usize) -> bool) -> Vec<std::ops::
             && !inner.contains('\n')
             && !inner.starts_with(char::is_whitespace)
             && !inner.ends_with(char::is_whitespace)
-            && (inner.chars().next().is_some_and(is_punct) || inner.chars().next_back().is_some_and(is_punct));
+            && (inner.chars().next().is_some_and(is_punct)
+                || inner.chars().next_back().is_some_and(is_punct));
         if ok {
             out.push(a..b + 2);
             k += 2;

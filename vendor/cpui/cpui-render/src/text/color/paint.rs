@@ -197,13 +197,20 @@ impl Painter {
             path: &mut path,
             transform: self.transform,
         };
-        self.scaler.outline(glyph)?.draw(DrawMemory::Scratch, &mut sink).ok()?;
+        self.scaler
+            .outline(glyph)?
+            .draw(DrawMemory::Scratch, &mut sink)
+            .ok()?;
         Some(path)
     }
 
     /// Straight RGBA of palette entry `index`, its alpha scaled by `alpha`.
     fn color(&self, index: u16, alpha: f32) -> [f32; 4] {
-        let mut color = self.palette.get(usize::from(index)).copied().unwrap_or(FOREGROUND);
+        let mut color = self
+            .palette
+            .get(usize::from(index))
+            .copied()
+            .unwrap_or(FOREGROUND);
         color[3] *= alpha.clamp(0.0, 1.0);
         color
     }
@@ -213,7 +220,10 @@ impl Painter {
         // A font that asks for something far larger than an em, or for no number at all, is not
         // given the memory.
         let limit = self.size * 2.0 + 64.0;
-        let far = path.points.iter().any(|p| !(p.x.abs() <= limit && p.y.abs() <= limit));
+        let far = path
+            .points
+            .iter()
+            .any(|p| !(p.x.abs() <= limit && p.y.abs() <= limit));
         if far {
             self.supported = false;
         }

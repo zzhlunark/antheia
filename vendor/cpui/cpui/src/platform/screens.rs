@@ -104,7 +104,9 @@ fn nearest(screens: &[Screen], (x, y): (f32, f32), rect: fn(&Screen) -> Rect) ->
         let dy = (r.y - y).max(y - r.bottom()).max(0.0);
         dx * dx + dy * dy
     };
-    screens.iter().min_by(|a, b| distance(a).total_cmp(&distance(b)))
+    screens
+        .iter()
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)))
 }
 
 /// A point in physical pixels, in logical ones.

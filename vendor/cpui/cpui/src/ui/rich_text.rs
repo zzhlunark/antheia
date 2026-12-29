@@ -246,7 +246,9 @@ impl<K> RichTextUi<'_, '_, K> {
             self.middle_clicked.get_or_insert(key);
         }
         self.hovered |= response.hovered;
-        let hover = ui.ctx.animate(id, 0, if response.hovered { 1.0 } else { 0.0 });
+        let hover = ui
+            .ctx
+            .animate(id, 0, if response.hovered { 1.0 } else { 0.0 });
         let run = ui.ctx.runs.len() as u32;
         ui.ctx.links.push((id, run));
         let muted = ui.ctx.theme.muted_foreground;
@@ -938,7 +940,8 @@ impl<K> Widget for RichText<K> {
         };
         let style = Style::default().w(self.width);
         let node = ctx.tree.wrap_leaf(style, (content, metrics.line), min);
-        ctx.tree.set_baseline(node, crate::paint::baseline_in(&m, metrics.line));
+        ctx.tree
+            .set_baseline(node, crate::paint::baseline_in(&m, metrics.line));
         ctx.elements.push(Content::Rich {
             text: self.text.clone(),
             font: face,

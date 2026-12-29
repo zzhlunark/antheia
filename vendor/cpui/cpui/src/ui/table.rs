@@ -823,7 +823,11 @@ impl<'u, 'a> Table<'u, 'a> {
         }
         // Columns wider than the table scroll across, which Left and Right then do.
         let across = across(table);
-        let wide = ui.ctx.scroll.get(&across).is_some_and(|state| state.overflows());
+        let wide = ui
+            .ctx
+            .scroll
+            .get(&across)
+            .is_some_and(|state| state.overflows());
         if wide {
             keys = keys.union(KeySet::of(&[Key::Left, Key::Right]));
         }
@@ -856,7 +860,9 @@ impl<'u, 'a> Table<'u, 'a> {
         };
         // Shift selects from the anchor, the row last selected without Shift, to the target.
         let (shift, command) = (ui.ctx.input.shift, ui.ctx.input.command);
-        let mut anchor = ui.local((table, "anchor"), || None::<usize>).filter(|&row| row < rows);
+        let mut anchor = ui
+            .local((table, "anchor"), || None::<usize>)
+            .filter(|&row| row < rows);
         let mut selection_changed = false;
         if let Some(set) = selection.as_deref_mut() {
             // Rows that are gone are at the end: found without a walk of every selected row.
@@ -884,7 +890,10 @@ impl<'u, 'a> Table<'u, 'a> {
             gutter: setup.gutter || rows == 0,
             ..setup
         };
-        let bar = across_bar.make_room(Style::default(), false, wide).padding.bottom;
+        let bar = across_bar
+            .make_room(Style::default(), false, wide)
+            .padding
+            .bottom;
         let fitted = (rows + 1) as f32 * row_height + 3.0 + bar;
         let tallest = ui.ctx.theme.taller_rows(MAX_HEIGHT);
         let height = height.unwrap_or(Sizing::Fixed(fitted.min(tallest)));
@@ -1309,7 +1318,11 @@ impl Ui<'_> {
             if arrow_first {
                 ui.icon_leaf(icon, size, arrow);
             }
-            ui.widget_text(column.title).text_sm().font_bold().text_color(color).truncate();
+            ui.widget_text(column.title)
+                .text_sm()
+                .font_bold()
+                .text_color(color)
+                .truncate();
             if !arrow_first {
                 ui.icon_leaf(icon, size, arrow);
             }

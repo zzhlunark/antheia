@@ -23,7 +23,8 @@ struct Counter {
 
 impl App for Counter {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(10).w(300)).children(|ui| {
+        ui.container(Style::column().p(20).gap(10).w(300))
+            .children(|ui| {
             ui.heading(format_args!("计数 {}", self.count));
             let button = ui.button("加一").response();
             self.count += u32::from(button.clicked());
@@ -361,7 +362,9 @@ struct Strip {
 impl App for Strip {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.container(Style::column().p(20).w(240)).children(|ui| {
-            ui.scroll().style(Style::row().w_fill().gap(10)).children(|ui| {
+            ui.scroll()
+                .style(Style::row().w_fill().gap(10))
+                .children(|ui| {
                 for i in 0..10 {
                     let button = ui.key(i, |ui| ui.button(i).w(80).response());
                     if i == 0 {

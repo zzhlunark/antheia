@@ -149,7 +149,11 @@ mod tests {
     /// 没有父目录的路径（相对文件名）算不出来 —— 必须先保存。
     #[test]
     fn a_path_without_a_parent_resolves_to_none() {
-        assert!(ImageLocation::SameFolder.resolve(Path::new("a.md")).is_none());
+        assert!(
+            ImageLocation::SameFolder
+                .resolve(Path::new("a.md"))
+                .is_none()
+        );
     }
 
     #[test]
@@ -162,7 +166,10 @@ mod tests {
             assert_eq!(ImageLocation::from_key(loc.key()), loc);
         }
         // 认不出来的值回落到默认
-        assert_eq!(ImageLocation::from_key("乱写的"), ImageLocation::AssetsFolder);
+        assert_eq!(
+            ImageLocation::from_key("乱写的"),
+            ImageLocation::AssetsFolder
+        );
         assert_eq!(ImageLocation::from_key(""), ImageLocation::AssetsFolder);
     }
 

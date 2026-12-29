@@ -33,13 +33,14 @@ impl Cx<'_, '_> {
         out.anchors.push((slug(&inline.text), y));
         let mut flow = self.flow(inline, x, y, width, para, &mut out.items);
         if level <= 2 {
-            let line_y = y + flow.height + size * 0.3;
+            // 线到块顶的距离取整像素，绘制时再对齐物理像素：线不发虚，间距不变。
+            let gap = (flow.height + size * 0.3).round();
             out.items.push(Item::Fill {
-                rect: Rect::new(x, line_y, width, 1.0),
+                rect: Rect::new(x, y + gap, width, 1.0),
                 color: self.colors.border,
                 radius: 0.0,
             });
-            flow.height += size * 0.3 + 1.0;
+            flow.height = gap + 1.0;
         }
         flow
     }

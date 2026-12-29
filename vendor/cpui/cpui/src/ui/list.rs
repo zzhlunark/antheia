@@ -263,7 +263,12 @@ impl<'a> Ui<'a> {
     /// The scroll state of the list `id` and where its rows are, as last laid out.
     fn laid_rows(&self, id: Id) -> Option<(&ScrollState, Places<'_>)> {
         let state = self.ctx.scroll.get(&id).filter(|state| state.laid_out())?;
-        let rows = match self.ctx.lists.get(&id).and_then(|list| list.heights.as_ref()) {
+        let rows = match self
+            .ctx
+            .lists
+            .get(&id)
+            .and_then(|list| list.heights.as_ref())
+        {
             Some(heights) => Places::Own(heights),
             None if state.row > 0.0 => Places::Even {
                 height: state.row,

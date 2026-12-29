@@ -129,7 +129,9 @@ impl Stems {
             part(at - width / 2.0) + part(at + width / 2.0)
         };
         let left = |by: f32| -> f32 {
-            let each = stems.iter().map(|&(at, length)| length * blur(at * unit + by));
+            let each = stems
+                .iter()
+                .map(|&(at, length)| length * blur(at * unit + by));
             each.sum()
         };
         // The least is where an edge comes onto a whole pixel, so only those moves are tried.
@@ -196,14 +198,22 @@ fn fit(shapes: &crate::Shapes, side: f32, width: f32) -> (f32, (f32, f32)) {
     }
     // An axis without straight lines goes by such dots, centered as a line a pixel wide is.
     let mut widths = [width; 2];
-    for ((stems, dots), width) in [&mut across, &mut down].into_iter().zip(dots).zip(&mut widths) {
+    for ((stems, dots), width) in [&mut across, &mut down]
+        .into_iter()
+        .zip(dots)
+        .zip(&mut widths)
+    {
         if stems.len == 0 && dots.len > 0 {
             (*stems, *width) = (dots, 1.0);
         }
     }
     let mut best = (1.0, (0.0, 0.0), f32::MAX);
     // No more than a pixel larger or smaller, whatever its size.
-    for size in SIZES.iter().copied().filter(|s| (s - 1.0).abs() * side <= 1.0) {
+    for size in SIZES
+        .iter()
+        .copied()
+        .filter(|s| (s - 1.0).abs() * side <= 1.0)
+    {
         let unit = size * side / crate::GRID;
         // Sized about its middle.
         let inset = (1.0 - size) * side / 2.0;

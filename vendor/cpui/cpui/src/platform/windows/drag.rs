@@ -60,8 +60,10 @@ impl Files {
             (!paths.is_empty()).then(|| {
                 const HEADER: u32 = 20;
                 // `pFiles`, `pt` (two coordinates), `fNC` and `fWide`: wide characters.
-                let mut bytes: Vec<u8> =
-                    [HEADER, 0, 0, 0, 1].into_iter().flat_map(u32::to_le_bytes).collect();
+                let mut bytes: Vec<u8> = [HEADER, 0, 0, 0, 1]
+                    .into_iter()
+                    .flat_map(u32::to_le_bytes)
+                    .collect();
                 for path in &paths {
                     let path = path.as_os_str();
                     let units = std::os::windows::ffi::OsStrExt::encode_wide(path).chain([0]);
@@ -114,7 +116,11 @@ impl Data {
             (CF_HDROP.0, self.files.any()),
             (CF_UNICODETEXT.0, self.text.is_some()),
         ];
-        formats.iter().filter(|(_, any)| *any).map(|(f, _)| format(*f)).collect()
+        formats
+            .iter()
+            .filter(|(_, any)| *any)
+            .map(|(f, _)| format(*f))
+            .collect()
     }
 }
 

@@ -47,7 +47,11 @@ impl Markdown {
             .filter(|&l| {
                 !covered[l]
                     && blank(l)
-                    && if l == 0 { leading_blank_is_empty } else { blank(l - 1) }
+                    && if l == 0 {
+                        leading_blank_is_empty
+                    } else {
+                        blank(l - 1)
+                    }
             })
             .collect();
         if slots.is_empty() {

@@ -16,8 +16,10 @@ struct Page {
 
 impl App for Page {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.container(Style::column().p(20).gap(12).w(360)).children(|ui| {
-            ui.select(&mut self.fruit, &[(0, "Apple"), (1, "Pear")]).aria_label("Fruit");
+        ui.container(Style::column().p(20).gap(12).w(360))
+            .children(|ui| {
+                ui.select(&mut self.fruit, &[(0, "Apple"), (1, "Pear")])
+                    .aria_label("Fruit");
             ui.sidebar_item(&mut self.page, 0, "Inbox");
             ui.tree(&mut self.selected).children(|tree| {
                 tree.item("src", "src").show();

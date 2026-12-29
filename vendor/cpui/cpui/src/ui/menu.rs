@@ -265,9 +265,17 @@ impl<'a> Ui<'a> {
     /// # });
     /// ```
     pub fn menu_label(&mut self, text: impl Display) {
-        let style = Style::row().w_fill().px(crate::style::ITEM_PADDING).pt(6).pb(4);
+        let style = Style::row()
+            .w_fill()
+            .px(crate::style::ITEM_PADDING)
+            .pt(6)
+            .pb(4);
         self.open(style, Content::Box);
-        self.widget_text(text).text_sm().muted().font_medium().truncate();
+        self.widget_text(text)
+            .text_sm()
+            .muted()
+            .font_medium()
+            .truncate();
         self.ctx.tree.close();
     }
 
@@ -418,9 +426,13 @@ impl<'a> Ui<'a> {
         }
         if open.is_some_and(|open| open != id) {
             let (now, since) = (ctx.now(), ctx.hot_since);
-            let moved = ctx.pointer_step().filter(|&(dx, dy)| dx != 0.0 || dy != 0.0);
+            let moved = ctx
+                .pointer_step()
+                .filter(|&(dx, dy)| dx != 0.0 || dy != 0.0);
             // The last move, when it was since the pointer came onto this row, and how long ago.
-            let last = ctx.pointer_move().filter(|&(at, _)| since.is_none_or(|since| at >= since));
+            let last = ctx
+                .pointer_move()
+                .filter(|&(at, _)| since.is_none_or(|since| at >= since));
             let step = moved.or_else(|| last.map(|(_, step)| step));
             let heading = step.is_some_and(|step| {
                 match (
@@ -715,7 +727,8 @@ impl<'a> Submenu<'_, 'a> {
             ui.ctx.register_closer(panel);
         }
         if open {
-            ui.ctx.claim_keys(KeySet::of(&[Key::Up, Key::Down, Key::Left]));
+            ui.ctx
+                .claim_keys(KeySet::of(&[Key::Up, Key::Down, Key::Left]));
         }
         if let Some(scope) = &mut ui.menu {
             if open {
@@ -737,7 +750,10 @@ impl<'a> Submenu<'_, 'a> {
         let response = ui.menu_row(self.row);
         ui.disabled = enabled;
         // Another submenu taking its place replaces it at once; closing the menu fades it out.
-        let replaced = ui.menu.as_ref().is_some_and(|scope| scope.state.open.is_some());
+        let replaced = ui
+            .menu
+            .as_ref()
+            .is_some_and(|scope| scope.state.open.is_some());
         let shown = match open || !replaced {
             true => ui.float_shown(id, open),
             false => 0.0,
@@ -754,7 +770,11 @@ impl<'a> Submenu<'_, 'a> {
             }
             .following(response.id);
             let radius = ui.ctx.theme.radius;
-            let style = ui.panel_style(4.0).gap(0).rounded(radius).min_w(MENU_MIN_WIDTH);
+            let style = ui
+                .panel_style(4.0)
+                .gap(0)
+                .rounded(radius)
+                .min_w(MENU_MIN_WIDTH);
             let style = style.opacity(shown);
             let outcome = ui.inert_unless(open, |ui| {
                 ui.menu_panel_inner(place, style, accesskit::Role::Menu, f)

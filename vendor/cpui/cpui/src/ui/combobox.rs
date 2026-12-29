@@ -98,7 +98,8 @@ impl State {
         matches: &mut Vec<(usize, Range<u32>)>,
     ) {
         self.needle.clear();
-        self.needle.extend(self.query.chars().flat_map(char::to_lowercase));
+        self.needle
+            .extend(self.query.chars().flat_map(char::to_lowercase));
         self.exact = false;
         let han = han_anchor(&self.needle);
         // Text of Han characters alone matches as it is.
@@ -153,7 +154,9 @@ fn is_han(ch: char) -> bool {
 fn han_anchor(needle: &str) -> Option<&str> {
     let mut chars = needle.char_indices();
     let (start, _) = chars.find(|&(_, ch)| is_han(ch))?;
-    let end = chars.find(|&(_, ch)| !is_han(ch)).map_or(needle.len(), |(at, _)| at);
+    let end = chars
+        .find(|&(_, ch)| !is_han(ch))
+        .map_or(needle.len(), |(at, _)| at);
     Some(&needle[start..end])
 }
 
@@ -438,7 +441,9 @@ impl<V: PartialEq + Clone, T: Display> Widget for Combobox<'_, V, T> {
             created.is_some() && filtered && !state.exact && !state.query.trim().is_empty()
         };
         let mut create = creates(&state, filtered);
-        state.active = state.active.min((count + usize::from(create)).saturating_sub(1));
+        state.active = state
+            .active
+            .min((count + usize::from(create)).saturating_sub(1));
         // Whether the row `n` can be chosen: every option but a disabled one, and the creating row.
         let on = |ui: &Ui<'_>, matches: &[(usize, Range<u32>)], filtered: bool, n: usize| {
             let len = if filtered {
@@ -518,7 +523,10 @@ impl<V: PartialEq + Clone, T: Display> Widget for Combobox<'_, V, T> {
                 true => &keys[..],
                 false => taken,
             };
-            ui.ctx.input.widget_keys_mut().retain(|key| !take.contains(key));
+            ui.ctx
+                .input
+                .widget_keys_mut()
+                .retain(|key| !take.contains(key));
             ui.ctx.claim_keys(KeySet::of(take));
         }
         if opened {
@@ -551,7 +559,9 @@ impl<V: PartialEq + Clone, T: Display> Widget for Combobox<'_, V, T> {
         // As the chosen options wrap onto another line the field grows smoothly, not at once.
         let natural = ui.ctx.local_rect_of(chosen_box).map(|r| r.h.max(height));
         let eased = natural.map(|h| {
-            let shown = ui.ctx.animate_length_effect(id, 2, h, REVEAL, MotionEffect::Popup);
+            let shown = ui
+                .ctx
+                .animate_length_effect(id, 2, h, REVEAL, MotionEffect::Popup);
             (h, shown)
         });
         // Always the eased height once it is known: the frame an option is added draws the old
@@ -578,7 +588,10 @@ impl<V: PartialEq + Clone, T: Display> Widget for Combobox<'_, V, T> {
         if !state.typed || !open {
             state.typed = false;
             let label = match &value {
-                Chosen::One(v) => options.iter().find(|(o, _)| o == *v).map(|(_, label)| label),
+                Chosen::One(v) => options
+                    .iter()
+                    .find(|(o, _)| o == *v)
+                    .map(|(_, label)| label),
                 Chosen::Many(_) => None,
             };
             let shown = label.map_or(0..0, |label| ui.push_text(label));
@@ -759,7 +772,13 @@ fn chip_of(
 ) -> bool {
     let response = ui.respond(id);
     let (t, disabled) = (ui.ctx.theme, ui.disabled);
-    let style = Style::row().h(height).pl(6).pr(4).gap(2).bg(t.muted).rounded(t.radius_sm);
+    let style = Style::row()
+        .h(height)
+        .pl(6)
+        .pr(4)
+        .gap(2)
+        .bg(t.muted)
+        .rounded(t.radius_sm);
     ui.open(if locked { style.pr(6) } else { style }, Content::Box);
     ui.text_leaf_range(label.clone(), font - 1.0, t.foreground, false);
     if locked {
@@ -827,7 +846,12 @@ fn panel<V, T: Display>(
     let count = matches.map_or(options.len(), <[_]>::len);
     let create = state.create.clone();
     let rows_len = count + usize::from(create.is_some());
-    let style = ui.panel_style(0.0).gap(0).w(width).rounded(t.radius).opacity(shown);
+    let style = ui
+        .panel_style(0.0)
+        .gap(0)
+        .w(width)
+        .rounded(t.radius)
+        .opacity(shown);
     // An option is a row tall, or its text's line if taller.
     let height = t.row_height.max(ui.glyph_height(t.font_size));
     let layer = |ui: &mut Ui<'_>| {

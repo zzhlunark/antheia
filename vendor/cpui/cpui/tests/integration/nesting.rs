@@ -61,7 +61,12 @@ fn escape_closes_only_the_topmost_popup() {
     assert!(harness.app.dialog_open);
     harness.click_at(harness.all(Role::ComboBox).pop().unwrap().center());
     assert_eq!(
-        harness.all(Role::ComboBox).pop().unwrap().node.is_expanded(),
+        harness
+            .all(Role::ComboBox)
+            .pop()
+            .unwrap()
+            .node
+            .is_expanded(),
         Some(true)
     );
     harness.key(Key::Escape);
@@ -70,7 +75,12 @@ fn escape_closes_only_the_topmost_popup() {
         "the first Esc only closes the dropdown"
     );
     assert_eq!(
-        harness.all(Role::ComboBox).pop().unwrap().node.is_expanded(),
+        harness
+            .all(Role::ComboBox)
+            .pop()
+            .unwrap()
+            .node
+            .is_expanded(),
         Some(false)
     );
     harness.key(Key::Escape);
@@ -142,13 +152,23 @@ fn assistive_technology_focuses_the_table_not_a_row() {
         data: None,
     };
     assert!(
-        !harness.ctx.accessibility_action(request(row, Action::Focus)),
+        !harness
+            .ctx
+            .accessibility_action(request(row, Action::Focus)),
         "rows do not take focus"
     );
-    assert!(harness.ctx.accessibility_action(request(row, Action::Click)));
+    assert!(
+        harness
+            .ctx
+            .accessibility_action(request(row, Action::Click))
+    );
     harness.frame();
     assert_eq!(harness.app.selected, Some(0));
-    assert!(harness.ctx.accessibility_action(request(table, Action::Focus)));
+    assert!(
+        harness
+            .ctx
+            .accessibility_action(request(table, Action::Focus))
+    );
     harness.frame();
     harness.key(Key::Down);
     assert_eq!(harness.app.selected, Some(1));
@@ -173,7 +193,13 @@ fn a_long_select_list_stays_inside_the_window() {
     }
     let mut harness = window(Long { value: 0 });
     harness.click_at(harness.all(Role::ComboBox).pop().unwrap().center());
-    let list = harness.all(Role::ListBox).pop().unwrap().node.bounds().unwrap();
+    let list = harness
+        .all(Role::ListBox)
+        .pop()
+        .unwrap()
+        .node
+        .bounds()
+        .unwrap();
     assert!(
         list.y0 >= 0.0 && list.y1 <= 300.0,
         "the list is inside the window: {list:?}"

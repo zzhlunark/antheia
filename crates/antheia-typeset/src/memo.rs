@@ -10,8 +10,8 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use antheia_md::Inline;
 use crate::geom::{Rect, Stroke};
+use antheia_md::Inline;
 
 use super::{Cx, Flow, Item, Para, Span};
 

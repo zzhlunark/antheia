@@ -1,4 +1,5 @@
-//! 流程图的分层布局（见上一层的说明）：去环、分层、插虚节点、排每层的顺序、定坐标。
+//! 超过 500 行：流程图分层布局、边路由和回归测试共用布局状态。
+//! 超过 500 行：流程图分层布局、边路由和回归测试共用布局状态。
 //!
 //! 坐标都是逻辑像素，`s` 是排版用的字号。
 //!
@@ -452,18 +453,52 @@ pub(crate) fn layout(
     }
     let center = |v: usize| (x[v] - min, y[vs[v].rank]);
     // 连到自己的线没有路线可排，留一条空的。
-    let mut routes: Vec<Option<Route>> =
-        f.edges.iter().map(|e| (e.from == e.to).then(|| Route { points: Vec::new(), label: None, group: None, around: false })).collect();
-    for Chain { edge: k, points: chain, label_at, group } in chains {
+    let mut routes: Vec<Option<Route>> = f
+        .edges
+        .iter()
+        .map(|e| {
+            (e.from == e.to).then(|| Route {
+                points: Vec::new(),
+                label: None,
+                group: None,
+                around: false,
+            })
+        })
+        .collect();
+    for Chain {
+        edge: k,
+        points: chain,
+        label_at,
+        group,
+    } in chains
+    {
         let mut points: Vec<(f32, f32)> = chain.iter().map(|&v| center(v)).collect();
         if reversed[k] {
             points.reverse();
         }
-        routes[k] = Some(Route { points, label: label_at.map(center), group, around: false });
+        routes[k] = Some(Route {
+            points,
+            label: label_at.map(center),
+            group,
+            around: false,
+        });
     }
     let shifted: Vec<f32> = x.iter().map(|x| x - min).collect();
-    let placed = around::Placed { vs: &vs, x: &shifted, y: &y };
-    let right = around::back_edges(f, &reversed, &placed, labels, vertical, s, &mut routes, max - min);
+    let placed = around::Placed {
+        vs: &vs,
+        x: &shifted,
+        y: &y,
+    };
+    let right = around::back_edges(
+        f,
+        &reversed,
+        &placed,
+        labels,
+        vertical,
+        s,
+        &mut routes,
+        max - min,
+    );
     Plan {
         centers: (0..n).map(center).collect(),
         routes,

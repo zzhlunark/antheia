@@ -59,7 +59,9 @@ fn names_and_keywords_are_unique_and_present() {
     for (i, &icon) in IconName::ALL.iter().enumerate() {
         assert!(!icon.keywords().is_empty(), "{icon:?} has no keywords");
         assert!(
-            IconName::ALL[..i].iter().all(|other| other.name() != icon.name()),
+            IconName::ALL[..i]
+                .iter()
+                .all(|other| other.name() != icon.name()),
             "{icon:?} is listed twice"
         );
     }

@@ -106,7 +106,10 @@ impl Isolated {
     }
 
     pub(crate) fn excluded(&self) -> PathBuf {
-        self.dir.join("fonts").join("excluded").join(file_name(EXCLUDED, "Regular"))
+        self.dir
+            .join("fonts")
+            .join("excluded")
+            .join(file_name(EXCLUDED, "Regular"))
     }
 }
 
@@ -147,7 +150,10 @@ fn isolated_dir(dir_env: &str, setup: impl FnOnce(&Path) -> PathBuf) -> Option<P
     let dir = temp_dir();
     let config = setup(&dir);
     // The test thread is named after the test's full path.
-    let test = std::thread::current().name().expect("the test thread has a name").to_owned();
+    let test = std::thread::current()
+        .name()
+        .expect("the test thread has a name")
+        .to_owned();
     let status = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", &test, "--quiet"])
         .env(dir_env, &dir)
@@ -303,7 +309,9 @@ fn write_empty_config(path: &Path, dir: &Path) -> std::io::Result<()> {
 }
 
 fn xml(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn file_name(family: &str, subfamily: &str) -> String {

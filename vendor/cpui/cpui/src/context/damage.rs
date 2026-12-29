@@ -150,7 +150,11 @@ impl Context {
             if has_content || (!take && !empty) {
                 let ink = self.reach(i, self.text_pad(i)).intersect(window);
                 if visible(ink) {
-                    if self.non_base.last().is_some_and(|&prev| contains(prev, ink)) {
+                    if self
+                        .non_base
+                        .last()
+                        .is_some_and(|&prev| contains(prev, ink))
+                    {
                         // Already covered by the previous non-base container.
                     } else if self.non_base.len() < NON_BASE_LIMIT {
                         self.non_base.push(ink);
@@ -177,7 +181,12 @@ impl Context {
                     && self.tree.transform_of(i).is_identity()
                     && !self.under_rounded_clip(i)
             })
-            .map(|i| self.tree.nodes[i].rect.intersect(self.clips[i]).intersect(window))
+            .map(|i| {
+                self.tree.nodes[i]
+                    .rect
+                    .intersect(self.clips[i])
+                    .intersect(window)
+            })
             .max_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)));
         match cover {
             Some(rect) if rect.w * rect.h > base_area => {
@@ -260,7 +269,7 @@ impl Context {
         area
     }
 
-    /// Moves an opaque custom-drawn editor area by whole physical pixels and redraws the
+    /// antheia patch: moves an opaque custom-drawn editor area by whole physical pixels and redraws the
     /// exposed strip plus content which stays fixed inside it. The optimization is declined when
     /// transforms, rounded clips, partial opacity or overlays make copied pixels ambiguous.
     fn custom_blit(&mut self, renderer: &mut Renderer, area: &mut f32) -> Option<usize> {
@@ -310,9 +319,9 @@ impl Context {
         }
         // Fixed pixels also moved with the copied content. Repaint where they came from and
         // where that copy left them, including when a larger jump moves a small caret clear away.
-        let fixed = fixed.into_iter().flat_map(|rect| {
-            [rect, Rect::new(rect.x, rect.y - dy, rect.w, rect.h)]
-        });
+        let fixed = fixed
+            .into_iter()
+            .flat_map(|rect| [rect, Rect::new(rect.x, rect.y - dy, rect.w, rect.h)]);
         for rect in std::iter::once(strip).filter(|_| dy != 0.0).chain(fixed) {
             let rect = rect.intersect(clip);
             if visible(rect) {
@@ -332,7 +341,10 @@ impl Context {
             return None;
         }
         let mut scrolled = self.scrolled.iter().filter_map(|now| {
-            let before = self.scrolled_before.iter().find(|before| before.id == now.id)?;
+            let before = self
+                .scrolled_before
+                .iter()
+                .find(|before| before.id == now.id)?;
             (now.offset != before.offset).then_some((now, before))
         });
         let (now, before) = scrolled.next()?;
@@ -397,7 +409,8 @@ impl Context {
         let area = |r: Rect| r.w * r.h;
         let shadowed: f32 = (start + 1..end)
             .filter_map(|i| {
-                self.shadow_ink(i).map(|r| area(r.intersect(self.clips[i]).intersect(clip)))
+                self.shadow_ink(i)
+                    .map(|r| area(r.intersect(self.clips[i]).intersect(clip)))
             })
             .sum();
         if shadowed * SHADOW_COST < area(clip) {
@@ -480,7 +493,10 @@ impl Context {
             })
         });
         let same = before.start as isize - now.start as isize;
-        let shift = if probes.clone().any(|i| pair(i, same).is_some_and(|j| moved_along(i, j))) {
+        let shift = if probes
+            .clone()
+            .any(|i| pair(i, same).is_some_and(|j| moved_along(i, j)))
+        {
             same
         } else {
             probes
@@ -581,7 +597,10 @@ impl Context {
         // Shadows and focus rings draw outside; 2 more pixels cover text antialiasing.
         let ink = self.reach(i, 2.0);
         let mut h = FxHasher(0);
-        for v in [node.rect.w, node.rect.h].into_iter().chain(style.radius.to_array()) {
+        for v in [node.rect.w, node.rect.h]
+            .into_iter()
+            .chain(style.radius.to_array())
+        {
             v.to_bits().hash(&mut h);
         }
         style.clip.hash(&mut h);
@@ -611,7 +630,9 @@ impl Context {
             }
         }
         if let Some(s) = style.visible_shadow() {
-            [s.blur, s.offset.0, s.offset.1, s.spread].map(f32::to_bits).hash(&mut h);
+            [s.blur, s.offset.0, s.offset.1, s.spread]
+                .map(f32::to_bits)
+                .hash(&mut h);
             hash_color(Some(s.color), &mut h);
         }
         self.opacities[i].to_bits().hash(&mut h);
@@ -733,7 +754,9 @@ impl Context {
                 }
                 for p in &self.pieces[pieces.start as usize..pieces.end as usize] {
                     (p.text.0 - t.start, p.text.1 - t.start, p.row, p.rtl).hash(&mut h);
-                    [p.x, p.w, p.pads.0, p.pads.1].map(f32::to_bits).hash(&mut h);
+                    [p.x, p.w, p.pads.0, p.pads.1]
+                        .map(f32::to_bits)
+                        .hash(&mut h);
                 }
             }
             Content::Image(bitmap) => (7u8, bitmap.key(), bitmap.size()).hash(&mut h),

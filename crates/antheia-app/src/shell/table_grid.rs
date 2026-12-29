@@ -9,6 +9,7 @@ pub(crate) const GRID: usize = 8;
 const CELL: f32 = 16.0;
 const GAP: f32 = 2.0;
 
+#[derive(Clone)]
 pub(crate) struct TablePicker {
     at: (f32, f32),
     hover: (usize, usize),
@@ -17,19 +18,28 @@ pub(crate) struct TablePicker {
 
 impl Workbench {
     pub(crate) fn open_table_picker(&mut self, x: f32, y: f32) {
-        self.table_picker = Some(TablePicker { at: (x, y), hover: (0, 0), fresh: true });
+        self.table_picker = Some(TablePicker {
+            at: (x, y),
+            hover: (0, 0),
+            fresh: true,
+        });
     }
 
     pub(crate) fn table_picker_panel(&mut self, ui: &mut Ui<'_>) {
-        let Some(p) = self.table_picker.as_ref() else { return };
+        let open = self.table_picker.is_some();
+        if let Some(p) = self.table_picker.as_ref() {
+            self.ghosts.table = Some(p.clone());
+        }
+        let Some(p) = self.ghosts.table.as_ref() else {
+            return;
+        };
         let t = self.theme.clone();
         let (hr, hc) = p.hover;
         let (at, fresh) = (p.at, p.fresh);
-        let k = super::controls::appear(ui, "table-picker-in");
         let mut over = None;
         let mut pick = None;
-        let (_, r) = ui
-            .overlay(Place::At(at.0.round(), (at.1 + 4.0 * (1.0 - k)).round()))
+        let shown = super::fade::fade(ui, "table-picker-in", open, |ui, k| {
+            ui.overlay(Place::At(at.0.round(), (at.1 + 4.0 * (1.0 - k)).round()))
             .p(10)
             .gap(6)
             .rounded(8)
@@ -56,9 +66,17 @@ impl Workbench {
                             for c in 0..GRID {
                                 let on = r < hr && c < hc;
                                 // 选中的格子铺一层淡淡的强调色，没有描边（1px 边落在半像素上会一粗一细）。
-                                let fill = if on { rgb(t.accent).alpha(0.28) } else { rgb(t.border).alpha(0.45) };
+                                    let fill = if on {
+                                        rgb(t.accent).alpha(0.28)
+                                    } else {
+                                        rgb(t.border).alpha(0.45)
+                                    };
                                 // 每格登记成可命中的部件：指针跨格时悬停对象变了，窗口才会重画。
-                                ui.row().size(CELL, CELL).rounded(3).bg(fill).children_with_response(|_| {});
+                                    ui.row()
+                                        .size(CELL, CELL)
+                                        .rounded(3)
+                                        .bg(fill)
+                                        .children_with_response(|_| {});
                             }
                         });
                     }
@@ -68,11 +86,24 @@ impl Workbench {
                 if over.is_some() && ui.input().released {
                     pick = over;
                 }
-                let label = if hr == 0 { "插入表格".to_string() } else { format!("{hr} 行 × {hc} 列") };
+                    let label = if hr == 0 {
+                        "插入表格".to_string()
+                    } else {
+                        format!("{hr} 行 × {hc} 列")
+                    };
                 ui.row().pt(6).children(|ui| {
                     ui.text(label).text_size(12).text_color(rgb(t.text_muted));
                 });
+                })
+                .1
             });
+        let Some(r) = shown else {
+            self.ghosts.table = None;
+            return;
+        };
+        if !open {
+            return;
+        }
         if let Some(p) = self.table_picker.as_mut() {
             p.fresh = false;
             if let Some(h) = over {
@@ -83,7 +114,10 @@ impl Workbench {
             self.table_picker = None;
             self.editor_mut().insert_table(rows, cols);
             self.focus_editor();
-        } else if !fresh && !super::controls::over(ui, &r) && (ui.input().pressed || ui.input().secondary) {
+        } else if !fresh
+            && !super::controls::over(ui, &r)
+            && (ui.input().pressed || ui.input().secondary)
+        {
             self.table_picker = None;
         }
     }

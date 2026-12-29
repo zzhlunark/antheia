@@ -27,11 +27,10 @@
 `cpui/` 下的 cpui、cpui-render、cpui-icons、cpui-test 来自 [cpui](https://github.com/DEEIX-AI/cpui)（DEEIX-AI），
 **Apache-2.0 License**，见 [`cpui/LICENSE`](./cpui/LICENSE) 与 [`cpui/NOTICE`](./cpui/NOTICE)。
 
-- 固定版本：标签 v0.4.1，commit `d733d1f017062984a4c15a582079b34c74a6ae97`
+- 固定版本：标签 v0.4.3，commit `1ae45c625a4f63c00e7c4814a406711393dda7bc`
 - 用途：窗口、输入法、无障碍、文字光栅化与 CPU 绘制；界面控件按本项目的设计令牌自绘。
 - cpui-test 仅供测试，连同其字体、各平台参考快照一起引入。`vendor/assets/fonts` 中保留 CPUI 文字测试使用的 Inter、Geist Mono 和 Noto 子集字体及其 OFL 许可证。
 - 四个 manifest 展开上游 workspace 继承，并把相邻 crate 路径改成本仓库布局。上游许可证符号链接在 vendored 副本中展开为完整文本。
-- Windows 不透明窗口可用 DXGI 呈现 CPU 绘制的帧，初始化或呈现失败时回退到 softbuffer。
 - 本地补丁见 [`cpui/PATCH.md`](./cpui/PATCH.md)，源码适配处保留 `antheia patch` 标记。
 
 说明：Winc 仓库现已改用 GPL-3.0；本目录的 winc-* 取自其 Apache-2.0 时期的提交，之后不再从 Winc 拷贝新代码。这三个 crate 会逐步换成本仓库自己的实现。

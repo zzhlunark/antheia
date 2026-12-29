@@ -259,12 +259,18 @@ impl Buffer {
             }),
             None => self.selection.map(|at| tx.map_offset(at, true)),
         };
-        let inserted_after = tx.edits.iter().try_fold(0usize, |sum, edit| {
-            sum.checked_add(edit.text.len())
-        }).ok_or(TransactionError::SizeOverflow)?;
-        let removed_after = tx.edits.iter().try_fold(0usize, |sum, edit| {
+        let inserted_after = tx
+            .edits
+            .iter()
+            .try_fold(0usize, |sum, edit| sum.checked_add(edit.text.len()))
+            .ok_or(TransactionError::SizeOverflow)?;
+        let removed_after = tx
+            .edits
+            .iter()
+            .try_fold(0usize, |sum, edit| {
             sum.checked_add(edit.range.end - edit.range.start)
-        }).ok_or(TransactionError::SizeOverflow)?;
+            })
+            .ok_or(TransactionError::SizeOverflow)?;
         let new_end = old_last
             .checked_sub(removed_after)
             .and_then(|end| end.checked_add(inserted_after))

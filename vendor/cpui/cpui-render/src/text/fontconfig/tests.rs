@@ -129,7 +129,11 @@ fn a_font_excluded_by_the_config_is_not_listed_or_found() {
             .any(|family| family.name == test_fonts::EXCLUDED)
     );
     // A failed lookup must not scan directories and revive excluded fonts.
-    assert!(crate::FontSpec::Name(test_fonts::EXCLUDED.into()).resolve().is_none());
+    assert!(
+        crate::FontSpec::Name(test_fonts::EXCLUDED.into())
+            .resolve()
+            .is_none()
+    );
 }
 
 /// Without a loadable libfontconfig the process starts and uses the usual font directories.

@@ -1681,7 +1681,9 @@ impl<'a> Ui<'a> {
     ) -> R {
         let id = self.parent.with(("local", key));
         let frame = self.ctx.frames;
-        let slot = (self.ctx.locals).entry(id).or_insert_with(|| (Box::new(()), frame));
+        let slot = (self.ctx.locals)
+            .entry(id)
+            .or_insert_with(|| (Box::new(()), frame));
         slot.1 = frame;
         if let Some(value) = slot.0.downcast_mut::<T>() {
             return f(value);
@@ -1777,7 +1779,9 @@ impl<'a> Ui<'a> {
         let whole = id.with("composite");
         let stops = &self.ctx.focusables[tab_stops..];
         let on_stop = stops.iter().any(|&(stop, _)| Some(stop) == self.ctx.focus);
-        self.ctx.parts.extend(stops.iter().map(|&(stop, _)| (id, stop)));
+        self.ctx
+            .parts
+            .extend(stops.iter().map(|&(stop, _)| (id, stop)));
         // The edit menu of a part is declared apart from it, at the end of the frame.
         let in_menu = (self.ctx.text_menu)
             .is_some_and(|menu| self.within(id, widgets, Some(menu.target)))
@@ -2016,7 +2020,11 @@ impl<'a> Ui<'a> {
     /// ```
     pub fn pinch_on(&mut self, response: &Response) -> Option<crate::Pinch> {
         self.ctx.pinchers.push(response.id);
-        let pinch = self.ctx.input.pinch.filter(|_| self.ctx.pinched == Some(response.id))?;
+        let pinch = self
+            .ctx
+            .input
+            .pinch
+            .filter(|_| self.ctx.pinched == Some(response.id))?;
         let at = response.rect();
         let center = (pinch.center.0 - at.x, pinch.center.1 - at.y);
         Some(crate::Pinch { center, ..pinch })
@@ -2273,7 +2281,9 @@ impl<'a> Ui<'a> {
             None => self.ctx.tree.leaf(style, (content, metrics.line)),
         };
         // First baseline, for baseline alignment.
-        self.ctx.tree.set_baseline(node, crate::paint::baseline_in(&m, metrics.line));
+        self.ctx
+            .tree
+            .set_baseline(node, crate::paint::baseline_in(&m, metrics.line));
         self.ctx.elements.push(Content::Text {
             text: spec.text,
             font: face,
@@ -2297,7 +2307,10 @@ impl<'a> Ui<'a> {
 
     fn measure(&self, range: Range<u32>, size: f32) -> f32 {
         let text = &self.ctx.strings[range.start as usize..range.end as usize];
-        self.renderer.font_system().measure(Font::ui(size), text).ceil()
+        self.renderer
+            .font_system()
+            .measure(Font::ui(size), text)
+            .ceil()
     }
 
     pub(super) fn glyph_height(&self, size: f32) -> f32 {

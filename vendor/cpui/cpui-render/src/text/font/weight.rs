@@ -61,7 +61,9 @@ pub(super) fn sibling(file: &FontFile, font: &Font, shift: f32) -> Option<(FontF
     for entry in std::fs::read_dir(file.path.parent()?).ok()?.flatten() {
         let path = entry.path();
         let is_font = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            ["ttf", "otf", "ttc", "otc"].iter().any(|known| e.eq_ignore_ascii_case(known))
+            ["ttf", "otf", "ttc", "otc"]
+                .iter()
+                .any(|known| e.eq_ignore_ascii_case(known))
         });
         let named = path
             .file_name()
@@ -93,7 +95,11 @@ pub(super) fn name_prefix(path: &Path) -> Option<String> {
         return None;
     }
     let family = name.find('-').map(|at| &name[..=at]);
-    Some(family.filter(|family| family.len() > short.len()).map_or(short, str::to_owned))
+    Some(
+        family
+            .filter(|family| family.len() > short.len())
+            .map_or(short, str::to_owned),
+    )
 }
 
 /// A named instance of a system-outlined font; see [`system_instance`].
@@ -188,7 +194,8 @@ impl Fonts {
             if self.resolved_weighted.len() >= RESOLVED_ENTRIES {
                 self.resolved_weighted = FastMap::default();
             }
-            self.resolved_weighted.insert((variant as u8, step, c), result);
+            self.resolved_weighted
+                .insert((variant as u8, step, c), result);
         }
         result
     }

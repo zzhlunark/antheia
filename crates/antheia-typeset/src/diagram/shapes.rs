@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 /// 画分层布局中各子图的框（填色和边框），外面的先画。
 ///
 /// 返回各框的位置（框内没有节点时为 `None`，与 [`Plan::boxes`] 一一对应）和由外到内的顺序。
@@ -183,7 +182,15 @@ pub(crate) fn closed(points: &[(f32, f32)]) -> Vec<Stroke> {
 }
 
 /// 中心 `(cx, cy)`、半轴 `rx`、`ry` 的椭圆上从角度 `from` 到 `to` 的点。
-pub(crate) fn ellipse(cx: f32, cy: f32, rx: f32, ry: f32, from: f32, to: f32, n: usize) -> Vec<(f32, f32)> {
+pub(crate) fn ellipse(
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    from: f32,
+    to: f32,
+    n: usize,
+) -> Vec<(f32, f32)> {
     (0..=n)
         .map(|k| {
             let a = from + (to - from) * k as f32 / n as f32;

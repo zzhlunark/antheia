@@ -34,7 +34,7 @@ pub(super) enum Event {
     Quit,
     /// The user opened the application again while it runs (macOS).
     Reopen,
-    /// Documents opened through the desktop.
+    /// antheia patch: documents opened through the desktop.
     OpenFiles(Vec<PathBuf>),
     /// Screens were connected, removed or rearranged, or their work areas changed.
     Screens,
@@ -95,7 +95,7 @@ impl<A: App> Runner<A> {
         let waker = Waker::new(move || {
             let _ = wake.send_event(Event::Wake);
         });
-        // Register before the event loop starts so Finder's initial open event is retained.
+        // antheia patch: register before the event loop starts so Finder's initial open event is retained.
         let (quit, reopen, files) = (proxy.clone(), proxy.clone(), proxy.clone());
         platform::handle_app_events(
             move || {
@@ -176,7 +176,10 @@ impl<A: App> Runner<A> {
             return;
         };
         let settings = platform::desktop_text(&surface.window);
-        if !surface.renderer.font_system().set_desktop_settings(settings) {
+        let contrast = platform::desktop_text_contrast();
+        let fonts = surface.renderer.font_system();
+        let changed = fonts.set_desktop_settings(settings) | fonts.set_text_contrast(contrast);
+        if !changed {
             return;
         }
         for view in &mut self.views {
@@ -202,7 +205,10 @@ impl<A: App> Runner<A> {
         self.hidden.extend(hidden);
         let mut requests = Requests::default();
         self.handles.clear();
-        let handles = self.views.iter().filter_map(|v| Some((v.key, Arc::clone(v.window()?))));
+        let handles = self
+            .views
+            .iter()
+            .filter_map(|v| Some((v.key, Arc::clone(v.window()?))));
         self.handles.extend(handles);
         let handles = &self.handles;
         let minimized = |key| {
@@ -379,7 +385,8 @@ impl<A: App> Runner<A> {
         }
         let view = &mut self.views[index];
         view.ctx.set_system_dark(platform::system_dark(&window));
-        view.ctx.set_system_text_scale(platform::text_scale(&window));
+        view.ctx
+            .set_system_text_scale(platform::text_scale(&window));
         let background = view.ctx.theme().background;
         let shared = (self.views.iter()).find_map(|v| v.surface.as_ref().map(|s| &s.renderer));
         let renderer = match shared {
@@ -400,7 +407,9 @@ impl<A: App> Runner<A> {
             let _ = proxy.send_event(Event::Settings);
         });
         // Windows share the fonts, which the first window gives the settings before drawing.
-        (renderer.font_system()).set_desktop_settings(platform::desktop_text(&window));
+        let fonts = renderer.font_system();
+        fonts.set_desktop_settings(platform::desktop_text(&window));
+        fonts.set_text_contrast(platform::desktop_text_contrast());
         platform::attach_badge(&window);
         let native = Native::attach(&window);
         // Must attach before the window is first shown.
@@ -421,13 +430,16 @@ impl<A: App> Runner<A> {
             access,
         });
         if view.has_sizing_frame(view.transparent)
-            && let Some(window) = view.window()
+            && let Some(window) = view.window().cloned()
         {
-            platform::keep_sizing_frame(window);
+            platform::keep_sizing_frame(&window);
             if view.options.fullscreen {
                 window.set_fullscreen(Some(Fullscreen::Borderless(None)));
             } else if view.options.fills_screen() {
                 window.set_maximized(true);
+            }
+            if let Some(surface) = &mut view.surface {
+                surface.renderer.resize();
             }
         }
         view.set_click_through(Some(view.options.click_through));
@@ -452,10 +464,15 @@ impl<A: App> Runner<A> {
     fn draw_app_frames(&mut self, event_loop: &ActiveEventLoop) {
         let pending = |view: &View| {
             let surface = view.surface.as_ref()?;
-            surface.native.clock.frame_pending().then(|| surface.window.id())
+            surface
+                .native
+                .clock
+                .frame_pending()
+                .then(|| surface.window.id())
         };
         self.app_frames.clear();
-        self.app_frames.extend(self.views.iter().filter_map(pending));
+        self.app_frames
+            .extend(self.views.iter().filter_map(pending));
         for i in 0..self.app_frames.len() {
             if event_loop.exiting() {
                 break;
@@ -554,7 +571,11 @@ impl<A: App> Runner<A> {
             open: output.open_windows,
             close: output.close_window.then_some(key).into_iter().collect(),
             request_close: output.request_close.then_some(key).into_iter().collect(),
-            show: output.hide_window.then_some((key, false)).into_iter().collect(),
+            show: output
+                .hide_window
+                .then_some((key, false))
+                .into_iter()
+                .collect(),
             focus: Vec::new(),
             minimize: Vec::new(),
             quit: output.quit,
@@ -626,7 +647,10 @@ impl<A: App> Runner<A> {
     /// asked first; returns whether they closed.
     fn close_if_agreed(&mut self, index: usize) -> bool {
         let closing = closing(&self.parents(), self.views[index].key);
-        if closing.into_iter().all(|window| self.app.close_requested(window)) {
+        if closing
+            .into_iter()
+            .all(|window| self.app.close_requested(window))
+        {
             self.remove(index);
             return true;
         }
@@ -637,7 +661,10 @@ impl<A: App> Runner<A> {
     /// Each window and the window it is over.
     fn parents(&self) -> Vec<(Window, Option<Window>)> {
         let parent = |view: &View| view.parent.as_ref().map(|(parent, _)| *parent);
-        self.views.iter().map(|view| (view.key, parent(view))).collect()
+        self.views
+            .iter()
+            .map(|view| (view.key, parent(view)))
+            .collect()
     }
 
     /// Closes a window and the windows over it, those first, freeing their windows and renderers.
@@ -703,13 +730,16 @@ impl<A: App> ApplicationHandler<Event> for Runner<A> {
             #[cfg(target_os = "android")]
             Event::Redraw => self.redraw_all(),
             Event::Reopen => self.update(event_loop, true),
+            // antheia patch: forward desktop-opened documents.
             Event::OpenFiles(paths) => {
                 self.app.open_files(paths);
                 self.update(event_loop, false);
                 self.redraw_all();
             }
             Event::Settings => {
-                self.views.iter_mut().for_each(View::system_appearance_changed);
+                self.views
+                    .iter_mut()
+                    .for_each(View::system_appearance_changed);
                 self.desktop_text_changed();
             }
             Event::Screens => {
@@ -826,7 +856,11 @@ impl<A: App> ApplicationHandler<Event> for Runner<A> {
             self.redraw_all();
         }
         let now = Instant::now();
-        let mut wake = self.views.iter_mut().filter_map(|view| view.poll(now)).min();
+        let mut wake = self
+            .views
+            .iter_mut()
+            .filter_map(|view| view.poll(now))
+            .min();
         if let Some(every) = platform::ime_polling() {
             let next = now + Duration::from_secs_f64(every.as_secs_f64());
             wake = Some(wake.map_or(next, |wake: Instant| wake.min(next)));

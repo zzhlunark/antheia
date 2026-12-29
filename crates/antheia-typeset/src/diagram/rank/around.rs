@@ -54,7 +54,10 @@ pub(super) fn back_edges(
     let mut lanes: Vec<(usize, usize, f32)> = Vec::new();
     let mut far = right;
     for (k, lo, hi) in backs {
-        let nodes = (0..vs.len()).filter(|&v| (lo..=hi).contains(&vs[v].rank)).map(edge).fold(f32::MIN, f32::max);
+        let nodes = (0..vs.len())
+            .filter(|&v| (lo..=hi).contains(&vs[v].rank))
+            .map(edge)
+            .fold(f32::MIN, f32::max);
         let inner = (lanes.iter())
             .filter(|&&(a, b, _)| a <= hi && lo <= b)
             .map(|&(.., lane)| lane + s * PITCH)
@@ -66,7 +69,11 @@ pub(super) fn back_edges(
         let (ya, yb) = (y[vs[from].rank], y[vs[to].rank]);
         let label = (!e.label.is_empty()).then(|| (lane, (ya + yb) / 2.0));
         let half = labels.get(k).filter(|_| label.is_some()).map_or(0.0, |l| {
-            (if vertical { l.w + s * 0.6 } else { l.h + s * 0.4 }) / 2.0
+            (if vertical {
+                l.w + s * 0.6
+            } else {
+                l.h + s * 0.4
+            }) / 2.0
         });
         far = far.max(lane + half.max(s * 0.2));
         let group = routes[k].as_ref().and_then(|r| r.group);

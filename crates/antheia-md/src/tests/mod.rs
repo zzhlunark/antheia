@@ -6,7 +6,6 @@ mod blocks;
 mod mapping;
 mod props;
 
-
 pub(super) fn paragraph(block: &Block) -> &Inline {
     match block {
         Block::Paragraph(inline) => inline,
@@ -21,4 +20,3 @@ pub(super) fn spans(inline: &Inline) -> Vec<(&str, u16)> {
         .map(|(range, style)| (&inline.text[range], style.flags))
         .collect()
 }
-
