@@ -1,4 +1,4 @@
-//! 金句卡：把选中的文字做成分享图片。这里管状态、后台出图和导出；弹层的样子在 `card_panel.rs`。
+//! 分享卡片：把选中的文字做成分享图片。这里管状态、后台出图和导出；弹层的样子在 `card_panel.rs`。
 //!
 //! 预览在后台线程渲染，设定停止变化 80 毫秒后才动手；导出按 1080 宽的 2 倍出 PNG。
 
@@ -107,19 +107,18 @@ impl CardDialog {
 /// 局部字体优先，其次是卡片设置，再沿用正文的系统候选。
 fn card_font(local: &str, local_weight: u16, default: (&str, u16), fallback: &[String]) -> (String, u16) {
     let name = if local.trim().is_empty() { default.0 } else { local };
-    let weight = if local_weight != 0 {
-        local_weight
-    } else if local.trim().is_empty() || local == default.0 {
-        default.1
-    } else {
-        400
-    };
+    let weight = if local_weight != 0 { local_weight } else { inherited_weight(local, default) };
     let family = if name.trim().is_empty() {
         fallback.iter().map(|name| format!("'{name}'")).collect::<Vec<_>>().join(", ")
     } else {
         antheia_card::family(FontChoice::Serif, name)
     };
     (family, weight)
+}
+
+/// 字重跟随默认时实际用的字重：沿用设置里同一字体的字重，换了字体则用常规。
+pub(super) fn inherited_weight(local: &str, default: (&str, u16)) -> u16 {
+    if local.trim().is_empty() || local == default.0 { default.1 } else { 400 }
 }
 
 /// 读一张背景图，缩到长边 640 以内（反正要模糊）。
@@ -136,7 +135,7 @@ fn load_backdrop(path: &Path) -> Option<Backdrop> {
 }
 
 impl Workbench {
-    /// 打开金句卡：取选中的文字。
+    /// 打开分享卡片：取选中的文字。
     pub(crate) fn open_card(&mut self) {
         let (_, picked) = self.editor().selected();
         let ex = antheia_card::from_markdown(&picked);
@@ -292,8 +291,8 @@ impl Workbench {
     pub(crate) fn card_save_dialog(&mut self, ui: &mut Ui<'_>) {
         let e = self.editor();
         let dir = e.path.as_ref().and_then(|p| p.parent()).map_or_else(super::tabs::home, |p| p.to_path_buf());
-        let stem = e.path.as_ref().and_then(|p| p.file_stem()).map_or("金句".to_string(), |s| s.to_string_lossy().into_owned());
-        let d = FileDialog::save_file().title("保存金句卡").directory(dir).file_name(format!("{stem}-金句卡.png")).filter("PNG", &["png"]);
+        let stem = e.path.as_ref().and_then(|p| p.file_stem()).map_or("分享".to_string(), |s| s.to_string_lossy().into_owned());
+        let d = FileDialog::save_file().title("保存分享卡片").directory(dir).file_name(format!("{stem}-分享卡片.png")).filter("PNG", &["png"]);
         self.dialog(ui, Pending::CardPng, d);
     }
 

@@ -24,6 +24,12 @@ impl DocEditor {
             }
             return true;
         }
+        // 阅读：不画光标，导航键直接滚动视口。
+        if self.engine.readonly
+            && let Some(done) = self.reading_key(s)
+        {
+            return done;
+        }
         #[cfg(target_os = "macos")]
         if self.mac_navigation(s) {
             return true;

@@ -57,9 +57,10 @@ pub(crate) fn ui_theme(t: &Theme, base_font: f32) -> cpui::Theme {
     u.selection = rgba(t.selection);
     u.font_size = 13.0;
     u.font_size_sm = 12.0;
-    u.radius_sm = 5.0;
-    u.radius = 7.0;
-    u.radius_lg = 10.0;
+    // 圆角：输入框与小按钮 6，常规控件 8，菜单与浮层 10（与 `frame` 的刻度一致）。
+    u.radius_sm = super::frame::SMALL_R;
+    u.radius = super::frame::ROW_R;
+    u.radius_lg = super::frame::CARD_R;
     u.control_height_sm = 26.0;
     u.control_height = 30.0;
     u.row_height = 26.0;
@@ -80,11 +81,16 @@ pub(crate) fn icon(name: &str) -> IconName {
         "file-plus" => I::FilePlus,
         "folder-open" => I::FolderOpen,
         "folder" => I::Folder,
+        "folder-plus" => I::FolderPlus,
+        "refresh" => I::Refresh,
+        "unlink" => I::Unlink,
+        "move" => I::Move,
         "search" => I::Search,
         "save" => I::Save,
         "x" => I::Close,
         "chevron-right" => I::ChevronRight,
         "chevron-down" => I::ChevronDown,
+        "chevron-up" => I::ChevronUp,
         "arrow-left" => I::ArrowLeft,
         "keyboard" => I::Keyboard,
         "panel-left" => I::Sidebar,
@@ -99,6 +105,8 @@ pub(crate) fn icon(name: &str) -> IconName {
         "heading-1" => I::Heading1,
         "heading-2" => I::Heading2,
         "heading-3" => I::Heading3,
+        "heading" => I::Type,
+        "file" => I::File,
         "pen-line" => I::Text,
         "undo-2" => I::Undo,
         "redo-2" => I::Redo,
@@ -122,7 +130,7 @@ pub(crate) fn icon(name: &str) -> IconName {
         "link" => I::Link,
         "superscript" => I::Sigma,
         "quote" => I::Quote,
-        "quote-card" => I::QuoteCard,
+        "share" => I::ShareUp,
         "align-left" => I::AlignLeft,
         "align-center" => I::AlignCenter,
         "align-right" => I::AlignRight,
@@ -154,4 +162,25 @@ pub(crate) fn motion(d: std::time::Duration) -> cpui::Motion {
     let secs = if m::reduced() { 0.0 } else { d.as_secs_f32() };
     let [a, b, c, e] = m::STANDARD_CURVE;
     cpui::Motion::new(secs).cubic_bezier(a, b, c, e)
+}
+
+/// 细线的粗细（逻辑像素）：恰好一个物理像素，任何缩放下都一样细。
+pub(crate) fn hair(ui: &cpui::Ui<'_>) -> f32 {
+    1.0 / ui.scale_factor().max(1.0)
+}
+
+/// 横向细线：占满宽度，一个物理像素粗并对齐整像素。
+pub(crate) fn hline(ui: &mut cpui::Ui<'_>, color: Color) {
+    let h = hair(ui);
+    ui.rule_styled(cpui::Style::default().w_fill().h(h).bg(color));
+}
+
+/// 纵向细线：占满高度（`h` 为 None）或给定高度，一个物理像素粗。
+pub(crate) fn vline(ui: &mut cpui::Ui<'_>, color: Color, h: Option<f32>) {
+    let w = hair(ui);
+    let s = cpui::Style::default().w(w).bg(color);
+    ui.rule_styled(match h {
+        Some(h) => s.h(h),
+        None => s.h_fill(),
+    });
 }

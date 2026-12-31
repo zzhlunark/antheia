@@ -109,6 +109,8 @@ pub struct DocEditor {
     pub(crate) painted: Option<(u64, f32, cpui::Rect)>,
     /// 上次画的光标（窗口坐标）。
     pub(crate) caret_drawn: Option<cpui::Rect>,
+    /// 上次声明绘制版本时光标的不透明度：变了才让这一块重画。
+    pub(crate) caret_alpha: f32,
 }
 
 impl DocEditor {
@@ -165,6 +167,7 @@ impl DocEditor {
             visual: 0,
             painted: None,
             caret_drawn: None,
+            caret_alpha: 1.0,
         }
     }
 

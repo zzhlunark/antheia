@@ -65,6 +65,14 @@ mod tests {
     }
 }
 
+/// 文件夹里的文件变了（新建、改名、移动、用户点了刷新）：下次取快照时在后台重扫，
+/// 重扫完成前仍给旧结果，界面不会闪空。
+pub fn rescan() {
+    let mut s = state().lock().unwrap_or_else(|e| e.into_inner());
+    s.revision = s.revision.wrapping_add(1);
+    s.built = None;
+}
+
 /// 索引还没建好（刚设了文件夹或正在扫）：界面应很快再取一次快照。
 pub fn pending() -> bool {
     let s = state().lock().unwrap_or_else(|e| e.into_inner());

@@ -2,7 +2,7 @@
 
 中文 · [English](ARCHITECTURE.en.md)
 
-这份文档讲 Antheia-MD 的代码怎样分层、数据怎样流动，以及读代码前值得先知道的几个概念。
+这份文档讲 Antheia 的代码怎样分层、数据怎样流动，以及读代码前值得先知道的几个概念。
 
 ## 一条管线
 
@@ -44,7 +44,7 @@
 
 CPUI 在 CPU 上完成文字整形、字形光栅化和像素合成。Windows 不透明窗口经 softbuffer 呈现，透明窗口使用分层窗口路径。
 
-另有几层各管一件事：**antheia-theme** 是设计令牌（颜色、尺寸、动效），**antheia-io** 处理编码、换行、原子写和文件监视，**antheia-media** 读取和解码图片，**antheia-export** 用同一套解析和排版生成 HTML 与 PDF，**antheia-card** 把选中的文字排成金句卡（中文禁则断行、字号自适应），经 SVG 由 resvg 出 PNG。
+另有几层各管一件事：**antheia-theme** 是设计令牌（颜色、尺寸、动效），**antheia-io** 处理编码、换行、原子写和文件监视，**antheia-media** 读取和解码图片，**antheia-export** 用同一套解析和排版生成 HTML 与 PDF，并提供 PDF 与导出图片共用的分页（只在行与块之间切）；导出图片由应用层用阅读视图的绘制在离屏画布上画成 PNG，**antheia-card** 把选中的文字排成分享卡片（中文禁则断行、字号自适应），经 SVG 由 resvg 出 PNG。
 
 `scripts/check-boundaries.sh` 通过 Cargo metadata 检查 crate 依赖方向，并扫描源码检查 cpui、纯内存层文件访问与 500 行约束。允许依赖表和源码检查位于 `scripts/check-boundaries.py`。
 

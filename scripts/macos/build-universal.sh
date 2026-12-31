@@ -81,12 +81,12 @@ import sys
 extensions = ["md", "markdown", "mdown", "mkd", "mdx"]
 metadata = {
     "CFBundleDevelopmentRegion": "zh_CN",
-    "CFBundleDisplayName": "Antheia-MD",
+    "CFBundleDisplayName": "Antheia",
     "CFBundleExecutable": "antheia-md",
     "CFBundleIconFile": "Antheia.icns",
     "CFBundleIdentifier": "io.github.zzhlunark.antheia-md",
     "CFBundleInfoDictionaryVersion": "6.0",
-    "CFBundleName": "Antheia-MD",
+    "CFBundleName": "Antheia",
     "CFBundlePackageType": "APPL",
     "CFBundleShortVersionString": sys.argv[2],
     "CFBundleVersion": sys.argv[2],
@@ -133,7 +133,7 @@ image_source="$stage/image"
 mkdir -p "$image_source"
 mv "$app" "$image_source/"
 ln -s /Applications "$image_source/Applications"
-hdiutil create -quiet -volname Antheia-MD -srcfolder "$image_source" \
+hdiutil create -quiet -volname Antheia -srcfolder "$image_source" \
   -format UDZO "$stage/$name.dmg"
 hdiutil verify "$stage/$name.dmg"
 

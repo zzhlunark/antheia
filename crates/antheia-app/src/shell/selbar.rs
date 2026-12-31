@@ -19,6 +19,7 @@ impl Workbench {
             || self.confirm.is_some()
             || self.link_dialog.is_some()
             || self.card.is_some()
+            || self.sheet.is_some()
         {
             return;
         }

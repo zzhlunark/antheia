@@ -54,6 +54,18 @@ impl Buffer {
         start..end
     }
 
+    /// 第 `line` 行是否只有空白（与 `slice(line_range(line)).trim().is_empty()` 相同，不分配、不换算）。
+    pub fn line_is_blank(&self, line: usize) -> bool {
+        let line = line.min(self.rope.len_lines().saturating_sub(1));
+        self.rope.line(line).chars().all(char::is_whitespace)
+    }
+
+    /// 第 `line` 行的起点（字节），与 `line_range(line).start` 相同。
+    pub fn line_start(&self, line: usize) -> usize {
+        let line = line.min(self.rope.len_lines().saturating_sub(1));
+        self.rope.line_to_byte(line)
+    }
+
     /// 行数（空文档为 1）。
     pub fn line_count(&self) -> usize {
         self.rope.len_lines()

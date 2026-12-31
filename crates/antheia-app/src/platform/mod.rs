@@ -1,7 +1,7 @@
 //! 和操作系统打交道的零碎：用浏览器打开网址、在资源管理器里显示文件、开新窗口、读剪贴板图片，
 //! 以及 Windows 11 的贴靠布局（悬停最大化按钮弹出）与窗口圆角。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[cfg(windows)]
@@ -48,10 +48,52 @@ pub fn reveal(path: &Path) {
     }
 }
 
+/// 系统的「文档」目录（新文件默认存到它下面的 Antheia）。
+pub fn documents_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::CoTaskMemFree;
+        use windows::Win32::UI::Shell::{FOLDERID_Documents, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+        // SAFETY: 成功时返回系统分配的字符串，读完用 CoTaskMemFree 释放。
+        unsafe {
+            if let Ok(p) = SHGetKnownFolderPath(&FOLDERID_Documents, KF_FLAG_DEFAULT, None) {
+                let dir = p.to_string().ok().map(PathBuf::from);
+                CoTaskMemFree(Some(p.0 as *const _));
+                if let Some(dir) = dir {
+                    return dir;
+                }
+            }
+        }
+    }
+    let home = crate::shell::home_dir();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(dir) = xdg_documents(&home) {
+        return dir;
+    }
+    home.join("Documents")
+}
+
+/// Linux 上 `user-dirs.dirs` 里的 `XDG_DOCUMENTS_DIR`（中文系统常是「文档」）。
+#[cfg(all(unix, not(target_os = "macos")))]
+fn xdg_documents(home: &Path) -> Option<PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
+    let text = std::fs::read_to_string(config.join("user-dirs.dirs")).ok()?;
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("XDG_DOCUMENTS_DIR="))?;
+    let value = line.trim().trim_matches('"');
+    let dir = match value.strip_prefix("$HOME") {
+        Some(rest) => home.join(rest.trim_start_matches('/')),
+        None => PathBuf::from(value),
+    };
+    (dir != home).then_some(dir)
+}
+
+/// 新建窗口的命令行标记：只载入关联的文件夹，不重开上次的文件。
+pub const BLANK_WINDOW: &str = "--blank";
+
 /// 新开一个窗口：再启动一个本程序（各窗口互不牵连，一个崩了不带走别的）。
 pub fn spawn_new_window() {
     if let Ok(exe) = std::env::current_exe()
-        && let Err(e) = Command::new(exe).spawn()
+        && let Err(e) = Command::new(exe).arg(BLANK_WINDOW).spawn()
     {
         eprintln!("新建窗口失败：{e}");
     }

@@ -1,4 +1,4 @@
-//! 金句卡的入口：取选区文字、默认出处、没有选区时提示、关掉时记住选择。
+//! 分享卡片的入口：取选区文字、默认出处、没有选区时提示、关掉时记住选择。
 
 use super::Workbench;
 use crate::session::{CardPrefs, Settings};
@@ -10,7 +10,7 @@ fn bench(text: &str) -> Workbench {
 }
 
 #[test]
-fn 选中文字打开金句卡_出处默认取一级标题() {
+fn 选中文字打开分享卡片_出处默认取一级标题() {
     let src = "# 山居笔记\n\n静水**流深**，![图](a.png)沧笙踏歌。\n";
     let mut wb = bench(src);
     let a = src.find("静").unwrap();
@@ -46,10 +46,25 @@ fn 关掉时记住这次的选择() {
 }
 
 #[test]
-fn 金句卡有快捷键也在命令面板里() {
+fn 分享卡片有快捷键也在命令面板里() {
     use super::Cmd;
     assert!(Cmd::ALL.contains(&Cmd::QuoteCard));
-    assert_eq!(Cmd::QuoteCard.info().1, "Ctrl+Shift+J");
+    assert_eq!(Cmd::QuoteCard.info(), ("分享卡片…", "Ctrl+Shift+J"));
+    assert_eq!(Cmd::QuoteCard.icon(), "share");
+}
+
+#[test]
+fn 分享_有选区开卡片_没有选区弹分享菜单() {
+    let src = "一段文字";
+    let mut wb = bench(src);
+    wb.share(Some((10.0, 10.0)));
+    assert!(wb.card.is_none());
+    assert!(wb.share_menu_open());
+    wb.menu = None;
+    wb.editor_mut().select_range(0..src.len());
+    wb.share(None);
+    assert!(wb.card.is_some());
+    assert!(!wb.share_menu_open());
 }
 
 fn card_with_settings(settings: Settings) -> Workbench {
@@ -63,7 +78,7 @@ fn card_with_settings(settings: Settings) -> Workbench {
 }
 
 fn assert_fonts(wb: &Workbench, chinese: &str, english: &str, weights: (u16, u16)) {
-    let spec = wb.card.as_ref().expect("金句卡已打开").spec(&wb.settings);
+    let spec = wb.card.as_ref().expect("分享卡片已打开").spec(&wb.settings);
     let family = |name| antheia_card::family(antheia_card::FontChoice::Serif, name);
     assert_eq!(spec.family, family(chinese));
     assert_eq!(spec.english_family, family(english));
@@ -99,7 +114,7 @@ fn 卡片中英字体字重继承并支持单独覆盖() {
 }
 
 #[test]
-fn 旧金句卡选择迁移到中文字体字段() {
+fn 旧卡片选择迁移到中文字体字段() {
     let mut settings = Settings {
         card_font: "Legacy Script".into(),
         card_weight: 500,

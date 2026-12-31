@@ -478,7 +478,7 @@ icons! {
     Printer { "A printer: print.", ["print", "printer", "paper"], Actions }
     Prompt { "A prompt without a box: a shell script.", ["prompt", "shell", "script", "command"], Development }
     Quote { "Lines beside a bar: a block quote.", ["quote", "blockquote", "citation"], Text }
-    QuoteCard { "Quotation marks on a card: a quote card to share.", ["quote", "card", "share", "excerpt"], Text }
+    ShareUp { "An arrow rising out of an open box: share or export.", ["share", "export", "send", "out"], Actions }
     Receipt { "A receipt: a bill or invoice.", ["receipt", "bill", "invoice", "order"], Commerce }
     Redo { "Redo.", ["repeat"], Arrows }
     Refresh { "Refresh.", ["reload", "sync"], Arrows }
@@ -2140,19 +2140,15 @@ const fn draw(name: IconName, s: &mut Drawing) {
             s.line((9.0, 12.0), (21.0, 12.0));
             s.line((9.0, 17.25), (17.25, 17.25));
         }
-        I::QuoteCard => {
-            s.line((5.0, 4.0), (19.0, 4.0));
-            s.arc((19.0, 6.0), 2.0, 270.0, 360.0);
-            s.line((21.0, 6.0), (21.0, 18.0));
-            s.arc((19.0, 18.0), 2.0, 0.0, 90.0);
-            s.line((19.0, 20.0), (5.0, 20.0));
-            s.arc((5.0, 18.0), 2.0, 90.0, 180.0);
-            s.line((3.0, 18.0), (3.0, 6.0));
-            s.arc((5.0, 6.0), 2.0, 180.0, 270.0);
-            s.circle((8.75, 13.25), 1.25);
-            s.arc((11.0, 13.25), 3.5, 180.0, 235.0);
-            s.circle((15.25, 13.25), 1.25);
-            s.arc((17.5, 13.25), 3.5, 180.0, 235.0);
+        // antheia patch: Lucide「share」——开口的盒子加向上的箭头。
+        I::ShareUp => {
+            s.line((4.0, 12.0), (4.0, 18.0));
+            s.arc((6.0, 18.0), 2.0, 90.0, 180.0);
+            s.line((6.0, 20.0), (18.0, 20.0));
+            s.arc((18.0, 18.0), 2.0, 0.0, 90.0);
+            s.line((20.0, 18.0), (20.0, 12.0));
+            s.line((12.0, 3.0), (12.0, 15.0));
+            s.path(&[(8.0, 7.0), (12.0, 3.0), (16.0, 7.0)]);
         }
         I::Regex => {
             s.line((14.571, 4.929), (14.571, 13.929));

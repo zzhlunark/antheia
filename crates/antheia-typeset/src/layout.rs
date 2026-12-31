@@ -195,7 +195,8 @@ impl Cx<'_, '_> {
                     y,
                     width,
                     self.colors.muted,
-                    self.colors.link,
+                    // 分隔线中间的菱形等点缀也用次要色，不借链接色。
+                    self.colors.muted,
                     &mut out.items,
                 );
                 // 点击分隔线这一行及其上下各半个外边距时，光标移到它的原文处。

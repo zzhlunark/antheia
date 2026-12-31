@@ -57,6 +57,7 @@ pub fn from_theme(t: &antheia_theme::Theme) -> (Theme, Palette) {
         muted: rgb(t.text_muted),
         accent: rgb(t.accent),
         surface: rgb(t.bg),
+        highlight: rgb(t.highlight),
         dark: t.bg.is_dark(),
         token: Arc::new(token),
     };
@@ -68,7 +69,7 @@ pub fn from_theme(t: &antheia_theme::Theme) -> (Theme, Palette) {
         check: rgb(t.accent),
         check_mark: rgb(t.accent_text),
         preedit: rgb(t.accent),
-        find: rgb(t.highlight).alpha(0.55),
+        find: rgb(t.search_highlight).alpha(0.55),
         scrollbar: rgb(t.scrollbar_thumb),
         doomed: rgb(t.danger).alpha(0.85),
     };

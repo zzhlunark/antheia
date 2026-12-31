@@ -23,12 +23,12 @@ fn palette_assertions(t: &Theme) {
 
     // 1. 正文背景不能是纯黑。纯黑配白字 21:1，长时间阅读刺眼 ——
     //    Apple 深色也不是 #000（systemBackground 与
-    //    secondarySystemBackground 之间存在语义区分）。这里按
-    //    "正文对背景 < 15:1" 约束：够清楚，但不扎眼。
+    //    secondarySystemBackground 之间存在语义区分）。浅色卡片是纯白，
+    //    正文用暖近黑而不是纯黑，按 "< 17.5:1" 约束：够清楚，但不扎眼。
     let body = t.text.contrast(t.bg);
     assert!(
-        (4.5..15.0).contains(&body),
-        "dark: body text {:.2}:1 不在 4.5~15 之间",
+        (4.5..17.5).contains(&body),
+        "dark: body text {:.2}:1 不在 4.5~17.5 之间",
         body
     );
 

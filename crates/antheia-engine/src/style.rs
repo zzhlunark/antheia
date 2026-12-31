@@ -16,6 +16,8 @@ pub struct Theme {
     pub accent: Color,
     /// 编辑区底色。
     pub surface: Color,
+    /// 正文中 `==…==` 的高亮底色。
+    pub highlight: Color,
     /// 是否深色。
     pub dark: bool,
     /// 代码高亮：各语法类别的颜色。
@@ -25,7 +27,9 @@ pub struct Theme {
 impl Theme {
     /// 排版用的派生配色。
     pub fn colors(&self) -> Colors {
-        Colors::new(self.text, self.muted, self.accent, self.dark)
+        let mut colors = Colors::new(self.text, self.muted, self.accent, self.dark);
+        colors.highlight = self.highlight;
+        colors
     }
 
     /// 浅色默认主题（测试与首帧兜底）。
@@ -36,23 +40,30 @@ impl Theme {
             muted: Color::hex(0x6e7781),
             accent: Color::hex(0x0969da),
             surface: Color::hex(0xffffff),
+            highlight: Color::hex(0xe5e5e5),
             dark: false,
             token: Arc::new(move |_| text),
         }
     }
 
     /// 参与缓存键的部分。
-    pub(crate) fn signature(&self) -> [u32; 17] {
-        let mut out = [0u32; 17];
-        for (i, c) in [self.text, self.muted, self.accent, self.surface]
-            .iter()
-            .enumerate()
+    pub(crate) fn signature(&self) -> [u32; 21] {
+        let mut out = [0u32; 21];
+        for (i, c) in [
+            self.text,
+            self.muted,
+            self.accent,
+            self.surface,
+            self.highlight,
+        ]
+        .iter()
+        .enumerate()
         {
             for (j, v) in [c.r, c.g, c.b, c.a].iter().enumerate() {
                 out[i * 4 + j] = v.to_bits();
             }
         }
-        out[16] = self.dark as u32;
+        out[20] = self.dark as u32;
         out
     }
 }

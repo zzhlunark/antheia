@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
+  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia">
 </p>
 
-<h1 align="center">Antheia-MD</h1>
+<h1 align="center">Antheia</h1>
 
 <p align="center">一个轻量的 Markdown 编辑器，边写边看排版效果。</p>
 
@@ -12,7 +12,7 @@
 
 <p align="center">中文 · <a href="README.en.md">English</a></p>
 
-![Antheia-MD 欢迎页](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
+![Antheia 欢迎页](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
 
 ## 主要功能
 
@@ -28,7 +28,9 @@
 
 ![公式与流程图](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
-**金句卡。** 选中一段喜欢的文字，做成一张可以分享的图片：六个模板，字号自动排好，中文标点不会跑到行首。
+**分享。** 选中一段喜欢的文字，做成一张分享卡片：六个模板，字号自动排好，中文标点不会跑到行首；没有选区时，工具栏的分享按钮可以把整篇导出为图片或复制为图片。
+
+**导出为图片。** 整篇或选中的一段导出成 PNG，样子与阅读视图一致：长图（太长时自动分成几张），或按手机 3:4、A4 分页并带页码，可选浅色、深色和 1x、2x。
 
 **不容易丢内容。** 自动保存，写入时先写临时文件再替换，程序意外退出后可以找回没保存的内容。文件原来的编码和换行符，保存后保持不变。
 
@@ -43,7 +45,7 @@
 
 ## 技术栈
 
-- **Rust 2024** 原生程序，构建 Antheia-MD 需要 Rust 1.91 或更新版本，不使用 WebView。Linux 版使用系统图形库和字体配置。
+- **Rust 2024** 原生程序，构建 Antheia 需要 Rust 1.91 或更新版本，不使用 WebView。Linux 版使用系统图形库和字体配置。
 - **界面**。由 CPU 完成字形光栅化和像素合成。底层使用 cpui。[cpui](https://github.com/DEEIX-AI/cpui)
 - **文本**：[ropey](https://github.com/cessen/ropey) 存储正文，编辑时只重新解析、排版改动的那几块，长文档打字也不卡。
 - **解析**：[pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark)，支持 CommonMark 和 GFM，另外补上公式、Mermaid、提示块、pandoc 表格等扩展。
@@ -72,11 +74,11 @@ Linux 包需要系统图形库、Fontconfig、字体和 glibc 2.35 或更新版�
 
 ## 许可证
 
-本项目使用 [Apache License 2.0](LICENSE)，可以自由使用、修改和分发，包括商用和闭源。「Antheia-MD」这个名字和图标不在授权范围内：如果你发布修改版，请换个名字，也别让人以为是官方版本，详见 [NOTICE](NOTICE)。
+本项目使用 [Apache License 2.0](LICENSE)，可以自由使用、修改和分发，包括商用和闭源。「Antheia」这个名字和图标不在授权范围内：如果你发布修改版，请换个名字，也别让人以为是官方版本，详见 [NOTICE](NOTICE)。
 
 ## 致谢
 
-排版和语法高亮最早移植自 [Winc](https://github.com/DEEIX-AI/Winc)，界面基于 [cpui](https://github.com/DEEIX-AI/cpui)，两者都来自 DEEIX AI，感谢他们。
+Antheia 的排版和语法高亮最早移植自 [Winc](https://github.com/DEEIX-AI/Winc)，界面基于 [cpui](https://github.com/DEEIX-AI/cpui)，两者都来自 DEEIX AI，感谢他们。
 
 也感谢这些开源项目：
 [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark)、

@@ -283,6 +283,14 @@ Edit, Source, Split, and Read modes are remembered per tab. Switching or reorder
 
 Tests: `view_modes_follow_tabs_and_only_active_split_keeps_a_preview`, `older_recent_file_records_default_to_no_view_mode`
 
+### Read mode draws no caret 〔Must〕
+
+Read mode draws no caret; mouse selection and copying still work. ↑/↓ scroll by lines, PageUp/PageDown and Space (Shift+Space upward) by screens, Home/End go to the start and end, and Ctrl+↑/↓ jump to the previous and next heading; Shift with the arrow keys still extends the selection. Esc returns to editing when nothing is selected, and first clears a selection; the view-toggle shortcut also returns to editing.
+
+Same layout as the other modes: the tabs, the title bar and the view switch at the card's top right stay where they are; the formatting tools collapse (undo and redo are hidden too) and the sidebar starts hidden. The sidebar toggle can still open it for this reading, and returning to editing shows the sidebar as it was set. A 2px grey progress line on the card's top edge shows how far you have read, and the word-count button shows the reading time instead.
+
+Tests: `read_mode_hides_the_caret_and_keys_scroll_instead`, `reading_keys_scroll_without_moving_the_selection`, `reading_hides_the_sidebar_until_toggled`, `progress_stays_inside_the_card_corners`
+
 ### Full-width shorthand 〔Should〕
 
 Typing a full-width `》` at the start of a line followed by a space works like `> ` and starts a quote.

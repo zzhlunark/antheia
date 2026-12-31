@@ -1,5 +1,6 @@
 use antheia_engine::Theme;
 use antheia_engine::typeset::Color;
+use std::io::Read as _;
 use std::sync::Arc;
 
 fn theme() -> Theme {
@@ -8,6 +9,7 @@ fn theme() -> Theme {
         muted: Color::hex(0x59636e),
         accent: Color::hex(0x0969da),
         surface: Color::hex(0xffffff),
+        highlight: Color::hex(0xe5e5e5),
         dark: false,
         token: Arc::new(|_| Color::hex(0x1f2328)),
     }
@@ -30,6 +32,52 @@ fn html_keeps_structure() {
     ] {
         assert!(h.contains(want), "缺少 {want}\n{h}");
     }
+}
+
+#[test]
+fn html_uses_the_theme_highlight_color() {
+    let mut theme = theme();
+    theme.highlight = Color::hex(0xd7e8fc);
+    let html = antheia_export::html("Before ==mark== after", "t", &theme, None);
+    assert!(html.contains("<mark>mark</mark>"));
+    assert!(html.contains("mark{background:#d7e8fc;"));
+}
+
+#[test]
+fn pdf_uses_the_theme_highlight_color() {
+    let font = include_bytes!("../../../vendor/assets/fonts/Inter-Regular.ttf");
+    let mut theme = theme();
+    theme.highlight = Color::hex(0xd7e8fc);
+    let pdf = antheia_export::pdf(
+        "Before ==mark== after",
+        "t",
+        &theme,
+        None,
+        &Default::default(),
+        Some(font),
+    );
+
+    // The first stream after the page object contains its drawing commands.
+    let page_marker = b"/Type /Page ";
+    let page = pdf
+        .windows(page_marker.len())
+        .position(|w| w == page_marker)
+        .unwrap();
+    let page = &pdf[page..];
+    let stream_marker = b"\nstream\n";
+    let stream = page
+        .windows(stream_marker.len())
+        .position(|w| w == stream_marker)
+        .unwrap();
+    let mut commands = String::new();
+    flate2::read::ZlibDecoder::new(&page[stream + stream_marker.len()..])
+        .read_to_string(&mut commands)
+        .unwrap();
+    assert!(
+        commands
+            .lines()
+            .any(|line| line.starts_with("0.843 0.910 0.988 rg "))
+    );
 }
 
 #[test]

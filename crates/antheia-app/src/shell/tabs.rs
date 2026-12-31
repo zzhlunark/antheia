@@ -15,11 +15,14 @@ use crate::session;
 #[derive(Clone, Debug)]
 pub(crate) enum Pending {
     Open,
-    Folder { pin: bool },
+    Folder,
     SaveAs(u64),
+    NewFileDir,
+    MoveTo(PathBuf),
     Image,
     Export { pdf: bool },
     CardPng,
+    SheetPng,
     CardImage,
 }
 
@@ -137,13 +140,9 @@ impl Workbench {
                     self.open_path(p);
                 }
             }
-            Pending::Folder { pin } => {
+            Pending::Folder => {
                 for p in paths {
-                    let dir = antheia_io::canonical(&p);
-                    self.open_folder(p);
-                    if pin && dir.is_dir() && !self.is_pinned(&dir) {
-                        self.toggle_pin(&dir);
-                    }
+                    self.associate_folder(p);
                 }
             }
             Pending::SaveAs(id) => {
@@ -151,7 +150,22 @@ impl Workbench {
                     (paths.first(), self.tabs.iter().position(|t| t.id == id))
                     && self.write_tab(i, path)
                 {
+                    if let Some(dir) = path.parent() {
+                        self.settings.last_save_dir = dir.to_string_lossy().into_owned();
+                        self.save_settings();
+                    }
                     self.toast("已保存");
+                }
+            }
+            Pending::MoveTo(file) => {
+                if let Some(dir) = paths.first() {
+                    self.move_file(file, dir.clone());
+                }
+            }
+            Pending::NewFileDir => {
+                if let Some(dir) = paths.first() {
+                    self.settings.new_file_dir = dir.to_string_lossy().into_owned();
+                    self.save_settings();
                 }
             }
             Pending::Image => {
@@ -160,6 +174,11 @@ impl Workbench {
                 }
             }
             Pending::CardPng => self.card_export(paths.first().cloned()),
+            Pending::SheetPng => {
+                if let Some(p) = paths.first() {
+                    self.sheet_export(Some(p.clone()));
+                }
+            }
             Pending::CardImage => {
                 if let Some(p) = paths.first() {
                     self.card_set_image(p);
@@ -189,11 +208,11 @@ impl Workbench {
         self.dialog(ui, Pending::Open, d);
     }
 
-    /// 保存当前标签；没有路径时转「另存为」。
+    /// 保存当前标签；没有路径时弹保存对话框（目录、文件名预先填好）。
     pub(crate) fn save(&mut self, ui: &mut Ui<'_>) {
         let i = self.active;
         let Some(path) = self.tabs[i].editor.path.clone() else {
-            return self.save_as(ui);
+            return self.save_new(ui, "保存");
         };
         self.write_tab(i, &path);
     }
@@ -253,6 +272,9 @@ impl Workbench {
     pub(crate) fn save_as(&mut self, ui: &mut Ui<'_>) {
         let tab = &self.tabs[self.active];
         let current = tab.editor.path.clone();
+        if current.is_none() {
+            return self.save_new(ui, "另存为");
+        }
         let dir = current
             .as_ref()
             .and_then(|p| p.parent().map(Path::to_path_buf))
@@ -396,7 +418,7 @@ impl Workbench {
     }
 
     pub(crate) fn window_title(&self) -> String {
-        format!("{} — Antheia-MD", self.tab_name(self.active))
+        format!("{} — Antheia", self.tab_name(self.active))
     }
 
     /// 自动保存：设置打开且文档有路径时，停止输入一段时间后写盘（按原编码）。

@@ -56,7 +56,7 @@ pub static DARK: Theme = Theme {
     surface_alt: Rgb::hex(0x2C2C2E), // Apple tertiarySystemBackground (dark)
     // 侧栏右边线、面板描边、下拉分隔。separator 语义（白 ~10%）。
     // 对 bg 1.45:1 —— 线要「在」，但不能比内容还显眼。
-    border: Rgb::hex(0x38383A), // Apple separator (dark) / fill
+    border: Rgb::hex(0x323235), // Apple separator (dark)，卡片外框的细线
     // 复选框这类控件的边 — WCAG 1.4.11 要求 UI 组件边界 3:1 以上才能
     // 被"看见"；纯粹的 hairline 在深色底上太虚，这里用系统灰。
     border_strong: Rgb::hex(0x48484A), // Apple systemGray (dark)
@@ -66,6 +66,15 @@ pub static DARK: Theme = Theme {
     keycap_bg: Rgb::hex(0x2F2F32),
     keycap_border: Rgb::hex(0x48484B),
     keycap_lip: Rgb::hex(0x232325),
+    // 窗口外框比卡片（bg）暗一档，卡片嵌在里面。
+    chrome: Rgb::hex(0x141416),
+    segment_bg: Rgb::hex(0x262629),
+    segment_on: Rgb::hex(0x3A3A3C),
+    progress: Rgb::hex(0x8C8C91),
+    // 海棠红（暗色提亮一档）：图形对 bg 6.06:1；文字同值。
+    brand: Rgb::hex(0xE8788A),
+    brand_text: Rgb::hex(0xE8788A),
+    brand_tint: Rgb::hex(0x352A2E),
 
     // ── 文字 ─────────────────────────────────────────────
     // label (dark)：白 100% 的语义，但把亮度压到 #E8E8EA。
@@ -89,8 +98,8 @@ pub static DARK: Theme = Theme {
     // 对 bg 3.25:1：低于 AA 正文，但这里是瞬态提示不是正文层级，
     // 3:1 是这类"去强调"的下限，再多就暧昧了。
     text_inactive: Rgb::hex(0x6C6C70), // Apple label 33% (dark)
-    // `==高亮==` 黄色标记笔。暗色压暗到浅色文字对它 ≥ 4.5。
-    highlight: Rgb::hex(0x6B5B1E),
+    highlight: HighlightPreset::Gray.color(Appearance::Dark),
+    search_highlight: Rgb::hex(0x6B5B1E),
 
     // ── 交互 ─────────────────────────────────────────────
     // 选中的侧栏行 / 图标 / 高亮块。苹果深色模式的系统蓝，原值使用。
@@ -281,36 +290,37 @@ pub static DARK: Theme = Theme {
     radius_lg: 12.0,
 };
 
-/// 纸感白，不是纯白 —— 纯白背景在长时间阅读下刺眼且显得廉价。
-///
-/// 这套（浅色）是用户点名说"挺好看"的，不要动。
-/// 新增的 `accent_text` / `scrollbar_thumb` 两个字段在这里取与既有字段
-/// 完全相同的值（`= accent` / `= 原滚动条合成色`），所以浅色主题
-/// 一个像素都不会变 —— 这是刻意为了「改暗色不碰浅色」。
+/// 浅色：卡片纯白，外框暖灰；文字三档都是带一点暖意的中性灰。
 pub static LIGHT: Theme = Theme {
     name: "Antheia Light",
     appearance: Appearance::Light,
 
-    bg: Rgb::hex(0xFCFCFA),
-    surface: Rgb::hex(0xF5F5F2),
+    bg: Rgb::hex(0xFFFFFF),
+    surface: Rgb::hex(0xF7F6F4),
     surface_alt: Rgb::hex(0xF0F0EC),
-    border: Rgb::hex(0xE2E2DD),
+    border: Rgb::hex(0xE2E0DD),
     border_strong: Rgb::hex(0xCFCFC8),
     window_edge: Rgb::hex(0xD6D6D0),
     keycap_bg: Rgb::hex(0xFFFFFF),
     keycap_border: Rgb::hex(0xD2D2CB),
     keycap_lip: Rgb::hex(0xE4E4DE),
+    chrome: Rgb::hex(0xF0EFED),
+    segment_bg: Rgb::hex(0xE6E4E1),
+    segment_on: Rgb::hex(0xFFFFFF),
+    progress: Rgb::hex(0x8A8682),
+    // 海棠红：图形 #DB5A6B（对白 3.69:1），压在白底上的文字用 #C24456（4.94:1）。
+    brand: Rgb::hex(0xDB5A6B),
+    brand_text: Rgb::hex(0xC24456),
+    brand_tint: Rgb::hex(0xFBE6E9),
 
-    text: Rgb::hex(0x2A2C30),
-    text_muted: Rgb::hex(0x63676E),
-    // 早先 0x9398A0 在页面上只有 2.82:1 —— 行号、语言标签、侧栏
-    // 未选中 tab 全是它画的 11–12px 小字，看不清。
-    // 0x696F78 在 bg / surface / code_bg 三处底色上分别 4.93 / 4.64 /
-    // 4.59:1，全部过 AA；仍明显弱于 muted（5.53），层级不乱。
-    text_faint: Rgb::hex(0x696F78),
+    text: Rgb::hex(0x1F1E1D),
+    text_muted: Rgb::hex(0x55524F),
+    // 最弱一档仍要读：对卡片 5.54:1、对外框 4.82:1，不放在分段槽底上。
+    text_faint: Rgb::hex(0x6B6865),
     text_inactive: Rgb::hex(0xA8ADB5),
     // 浅色：Typora 同族的黄（#FFF3A3），深字对它 12.5:1。
-    highlight: Rgb::hex(0xFFF3A3),
+    highlight: HighlightPreset::Gray.color(Appearance::Light),
+    search_highlight: Rgb::hex(0xFFF3A3),
 
     accent: Rgb::hex(0x1F2226), // 黑白灰：亮色选中 = 加深（= text），~15:1
     // 浅色的 accent 本身就以小字出现在正文里且过 AA，所以不需要
@@ -368,7 +378,7 @@ pub static LIGHT: Theme = Theme {
     // 白底深字，与 toast / 设置面板统一。
     // 底色与页面只差 1.03:1 —— 分不开，边界全靠下面那条描边。
     tooltip_bg: Rgb::hex(0xFFFFFF),
-    tooltip_fg: Rgb::hex(0x2A2C30),     // = text，13.99:1
+    tooltip_fg: Rgb::hex(0x1F1E1D),     // = text
     tooltip_border: Rgb::hex(0xB9B9B2), // 对白底 2.1:1，是唯一的边界信号
 
     // ── Callout（浅色）───────────────────────────────────

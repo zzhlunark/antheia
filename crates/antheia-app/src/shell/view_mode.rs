@@ -103,6 +103,7 @@ impl Workbench {
         };
         self.tabs[self.active].mode = mode;
         self.mode = mode;
+        self.mode_switched();
         self.settings.view_mode = self.mode.key().into();
         if let Some(path) = self.tabs[self.active].editor.path.as_deref() {
             crate::session::set_recent_view_mode(&mut self.settings, path, mode.code());
@@ -148,6 +149,9 @@ impl Workbench {
             self.sync_ratio = -1.0;
         }
         self.active = i;
+        if self.mode != self.tabs[i].mode {
+            self.mode_switched();
+        }
         self.mode = self.tabs[i].mode;
         self.apply_mode_to(i);
         self.focus_editor();
@@ -179,7 +183,7 @@ impl Workbench {
                         .editor
                         .show(ui, TAG_EDITOR, Sizing::FILL, Sizing::FILL)
                         .1;
-                    ui.row().w(1).h_fill().bg(border).children(|_| {});
+                    super::look::vline(ui, border, None);
                     let (_, more) = preview.show(ui, TAG_PREVIEW, Sizing::FILL, Sizing::FILL);
                     if !tab.editor.is_focused() {
                         keys = more;

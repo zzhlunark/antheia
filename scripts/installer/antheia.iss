@@ -1,4 +1,4 @@
-; Antheia-MD 安装包脚本（Inno Setup 6）
+; Antheia 安装包脚本（Inno Setup 6）
 ; ─────────────────────────────────────────────────────────────
 ; 设计要点（见 docs/RELEASE.md）：
 ; 1. 单文件 exe 主线 —— 安装 = 复制一个 exe + 两个图标，没有运行时依赖
@@ -10,7 +10,7 @@
 ;    与 Typora 同款设计
 ; 5. 压缩：lzma2/max 固实压缩，50MB exe ≈ 13MB 安装包（实测近似值）
 
-#define MyAppName "Antheia-MD"
+#define MyAppName "Antheia"
 ; 与 Cargo.toml 的 workspace.version 同步（见 docs/RELEASE.md）
 #define MyAppVersion "0.3.1"
 #define MyAppPublisher "zzhlunark"
@@ -54,7 +54,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
-Name: "associate"; Description: "将 .md 文件关联到 Antheia-MD（推荐）"; GroupDescription: "附加任务："; Flags: checkedonce
+Name: "associate"; Description: "将 .md 文件关联到 Antheia（推荐）"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Registry]
 ; 文件关联若选择 Applications\antheia-md.exe，资源管理器会从该项读取 .md 图标。
@@ -66,11 +66,11 @@ Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedType
 ; ── ProgID：本应用的文档类型 ──
 ; 图标用**单独的 markdown-doc.ico**（不是 exe 的图标）——
 ; 应用一个图标、文档另一个，与 Typora 同款。
-Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia-MD Markdown 文档"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia Markdown 文档"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
 Root: HKCU; Subkey: "Software\Classes\{#MyAppProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 ; 文件关联若使用此前版本登记的 Antheia.Markdown，也提供对应文档图标。
-Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia-MD Markdown 文档"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Antheia Markdown 文档"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
 Root: HKCU; Subkey: "Software\Classes\{#PreviousAppProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 ; ── 把 ProgID 挂到 .md 扩展名的「打开方式」候选里 ──
@@ -88,5 +88,9 @@ Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: no
 ; 无 —— 用户数据（%APPDATA%\Antheia-MD）保留，不静默删
 
 [InstallDelete]
-; 清掉旧版本残留的同名菜单目录，必须在 [Icons] 创建新快捷方式之前执行。
-Type: filesandordirs; Name: "{userprograms}\{#MyAppName}"
+; 在创建新版快捷方式之前，清理旧版安装器生成的开始菜单和桌面快捷方式。
+Type: files; Name: "{userprograms}\Antheia-MD.lnk"
+Type: files; Name: "{autodesktop}\Antheia-MD.lnk"
+; 较早版本用子目录存放快捷方式。移除旧链接后，仅在目录为空时清理目录。
+Type: files; Name: "{userprograms}\Antheia-MD\Antheia-MD.lnk"
+Type: dirifempty; Name: "{userprograms}\Antheia-MD"

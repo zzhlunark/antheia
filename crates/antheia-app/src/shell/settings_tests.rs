@@ -1,4 +1,4 @@
-//! 设置页的字体分组与布局回归。
+//! 设置页的高亮预设、字体分组与布局回归。
 
 use std::time::{Duration, Instant};
 
@@ -88,7 +88,7 @@ fn fonts_are_grouped_by_use_without_explanatory_text() {
         "英文字体",
         "代码字体",
         "公式字体",
-        "卡片",
+        "分享卡片",
         "中文字体",
         "英文字体",
     ];
@@ -102,6 +102,28 @@ fn fonts_are_grouped_by_use_without_explanatory_text() {
         .filter(|label| *label != "正在读取本机字体…" && *label != "默认")
         .collect();
     assert_eq!(font_labels, expected);
+}
+
+#[test]
+fn highlight_presets_fit_at_the_minimum_window_width() {
+    let width = 520.0;
+    let layout = FontLayout::new(width);
+    let tree = layout.ctx.accessibility();
+    let content_left = (width - width * 0.8) / 2.0 + 161.0 + 22.0;
+    let content_right = content_left + layout.content_width;
+    for expected in ["正文高亮", "灰色", "黄色", "绿色", "蓝色"] {
+        let (_, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.label().or(node.value()) == Some(expected))
+            .unwrap_or_else(|| panic!("缺少设置项：{expected}"));
+        let bounds = node.bounds().unwrap();
+        assert!(
+            bounds.x0 >= f64::from(content_left) - 2.0
+                && bounds.x1 <= f64::from(content_right) + 2.0,
+            "高亮预设越出设置页：{bounds:?}"
+        );
+    }
 }
 
 #[test]

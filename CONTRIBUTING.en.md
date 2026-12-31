@@ -2,7 +2,7 @@
 
 [中文](CONTRIBUTING.md) · English
 
-This guide is for anyone who wants to help with Antheia-MD: how to build it, how to test it, and what to keep in mind when you send a change.
+This guide is for anyone who wants to help with Antheia: how to build it, how to test it, and what to keep in mind when you send a change.
 
 Bug reports, typo fixes and new features are all welcome.
 

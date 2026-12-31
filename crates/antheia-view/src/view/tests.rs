@@ -1,4 +1,3 @@
-//! 超过 500 行：视图指针和窗口焦点测试通过 cpui 完整帧入口验证交互。
 //! 超过 500 行：这些视图指针和窗口焦点测试通过 cpui 完整帧入口交互。
 
 use cpui::{
@@ -424,6 +423,34 @@ fn clicking_before_the_first_heading_character_places_the_caret_before_the_hashe
 }
 
 #[test]
+fn read_mode_hides_the_caret_and_keys_scroll_instead() {
+    let text = (1..=60).map(|i| format!("第 {i} 段\n\n")).collect::<String>();
+    let mut harness = Harness::new(&format!("# 一\n\n{text}# 二\n\n{text}"));
+    assert!(harness.app.editor.caret_drawn.is_some());
+    harness.app.editor.set_readonly(true);
+    harness.frame();
+    assert!(harness.app.editor.is_focused());
+    assert!(harness.app.editor.caret_drawn.is_none(), "阅读不画光标");
+    let before = harness.app.editor.engine.buffer().selection();
+    harness.press(Shortcut { mods: Mods::default(), key: KeyCode::Named(Key::PageDown) });
+    for _ in 0..40 {
+        harness.frame();
+    }
+    assert!(harness.app.editor.scroll_y > 0.0, "翻页键滚动视口");
+    assert_eq!(harness.app.editor.engine.buffer().selection(), before, "光标不随翻页移动");
+    // Ctrl+↓ 跳到下一个标题。
+    let ctrl = Mods { ctrl: true, ..Mods::default() };
+    harness.press(Shortcut { mods: ctrl, key: KeyCode::Named(Key::Down) });
+    let second = harness.app.editor.outline()[1].at;
+    assert_eq!(harness.app.editor.engine.buffer().selection().head, second);
+    assert!(harness.app.editor.caret_drawn.is_none());
+    // 选区与复制照常可用。
+    harness.app.editor.select_range(0..5);
+    harness.frame();
+    assert_eq!(harness.app.editor.engine.buffer().selection().head, 5);
+}
+
+#[test]
 fn window_focus_controls_caret_paint_and_animation() {
     let mut harness = Harness::new("abcdefghij");
     assert!(harness.app.editor.caret_drawn.is_some());
@@ -545,6 +572,30 @@ fn window_focus_loss_preserves_ime_until_a_following_commit() {
 }
 
 #[test]
+fn changing_the_theme_repaints_existing_markdown_highlights() {
+    let text = "Intro\n\n==Highlighted text==";
+    let mut harness = Harness::new(text);
+    let has_color = |h: &Harness, rgb: u32| {
+        h.target
+            .snapshot()
+            .pixels
+            .iter()
+            .any(|pixel| pixel & 0x00ff_ffff == rgb)
+    };
+    assert!(has_color(&harness, 0xe5e5e5));
+
+    let mut theme = antheia_theme::LIGHT.clone();
+    theme.highlight = antheia_theme::Rgb::hex(0xd7e8fc);
+    let find_before = harness.app.editor.palette.find;
+    harness.app.editor.set_theme(&theme);
+    assert!(harness.frame().drawn);
+    assert!(has_color(&harness, 0xd7e8fc));
+    assert_eq!(harness.app.editor.palette.find, find_before);
+    assert_eq!(harness.app.editor.text(), text);
+    assert_eq!(harness.app.editor.engine.buffer().generation(), 0);
+}
+
+#[test]
 fn jump_to_heading_starts_scroll_in_readonly_mode() {
     let text = (0..8)
         .map(|i| format!("# 标题 {i}\n\n这是一段正文，用来让后面的标题离开视口。\n\n"))
@@ -564,4 +615,28 @@ fn jump_to_heading_starts_scroll_in_readonly_mode() {
         harness.frame();
     }
     assert!(harness.app.editor.scroll_y > 0.0);
+}
+
+#[test]
+fn idle_caret_breathes_on_timer_not_every_frame() {
+    let mut harness = Harness::new("abcdefghij");
+    harness.app.editor.select_range(4..4);
+    // 等光标缓动走完（约 90 ms）。常亮保持期：不连续重画，但定好闹钟在保持期结束时开始呼吸。
+    let mut output = harness.frame();
+    for _ in 0..60 {
+        if !output.repaint {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        output = harness.frame();
+    }
+    assert!(!output.repaint);
+    assert!(output.wake.is_some());
+    std::thread::sleep(antheia_theme::motion::CARET_HOLD + std::time::Duration::from_millis(20));
+    // 呼吸中：每帧都画出新的明暗，但只靠定时唤醒，不要求立刻下一帧。
+    let before = harness.app.editor.visual;
+    let output = harness.frame();
+    assert!(harness.app.editor.visual > before);
+    assert!(!output.repaint);
+    assert!(output.wake.is_some());
 }

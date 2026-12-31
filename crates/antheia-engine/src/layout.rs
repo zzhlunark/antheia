@@ -137,6 +137,11 @@ pub(crate) fn lay_out(
             .map(|l| l.range.clone()),
     );
     let source_blank_at = |line: usize| {
+        // 绝大多数行要么全空、要么不以 `>` 开头：先不切片地判断，只有引用行才切出原文细看。
+        if buffer.line_is_blank(line) {
+            let at = buffer.line_start(line);
+            return (!inside_raw(&raw_leaves, at)).then_some(at);
+        }
         let range = buffer.line_range(line);
         let text = buffer.slice(range.clone());
         let text = text.trim();
@@ -195,12 +200,17 @@ pub(crate) fn lay_out(
     let mut blank_rows = Vec::new();
     let mut previous_line = None::<usize>;
     let mut previous_block: Option<usize> = None;
+    let mut scanned = 0usize;
     let blank_height = cx.source_blank_height();
     let append_blank_rows = |lines: Range<usize>,
                              block: usize,
                              laid: &LaidBlock,
                              y: &mut f32,
-                             rows: &mut Vec<BlankRow>| {
+                             rows: &mut Vec<BlankRow>,
+                             scanned: &mut usize| {
+        // 移到文末的脚注让行号回退：已经查过的行不再查，免得空行重复且整篇反复扫描。
+        let lines = lines.start.max(*scanned)..lines.end;
+        *scanned = (*scanned).max(lines.end);
         for at in lines.filter_map(source_blank_at) {
             let already_laid = laid.items.iter().any(|item| {
                 matches!(item, antheia_typeset::Item::Text { text, span: Some(span), .. }
@@ -262,6 +272,7 @@ pub(crate) fn lay_out(
                 &blocks[previous_block].1,
                 &mut y,
                 &mut blank_rows,
+                &mut scanned,
             );
         }
         tops.push(y);
@@ -274,7 +285,7 @@ pub(crate) fn lay_out(
         previous_line = Some(
             (parsed.lines[i]..=last_line)
                 .rev()
-                .find(|&line| !buffer.slice(buffer.line_range(line)).trim().is_empty())
+                .find(|&line| !buffer.line_is_blank(line))
                 .unwrap_or(last_line),
         );
         blocks.push((hash, laid));
@@ -287,8 +298,13 @@ pub(crate) fn lay_out(
             &blocks[previous_block].1,
             &mut y,
             &mut blank_rows,
+            &mut scanned,
         );
     }
+    debug_assert!(
+        blank_rows.windows(2).all(|w| w[0].at < w[1].at && w[0].y < w[1].y),
+        "块间空行按原文位置与 y 排好（查询靠二分）"
+    );
     cx.memo.sweep(blocks.iter().map(|(_, b)| &*b.memo));
     let wanted = std::mem::take(&mut cx.wanted);
     let mut ranges = parsed.ranges.clone();

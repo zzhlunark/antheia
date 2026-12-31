@@ -182,7 +182,7 @@ fn open_matching_process(
         if exited {
             return Ok(None);
         }
-        return Err("无法读取 Antheia-MD 进程路径".into());
+        return Err("无法读取 Antheia 进程路径".into());
     }
     path.truncate(length as usize);
     let process_path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&path));

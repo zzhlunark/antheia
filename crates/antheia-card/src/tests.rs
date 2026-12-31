@@ -1,4 +1,4 @@
-//! 金句卡测试：断行禁则、取文字、字数上限、字号自适应与出图。
+//! 分享卡片测试：断行禁则、取文字、字数上限、字号自适应与出图。
 
 use crate::text::{clip, count, from_markdown, paragraphs};
 use crate::wrap::lines;

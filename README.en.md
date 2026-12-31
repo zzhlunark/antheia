@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia-MD">
+  <img src="https://raw.githubusercontent.com/zzhlunark/antheia/main/crates/antheia-app/assets/logo.png" width="96" alt="Antheia">
 </p>
 
-<h1 align="center">Antheia-MD</h1>
+<h1 align="center">Antheia</h1>
 
 <p align="center"><em>Perfection is achieved not when there is nothing more to add,<br>but when there is nothing left to take away.</em></p>
 
@@ -14,7 +14,7 @@
 
 <p align="center"><a href="README.md">中文</a> · English</p>
 
-![Antheia-MD](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
+![Antheia](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
 
 ## What makes it different
 
@@ -30,9 +30,11 @@
 
 ![Math and a flowchart](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/rich.png)
 
-**Light.** No browser engine inside. The interface is rasterized and composited on the CPU. Each platform presents the finished frame through its native surface path. Building Antheia-MD requires Rust 1.91 or newer. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
+**Light.** No browser engine inside. The interface is rasterized and composited on the CPU. Each platform presents the finished frame through its native surface path. Building Antheia requires Rust 1.91 or newer. Windows ships one executable, macOS a universal app bundle, and Linux supports native x86_64 and ARM64 builds.
 
-**Quote cards.** Select a passage you like and turn it into a shareable image: six templates, an auto-fitted size, and Chinese punctuation that never starts a line.
+**Share.** Select a passage you like and turn it into a share card: six templates, an auto-fitted size, and Chinese punctuation that never starts a line. With nothing selected, the toolbar's share button exports the whole document as images or copies it as an image.
+
+**Export as images.** Export the whole document or a selection to PNG, exactly as the reading view draws it: one long image (split into several when very tall), or pages in phone 3:4 or A4 with page numbers, light or dark, at 1x or 2x.
 
 **Your words stay put.** Autosave, atomic writes, and recovery of unsaved text after a crash. A file keeps its original encoding and line endings when you save it.
 
@@ -57,11 +59,11 @@ To build from source or contribute, see the [contributing guide](CONTRIBUTING.en
 
 ## License
 
-The code is released under the [Apache License 2.0](LICENSE): use it, change it and ship it, closed-source and commercial included. The Antheia-MD name and logo are not part of that grant. Please give a modified version its own name and don't present it as an official release. See [NOTICE](NOTICE).
+The code is released under the [Apache License 2.0](LICENSE): use it, change it and ship it, closed-source and commercial included. The Antheia name and logo are not part of that grant. Please give a modified version its own name and don't present it as an official release. See [NOTICE](NOTICE).
 
 ## Thanks
 
-Antheia-MD's typesetting and syntax highlighting began as a port of [Winc](https://github.com/DEEIX-AI/Winc), and its interface is built on [cpui](https://github.com/DEEIX-AI/cpui), both by DEEIX AI. This project grew up fast because of them.
+Antheia's typesetting and syntax highlighting began as a port of [Winc](https://github.com/DEEIX-AI/Winc), and its interface is built on [cpui](https://github.com/DEEIX-AI/cpui), both by DEEIX AI. This project grew up fast because of them.
 
 Thanks as well to
 [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark),

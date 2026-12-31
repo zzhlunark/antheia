@@ -1,4 +1,4 @@
-//! 超过 500 行：编辑器会话与恢复数据兼容旧设置，并保存窗口、文件夹、金句卡等用户状态。
+//! 超过 500 行：编辑器会话与恢复数据兼容旧设置，并保存窗口、文件夹、分享卡片等用户状态。
 //!
 //! 会话文件只保存轻量状态，不把它混进文档模型，避免输入时序列化整篇文档。
 //! 所有写入都采用临时文件替换，进程异常时最多损失最后一次状态更新。
@@ -10,8 +10,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod folders;
 mod recovery;
 
+pub use folders::*;
 pub use recovery::*;
 #[cfg(test)]
 mod tests;
@@ -62,10 +64,10 @@ pub struct Settings {
     /// 公式字体。空串表示使用系统数学字体。
     #[serde(default)]
     pub math_font: String,
-    /// 金句卡中文字体。空串表示沿用正文，兼容旧版花体字体设置。
+    /// 分享卡片中文字体。空串表示沿用正文，兼容旧版花体字体设置。
     #[serde(default, alias = "script_font")]
     pub card_font: String,
-    /// 金句卡英文字体。空串表示沿用正文中的英文字体。
+    /// 分享卡片英文字体。空串表示沿用正文中的英文字体。
     #[serde(default)]
     pub card_english_font: String,
     /// 各类文字字重，取值为 100–900。
@@ -89,6 +91,9 @@ pub struct Settings {
     /// 深色主题（false = 浅色）。旧配置缺省当深色。
     #[serde(default = "default_true")]
     pub dark_theme: bool,
+    /// 正文高亮（==…==）预设：gray / yellow / green / blue。
+    #[serde(default = "default_highlight_preset")]
+    pub highlight_preset: String,
     /// 打字机模式：光标所在行始终垂直居中。
     #[serde(default)]
     pub typewriter: bool,
@@ -202,15 +207,30 @@ pub struct Settings {
     /// 分隔线样式：编号见 `antheia_typeset::RULE_STYLES`（0–7 简洁，8–13 华丽）。
     #[serde(default)]
     pub divider: Option<u8>,
-    /// 固定的工作区文件夹：下次启动自动载入。
-    #[serde(default)]
+    /// 旧版「固定的文件夹」，读入时并入 `folders`，不再写回。
+    #[serde(default, skip_serializing)]
     pub pinned_folders: Vec<String>,
-    /// 金句卡上次的选择。
+    /// 关联的文件夹：打开即关联，重启后仍在侧栏「文件夹」。
+    #[serde(default)]
+    pub folders: Vec<String>,
+    /// 各关联文件夹上次的状态（打开的文件、收起的目录），键是文件夹路径。
+    #[serde(default)]
+    pub folder_states: std::collections::BTreeMap<String, FolderState>,
+    /// 分享卡片上次的选择。
     #[serde(default)]
     pub card: CardPrefs,
+    /// 新文件位置：空串为「文档/Antheia」。
+    #[serde(default)]
+    pub new_file_dir: String,
+    /// 上次保存新文件的目录。
+    #[serde(default)]
+    pub last_save_dir: String,
+    /// 导出图片上次的选择。
+    #[serde(default)]
+    pub image_export: crate::sheet::SheetPrefs,
 }
 
-/// 金句卡的选择（下次打开沿用）。字号 0 为自动。
+/// 分享卡片的选择（下次打开沿用）。字号 0 为自动。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CardPrefs {
@@ -234,7 +254,11 @@ pub struct CardPrefs {
 }
 
 impl Settings {
-    /// 卡片默认字体和字重，未单独指定时沿用正文对应语言。
+    pub fn highlight(&self) -> antheia_theme::HighlightPreset {
+        antheia_theme::HighlightPreset::from_key(&self.highlight_preset)
+    }
+
+    /// 卡片默认字体和字重，未单独指定时沿用正文对应语言.
     pub fn card_fonts(&self) -> [(&str, u16); 2] {
         let chinese = if self.card_font.trim().is_empty() {
             (self.font_family.as_str(), self.prose_weight)
@@ -251,12 +275,17 @@ impl Settings {
         [chinese, english]
     }
 
-    /// 当前的分隔线样式：新字段优先，否则把旧编号换算过来。
+    /// 当前的分隔线样式：新字段优先，否则把旧编号换算过来；从没选过时是中性灰的菱点。
     pub fn divider(&self) -> u8 {
-        self.divider
-            .unwrap_or_else(|| antheia_engine::typeset::rule_from_legacy(self.rule_style))
+        self.divider.unwrap_or(match self.rule_style {
+            0 => DEFAULT_DIVIDER,
+            old => antheia_engine::typeset::rule_from_legacy(old),
+        })
     }
 }
+
+/// 默认分隔线：菱点（细线 + 灰色菱形，不带彩色）。
+pub const DEFAULT_DIVIDER: u8 = 2;
 
 fn default_body_width() -> f32 {
     0.5
@@ -270,14 +299,17 @@ fn default_font_weight() -> u16 {
     400
 }
 
-/// 侧栏初始宽度。与 `editor::SIDEBAR_W` 同值 —— editor 那边是源，
-/// 这里只为了让 `serde` 缺省字段时不需要反向依赖 editor 模块。
+/// 侧栏初始宽度：设计语言里的 232（8px 网格的 29 格）。
 fn default_sidebar_w() -> f32 {
-    216.0
+    232.0
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_highlight_preset() -> String {
+    antheia_theme::HighlightPreset::default().key().into()
 }
 
 /// 图片默认放在文档同目录的 `assets/` —— 与本功能加入之前的行为一致，
@@ -314,6 +346,7 @@ impl Default for Settings {
             card_english_weight: default_font_weight(),
             keys: Default::default(),
             dark_theme: true,
+            highlight_preset: default_highlight_preset(),
             typewriter: false,
             focus_mode: false,
             auto_pair: true,
@@ -337,10 +370,15 @@ impl Default for Settings {
             recent: Vec::new(),
             file_order: Default::default(),
             pinned_folders: Vec::new(),
+            folders: Vec::new(),
+            folder_states: Default::default(),
             body_width: default_body_width(),
             rule_style: 0,
             divider: None,
             card: CardPrefs::default(),
+            new_file_dir: String::new(),
+            last_save_dir: String::new(),
+            image_export: Default::default(),
         }
     }
 }
@@ -451,6 +489,10 @@ pub fn load() -> Settings {
         serde_json::from_slice(b).ok()
         })
         .map(tidy_recent)
+        .map(|mut s| {
+            migrate_folders(&mut s);
+            s
+        })
         .unwrap_or_default()
 }
 

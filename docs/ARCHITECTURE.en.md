@@ -2,7 +2,7 @@
 
 [中文](ARCHITECTURE.md) · English
 
-This document explains how the Antheia-MD code is layered, how data flows through it, and a few ideas worth knowing before you read the code.
+This document explains how the Antheia code is layered, how data flows through it, and a few ideas worth knowing before you read the code.
 
 ## One pipeline
 
@@ -44,7 +44,7 @@ Windows, macOS and Linux share the window and editing behavior. System clipboard
 
 CPUI shapes text, rasterizes glyphs and composites pixels on the CPU. On Windows, opaque windows present through softbuffer and transparent windows through the layered-window path.
 
-A few more crates each do one job: **antheia-theme** holds the design tokens (colors, sizes, motion), **antheia-io** handles encodings, line endings, atomic writes and file watching, **antheia-media** reads and decodes images, and **antheia-export** uses the same parsing and layout to produce HTML and PDF, and **antheia-card** lays out selected text as a quote card (CJK line-breaking rules, auto-fitted size) and renders it through SVG and resvg to PNG.
+A few more crates each do one job: **antheia-theme** holds the design tokens (colors, sizes, motion), **antheia-io** handles encodings, line endings, atomic writes and file watching, **antheia-media** reads and decodes images, and **antheia-export** uses the same parsing and layout to produce HTML and PDF and provides the pagination shared by PDF and image export (cuts only between lines and blocks); the app draws exported images offscreen with the reading view's own painter, and **antheia-card** lays out selected text as a share card (CJK line-breaking rules, auto-fitted size) and renders it through SVG and resvg to PNG.
 
 `scripts/check-boundaries.sh` checks crate dependency direction through Cargo metadata and scans source for cpui usage, file access in memory-only layers and the 500-line constraint. The allowed-dependency table and source checks live in `scripts/check-boundaries.py`.
 

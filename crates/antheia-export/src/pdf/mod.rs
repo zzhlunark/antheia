@@ -1,5 +1,4 @@
-//! 超过 500 行：PDF 导出及其页面布局、文字、图像、字体资源测试共用一套渲染状态。
-//! 超过 500 行：PDF 导出及其页面布局、文字、图像、字体资源测试共用一套渲染状态。
+//! PDF 导出：页面布局、文字、图像与字体资源。
 //!
 //! 排版以逻辑像素进行，画到纸面时整体缩放（一个像素 0.75pt）；纸面坐标 y 朝上，内容流开头
 //! 用一个翻转矩阵把 y 改回朝下，后面直接用排版坐标作画。
@@ -98,7 +97,8 @@ pub fn pdf(
         })
         .collect();
     let page_h = (PAGE_H - MARGIN * 2.0 - FOOTER) / S;
-    let breaks = paginate(&items, &heads, laid.height, page_h);
+    let head_spans: Vec<(f32, f32)> = heads.iter().map(|&(_, a, b)| (a, b)).collect();
+    let breaks = crate::pages::Breaks::from_items(&items, &head_spans, laid.height).pages(page_h);
 
     // 用到的字与字形号。
     for (_, it) in &items {
@@ -216,64 +216,6 @@ pub fn pdf(
         bookmarks,
         &images,
     )
-}
-
-/// 定每页的起止（整篇坐标）：不把一行字、一张图切成两半，标题不落在页底。
-fn paginate(
-    items: &[(f32, &Item)],
-    heads: &[(usize, f32, f32)],
-    total: f32,
-    page: f32,
-) -> Vec<(f32, f32)> {
-    // 不可切开的范围：文字行、图片。
-    let mut solid: Vec<(f32, f32)> = items
-        .iter()
-        .filter_map(|&(top, it)| match it {
-            Item::Text { baseline, size, .. } => {
-                Some((top + baseline - size * 1.05, top + baseline + size * 0.35))
-            }
-            Item::Image { rect, .. } => Some((top + rect.y, top + rect.bottom())),
-            _ => None,
-        })
-        .filter(|(a, b)| b - a < page)
-        .collect();
-    solid.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut out = Vec::new();
-    let mut start = 0.0f32;
-    while start < total - 0.5 {
-        let mut end = start + page;
-        if end < total {
-            loop {
-                let mut moved = false;
-                for &(a, b) in &solid {
-                    if a > start && a < end && b > end {
-                        end = a;
-                        moved = true;
-                    }
-                }
-                for &(_, a, b) in heads {
-                    if a > start && a < end && b + page * 0.06 > end {
-                        end = a;
-                        moved = true;
-                    }
-                }
-                if !moved {
-                    break;
-                }
-            }
-            if end <= start + page * 0.2 {
-                end = start + page;
-            }
-        } else {
-            end = total;
-        }
-        out.push((start, end));
-        start = end;
-    }
-    if out.is_empty() {
-        out.push((0.0, page));
-    }
-    out
 }
 
 /// 半透明色先叠在纸色上，PDF 里只用不透明色。

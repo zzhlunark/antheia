@@ -9,9 +9,11 @@ use serde::{Deserialize, Serialize};
 
 mod blend;
 mod color;
+mod highlight;
 mod palettes;
 mod user_override;
 pub use color::*;
+pub use highlight::HighlightPreset;
 pub use palettes::*;
 pub use user_override::*;
 
@@ -151,7 +153,10 @@ pub struct Theme {
     pub appearance: Appearance,
 
     // ── 表面 ─────────────────────────────────────────────
+    /// 编辑卡片（正文所在的嵌入卡片）的底色。
     pub bg: Rgb,
+    /// 窗口外框（标题栏、侧栏、卡片四周）的底色。
+    pub chrome: Rgb,
     /// 侧栏/工具条等「略高一层」的表面
     pub surface: Rgb,
     /// 代码块 / 引用块的底色
@@ -165,19 +170,31 @@ pub struct Theme {
     pub keycap_border: Rgb,
     pub keycap_lip: Rgb,
 
+    /// 分段控件的槽底色。
+    pub segment_bg: Rgb,
+    /// 分段控件选中块的底色（与卡片同色系）。
+    pub segment_on: Rgb,
+    /// 阅读进度细线。
+    pub progress: Rgb,
+
+    // ── 品牌色（海棠红）─────────────────────────────────
+    /// 品牌色，只用于图形。
+    pub brand: Rgb,
+    /// 品牌色压在卡片底色上当文字时用的一档。
+    pub brand_text: Rgb,
+    /// 品牌色的淡底：侧栏当前文件行。
+    pub brand_tint: Rgb,
+
     // ── 文字 ─────────────────────────────────────────────
     pub text: Rgb,
     pub text_muted: Rgb,
     pub text_faint: Rgb,
     /// 选中块时，块内非光标文字的颜色
     pub text_inactive: Rgb,
-    /// `==高亮==` 的底色（不透明实色，文字直接压在上面）。
-    ///
-    /// 早先用 accent @ 0.28 透明度凑合 —— 用户报「没有渲染任何东西」：
-    /// 一方面太淡，另一方面语义就不对，Typora / Obsidian 的高亮是
-    /// 黄色标记笔，不是主题强调色的淡影。做成不透明实色：
-    /// 文字压在它上面的对比度可以在单测里钉死。
+    /// `==高亮==` 的不透明底色，由正文高亮预设决定。
     pub highlight: Rgb,
+    /// 查找命中的底色，由视图设置透明度。
+    pub search_highlight: Rgb,
 
     // ── 交互 ─────────────────────────────────────────────
     /// 强调色。给非文字元素用：选中态、图标内联色、高亮块。

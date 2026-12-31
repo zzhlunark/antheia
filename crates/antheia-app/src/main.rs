@@ -1,4 +1,4 @@
-//! Antheia-MD：所见即所得的 Markdown 编辑器，单进程、CPU 自绘（cpui），没有 WebView。
+//! Antheia：所见即所得的 Markdown 编辑器，单进程、CPU 自绘（cpui），没有 WebView。
 //!
 //! 控制台窗口用 `console` feature 决定（默认关）：release 配置开着 debug-assertions，不能
 //! 拿 `debug_assertions` 判断。
@@ -17,6 +17,7 @@ mod legal;
 mod merge;
 mod platform;
 mod session;
+mod sheet;
 mod shell;
 mod theme_bridge;
 mod update;
@@ -136,7 +137,7 @@ pub(crate) fn window_options(
     theme: &antheia_theme::Theme,
     font_size: f32,
 ) -> cpui::Options {
-    let mut o = cpui::Options::new("Antheia-MD")
+    let mut o = cpui::Options::new("Antheia")
         .app_id("io.github.zzhlunark.antheia-md")
         .min_size(520, 360)
         .decorations(false)

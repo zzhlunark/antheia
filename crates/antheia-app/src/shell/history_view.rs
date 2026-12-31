@@ -211,7 +211,7 @@ impl Workbench {
                                         .text_size(12)
                                         .text_color(rgb(t.text_faint));
                     });
-                    ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
+                    super::look::hline(ui, rgb(t.border));
                     ui.row().fill().items_stretch().children(|ui| {
                                 ui.scroll()
                                     .w(200)
@@ -250,7 +250,7 @@ impl Workbench {
                                 }
                             }
                         });
-                        ui.row().w(1).h_fill().bg(rgb(t.border)).children(|_| {});
+                        super::look::vline(ui, rgb(t.border), None);
                         let rows = if empty { 0 } else { h.lines.len() };
                         if empty {
                             ui.column().fill().p(16).children(|ui| {
@@ -293,7 +293,7 @@ impl Workbench {
                             });
                         }
                     });
-                    ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
+                    super::look::hline(ui, rgb(t.border));
                     ui.row().w_fill().px(18).py(12).gap(8).children(|ui| {
                         ui.spacer();
                         close = ui.button("关闭").outline().clicked();

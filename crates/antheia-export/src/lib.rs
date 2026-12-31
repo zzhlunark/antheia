@@ -5,6 +5,7 @@
 mod html;
 mod lay;
 mod measure;
+pub mod pages;
 mod pdf;
 mod svg;
 

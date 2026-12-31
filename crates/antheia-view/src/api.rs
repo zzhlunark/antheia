@@ -148,18 +148,7 @@ impl DocEditor {
         self.engine.set_selection(Selection::caret(at));
         self.goal_x = None;
         self.caret.poke();
-        let goal = self.engine.laid().and_then(|laid| {
-            // In read mode the Markdown markers are hidden. A heading's source range starts at
-            // #, while the first laid span starts at the title text, so point_of(at) can have no
-            // glyph at the exact range start. The block top still identifies the right place.
-            laid.point_of(at)
-                .map(|p| p.1)
-                .or_else(|| {
-                    laid.block_of(at)
-                        .and_then(|block| laid.tops.get(block).copied())
-                })
-                .map(|y| y + crate::editor::PAD_TOP - self.viewport_h * 0.12)
-        });
+        let goal = self.anchor_of(at);
         match goal {
             Some(goal) if !antheia_theme::motion::reduced() => {
                 self.glide = Some((goal.max(0.0), std::time::Instant::now(), self.scroll_y))

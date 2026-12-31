@@ -20,7 +20,9 @@ mod mouse;
 pub mod paint;
 pub mod palette;
 mod pointer;
+mod reading;
 mod scrollbar;
+pub mod sheet;
 mod sync;
 mod view;
 

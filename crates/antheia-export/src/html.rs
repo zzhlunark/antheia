@@ -49,6 +49,7 @@ fn hex(c: antheia_engine::typeset::Color) -> String {
 
 fn css(t: &Theme) -> String {
     let (text, muted, accent, bg) = (hex(t.text), hex(t.muted), hex(t.accent), hex(t.surface));
+    let highlight = hex(t.highlight);
     format!(
         "*{{box-sizing:border-box}}\
 body{{margin:0;background:{bg};color:{text};font:16px/1.75 -apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}}\
@@ -76,7 +77,7 @@ hr{{border:0;height:1px;background:color-mix(in srgb,{text} 14%,transparent);mar
 svg.hr{{display:block;width:100%;height:auto;margin:1em 0;overflow:visible}}\
 img{{max-width:100%;border-radius:6px}}\
 .math{{display:block;text-align:center;overflow-x:auto}}.math svg,.inline-math svg{{vertical-align:middle}}\
-mark{{background:color-mix(in srgb,#f5d90a 45%,transparent);color:inherit;border-radius:3px;padding:0 .1em}}\
+mark{{background:{highlight};color:inherit;border-radius:3px;padding:0 .1em}}\
 li.task{{list-style:none;margin-left:-1.3em}}li.task input{{margin-right:.5em}}\
 .footnotes{{font-size:.9em;color:{muted};border-top:1px solid color-mix(in srgb,{text} 12%,transparent);margin-top:3em;padding-top:1em}}\
 details{{margin:0 0 1em}}summary{{cursor:pointer;font-weight:600}}"

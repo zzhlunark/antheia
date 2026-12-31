@@ -21,6 +21,17 @@ pub fn load_theme(dark: bool) -> Theme {
     theme
 }
 
+/// 在浅色或深色主题上应用已保存的正文高亮预设。
+pub(crate) fn load_theme_for_settings(settings: &Settings) -> Theme {
+    let mut theme = load_theme(settings.dark_theme);
+    apply_highlight_preset(&mut theme, settings);
+    theme
+}
+
+pub(crate) fn apply_highlight_preset(theme: &mut Theme, settings: &Settings) {
+    theme.highlight = settings.highlight().color(theme.appearance);
+}
+
 /// 正文、英文、代码、公式、界面字体及字重。
 pub(crate) fn fonts(settings: &Settings) -> Fonts {
     let chain = |pick: &str, defaults: &[&str]| {
@@ -102,7 +113,9 @@ pub(crate) fn installed_families() -> Option<&'static [cpui_render::FontFamily]>
 
 #[cfg(test)]
 mod tests {
-    use super::fonts;
+    use antheia_theme::{Appearance, HighlightPreset};
+
+    use super::{apply_highlight_preset, fonts, load_theme_for_settings};
     use crate::session::Settings;
 
     #[test]
@@ -143,5 +156,41 @@ mod tests {
         assert_eq!(set.stacks[2].weight.unwrap().0, 700);
         assert_eq!(set.weights.ui.0, 500);
         assert_eq!(set.weights.mono.0, 300);
+    }
+
+    #[test]
+    fn highlight_preset_is_applied_for_both_appearances() {
+        for dark_theme in [false, true] {
+            let settings = Settings {
+                dark_theme,
+                highlight_preset: HighlightPreset::Blue.key().into(),
+                ..Settings::default()
+            };
+            let theme = load_theme_for_settings(&settings);
+            assert_eq!(
+                theme.highlight,
+                HighlightPreset::Blue.color(theme.appearance)
+            );
+        }
+    }
+
+    #[test]
+    fn highlight_uses_the_export_appearance_on_light_paper() {
+        let settings = Settings {
+            dark_theme: true,
+            highlight_preset: HighlightPreset::Green.key().into(),
+            ..Settings::default()
+        };
+        let mut paper = antheia_theme::LIGHT.clone();
+        apply_highlight_preset(&mut paper, &settings);
+        assert_eq!(
+            paper.highlight,
+            HighlightPreset::Green.color(Appearance::Light)
+        );
+        assert_eq!(
+            paper.search_highlight,
+            antheia_theme::LIGHT.search_highlight
+        );
+        assert_eq!(paper.syntax, antheia_theme::LIGHT.syntax);
     }
 }

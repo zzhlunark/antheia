@@ -1,5 +1,5 @@
 //! 无头截图：`antheia-md --shot 输出.png [文件…]` 把整个窗口离屏画一帧存成 PNG，检查界面。
-//! `--dark`、`--size=宽x高`、`--settings`、`--palette`、`--menu`、`--card` 打开对应的浮层再截；`--hover=x,y` 让指针停在某处。
+//! `--dark`、`--mode=edit|source|split|read`、`--active=N`、`--dirty=N`、`--scroll=比例`、`--size=宽x高`、`--scale=倍数`、`--settings`、`--palette`、`--menu`、`--card`、`--sheet` 打开对应的浮层再截；`--hover=x,y` 让指针停在某处。
 
 use std::path::PathBuf;
 
@@ -23,13 +23,36 @@ pub fn shot(args: &[String]) -> Result<(), String> {
     let mut wb = Workbench::new(files);
     wb.settings.check_updates = false;
     wb.settings.auto_update = false;
-    if flag("--dark") {
-        wb.settings.dark_theme = true;
-        wb.theme = crate::theme_bridge::load_theme(true);
-        wb.configure_all();
+    // 截图不受上次保存的设置影响：主题、侧栏宽度、视图模式都按参数来。
+    let dark = flag("--dark");
+    wb.settings.dark_theme = dark;
+    wb.theme = crate::theme_bridge::load_theme_for_settings(&wb.settings);
+    wb.settings.sidebar_w = super::frame::SIDE_W;
+    wb.sidebar = Some(super::Side::Outline);
+    wb.configure_all();
+    // --dirty=N：第 N 个标签有未保存的改动。
+    if let Some(i) = args.iter().find_map(|a| a.strip_prefix("--dirty=")).and_then(|n| n.parse::<usize>().ok())
+        && i < wb.tabs.len()
+    {
+        wb.tabs[i].editor.engine.insert_text(" ");
     }
+    let mode = args.iter().find_map(|a| a.strip_prefix("--mode=")).map_or(super::view_mode::ViewMode::Edit, super::view_mode::ViewMode::from_key);
+    for i in 0..wb.tabs.len() {
+        wb.tabs[i].mode = mode;
+        wb.apply_mode_to(i);
+    }
+    wb.mode = mode;
+    // --active=N：第 N 个标签（从 0 起）是活动标签。
+    if let Some(i) = args.iter().find_map(|a| a.strip_prefix("--active=")).and_then(|n| n.parse().ok()) {
+        wb.activate_tab(i);
+    }
+    let scale = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--scale="))
+        .and_then(|s| s.parse::<f32>().ok())
+        .unwrap_or(1.0);
     let mut target =
-        Offscreen::with_fonts(w, h, 1.0, &wb.fonts.font_set()).map_err(|e| e.to_string())?;
+        Offscreen::with_fonts(w, h, scale, &wb.fonts.font_set()).map_err(|e| e.to_string())?;
     let mut ctx = Context::new(super::look::ui_theme(&wb.theme, 16.0));
     let t = std::time::Instant::now();
     ctx.frame(&mut target, &mut wb);
@@ -109,7 +132,7 @@ pub fn shot(args: &[String]) -> Result<(), String> {
     if flag("--link") {
         wb.open_link_dialog();
     }
-    // --card：用选区打开金句卡，等预览和模板缩略图出来（后台渲染）。
+    // --card：用选区打开分享卡片，等预览和模板缩略图出来（后台渲染）。
     if flag("--card") {
         wb.open_card();
         for _ in 0..500 {
@@ -123,6 +146,25 @@ pub fn shot(args: &[String]) -> Result<(), String> {
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+    }
+    // --sheet：打开导出图片，等第一张预览出来。
+    if flag("--sheet") {
+        wb.open_sheet();
+        for _ in 0..1000 {
+            ctx.frame(&mut target, &mut wb);
+            if wb.sheet.as_ref().is_none_or(|d| d.preview.is_some() || d.error.is_some()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if let Some(d) = &wb.sheet {
+            eprintln!("导出图片：预览 {:?}，共 {} 张，错误 {:?}", d.preview.as_ref().map(|b| b.size()), d.count, d.error);
+        }
+    }
+    // --scroll=比例：正文滚到这个位置（看阅读进度线）。
+    if let Some(r) = args.iter().find_map(|a| a.strip_prefix("--scroll=")).and_then(|n| n.parse::<f32>().ok()) {
+        wb.editor_mut().set_scroll_ratio(r);
+        ctx.frame(&mut target, &mut wb);
     }
     // --hover=x,y：指针停在该处再截（看悬停才出现的按钮）。
     if let Some((x, y)) = args

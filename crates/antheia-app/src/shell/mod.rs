@@ -1,6 +1,5 @@
-//! 超过 500 行：工作台围绕 DocEditor 组装主窗口界面并集中管理应用状态。
-//! 超过 500 行：工作台围绕 DocEditor 组装主窗口界面并集中管理应用状态。
-//! 查找替换、命令面板、右键菜单、状态栏、导出）。
+//! 超过 500 行：工作台围绕 DocEditor 组装主窗口界面并集中管理应用状态（标签、侧栏、浮层、
+//! 查找替换、命令面板、右键菜单、导出）。
 //!
 //! 每个操作至少两条入口：键盘快捷键 + 命令面板（`commands.rs` 是唯一的命令表），编辑类操作另有
 //! 右键菜单与工具栏。界面每帧整体描述一次（cpui 即时模式），状态都在这里。
@@ -15,6 +14,8 @@ mod commands;
 mod confirm;
 mod controls;
 mod fade;
+mod frame;
+mod file_move;
 mod file_ops;
 mod find;
 mod fold;
@@ -24,24 +25,37 @@ pub(crate) mod keymap;
 mod link_dialog;
 pub(crate) mod look;
 mod menu;
+mod menu_file;
 mod overlay;
 mod paste;
+mod reading;
 mod recovery;
+mod save_dir;
 mod selbar;
 mod settings;
 mod settings_about;
 mod settings_keys;
 mod settings_rule;
+mod sheet;
+mod sheet_panel;
+#[cfg(test)]
+mod sheet_tests;
 mod shortcuts;
+mod stats_pop;
 pub mod shot;
 mod side_files;
+mod side_tree;
 mod sidebar;
 mod table_grid;
+mod tabbar;
+#[cfg(test)]
+mod tabbar_tests;
 mod tabs;
 mod tip;
 mod toolbar;
 mod update;
 mod view_mode;
+mod weight;
 mod welcome;
 mod window_memo;
 
@@ -54,6 +68,7 @@ use cpui::{Frame, Rect, Ui};
 use crate::session::{self, Settings};
 
 pub(crate) use commands::Cmd;
+pub(crate) use tabs::home as home_dir;
 
 /// 提示条停留多久（之后淡出下沉）。
 pub(crate) const TOAST_LIFE: Duration = Duration::from_millis(2400);
@@ -87,11 +102,31 @@ pub(crate) struct Tab {
     pub autosave_at: Option<Instant>,
 }
 
-/// 侧栏内容。
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// 侧栏内容：大纲、文件夹（关联的文件夹）、最近。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Side {
     Outline,
     Files,
+    Recent,
+}
+
+impl Side {
+    /// 存进设置的名字。
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Side::Outline => "outline",
+            Side::Files => "files",
+            Side::Recent => "recent",
+        }
+    }
+
+    pub(crate) fn from_key(key: &str) -> Self {
+        match key {
+            "files" => Side::Files,
+            "recent" => Side::Recent,
+            _ => Side::Outline,
+        }
+    }
 }
 
 /// 工作台：一个窗口。
@@ -107,7 +142,9 @@ pub struct Workbench {
     /// 主题换了，下一帧交给 cpui。
     theme_dirty: bool,
     pub(crate) sidebar: Option<Side>,
-    side_last: Side,
+    pub(crate) side_last: Side,
+    /// 阅读时手动打开了侧栏（阅读默认收起侧栏）。
+    pub(crate) read_side: bool,
     /// 大纲上次高亮的标题（变了才滚动大纲）。
     outline_seen: Option<usize>,
     pub(crate) side_files: side_files::SideFiles,
@@ -137,6 +174,11 @@ pub struct Workbench {
     update: update::UpdateState,
     pub(crate) link_dialog: Option<link_dialog::LinkDialog>,
     pub(crate) card: Option<Box<card::CardDialog>>,
+    pub(crate) sheet: Option<Box<sheet::SheetDialog>>,
+    /// 字数浮层的位置（开着时）。
+    pub(crate) stats_at: Option<(f32, f32)>,
+    /// 工具栏「分享」按钮下方（分享菜单从这里弹出）。
+    pub(crate) share_at: Option<(f32, f32)>,
     /// 侧栏里正在改名的文件。
     pub(crate) renaming: Option<file_ops::Renaming>,
     /// 历史版本面板。
@@ -158,11 +200,15 @@ pub struct Workbench {
     pub(crate) recording: Option<settings_keys::Recording>,
     /// 关上后正在淡出的浮层。
     pub(crate) ghosts: fade::Ghosts,
+    /// 记录关联文件夹的状态（「新建窗口」开出的空白窗口不记，免得盖掉主窗口的）。
+    pub(crate) folder_memory: bool,
 }
 
 /// 后台任务的结果。
 pub(crate) enum Job {
     Toast(String),
+    /// 后台出好的 PNG 与复制后的提示。
+    CopyPng(Vec<u8>, String),
     UpdateFound(String, bool),
     CheckUpdate,
     #[cfg(windows)]
@@ -178,9 +224,14 @@ pub(crate) use crate::theme_bridge::fonts;
 
 impl Workbench {
     pub fn new(paths: Vec<PathBuf>) -> Self {
+        Self::start(paths, true)
+    }
+
+    /// `restore` 为假时（新建窗口）只载入关联的文件夹，不重开它们上次的文件。
+    pub fn start(paths: Vec<PathBuf>, restore: bool) -> Self {
         let settings = session::load();
         keymap::install(&settings.keys);
-        let theme = crate::theme_bridge::load_theme(settings.dark_theme);
+        let theme = crate::theme_bridge::load_theme_for_settings(&settings);
         let mut wb = Workbench {
             tabs: Vec::new(),
             active: 0,
@@ -191,6 +242,7 @@ impl Workbench {
             theme_dirty: true,
             sidebar: settings.sidebar.then_some(Side::Outline),
             side_last: Side::Outline,
+            read_side: false,
             outline_seen: None,
             side_files: Default::default(),
             find: None,
@@ -210,6 +262,9 @@ impl Workbench {
             update: Default::default(),
             link_dialog: None,
             card: None,
+            sheet: None,
+            share_at: None,
+            stats_at: None,
             renaming: None,
             history: None,
             dialogs: Vec::new(),
@@ -221,15 +276,16 @@ impl Workbench {
             closing: false,
             recording: None,
             ghosts: Default::default(),
+            folder_memory: restore,
             settings,
         };
-        if wb.settings.sidebar_tab == "files" && wb.sidebar.is_some() {
-            wb.sidebar = Some(Side::Files);
+        if wb.sidebar.is_some() {
+            wb.sidebar = Some(Side::from_key(&wb.settings.sidebar_tab));
         }
-        wb.load_pinned_folders();
+        wb.load_folders(restore);
         for p in paths {
             if p.is_dir() {
-                wb.open_folder(p)
+                wb.associate_folder(p)
             } else {
                 wb.open_path(p)
             }
@@ -262,6 +318,7 @@ impl Workbench {
 
     pub(crate) fn save_settings(&mut self) {
         self.settings.sidebar = self.sidebar.is_some();
+        self.remember_folders();
         session::save(&self.settings);
     }
 
@@ -335,6 +392,7 @@ impl Workbench {
         for job in jobs {
             match job {
                 Job::Toast(m) => self.toast(m),
+                Job::CopyPng(png, done) => self.copy_png(ui, png, done),
                 Job::CheckUpdate => self.schedule_startup_update(),
                 #[cfg(windows)]
                 Job::StartupVersionChecked(result) => self.startup_version_checked(result),
@@ -418,6 +476,7 @@ impl cpui::App for Workbench {
         let modal = self.confirm.is_some()
             || self.link_dialog.is_some()
             || self.card.is_some()
+            || self.sheet.is_some()
             || self.show_settings
             || self.history.is_some();
         self.editor_mut().modal = modal;
@@ -425,36 +484,29 @@ impl cpui::App for Workbench {
         self.editor_mut().covered = covered;
         // 1px 窗口描边画在根容器上，内容内缩 1px，不压在描边上（不挡自绘区的整块搬移）。
         let edge = chrome::window_edge(ui, &t);
-        let root = ui.column().fill().bg(look::rgb(t.bg));
+        // 外框底色上：侧栏 + 嵌入的编辑卡片；标题栏（含标签）作为上面一层，活动标签与卡片顶边相连。
+        let side_k = controls::toggle(ui, "sidebar-open", self.side_visible(), antheia_theme::motion::BASE);
+        let side_w = self.settings.sidebar_w.clamp(sidebar::SIDE_MIN, sidebar::SIDE_MAX);
+        let card_x = frame::card_x(side_w, side_k);
+        let edge_w = if edge.is_some() { 2.0 } else { 0.0 };
+        let card_w = ui.window_size().0 - edge_w - card_x - frame::GRID;
+        let root = ui.stack().fill().bg(look::rgb(t.chrome));
         let root = match edge {
             Some((color, corner)) => root.p(1).border(1, color).rounded(corner),
             None => root,
         };
         root.children(|ui| {
-            self.titlebar(ui);
-            self.toolbar(ui);
-            // 标签栏、侧栏时有时无：按键标识，免得后面的控件顺位错位、拿到别人上一帧的位置
-            // （收起侧栏后正文曾按侧栏的宽度排版）。
-            if self.tabs.len() > 1 {
-                ui.key("tab-strip", |ui| self.tab_strip(ui));
-            }
-            ui.key("body", |ui| {
-                ui.row().fill().items_stretch().children(|ui| {
-                ui.key("sidebar", |ui| self.sidebar_panel(ui));
-                    ui.key("doc", |ui| {
-                        ui.stack().fill().children(|ui| {
-                    keys = self.doc_area(ui);
-                    if self.welcome_visible() {
-                        self.welcome(ui);
-                    }
-                    if self.find.is_some() {
-                        self.find_panel(ui);
-                    }
-                        })
+            ui.column().fill().children(|ui| {
+                ui.row().w_fill().h(frame::TITLE_H).children(|_| {});
+                // 侧栏时有时无：按键标识，免得后面的控件顺位错位、拿到别人上一帧的位置。
+                ui.key("body", |ui| {
+                    ui.row().fill().items_stretch().children(|ui| {
+                        ui.key("sidebar", |ui| self.sidebar_panel(ui, side_k));
+                        ui.key("card", |ui| keys = self.card(ui, card_w));
                     });
-                })
+                });
             });
-            self.status_bar(ui);
+            ui.key("titlebar", |ui| self.titlebar(ui, card_x));
         });
         self.drop_files(ui);
         self.shortcuts(ui, keys);
@@ -463,11 +515,13 @@ impl cpui::App for Workbench {
         self.link_tip(ui);
         self.palette_panel(ui);
         self.menu_panel(ui);
+        self.stats_panel(ui);
         self.table_picker_panel(ui);
         self.settings_panel(ui);
         self.history_panel(ui);
         self.link_dialog_panel(ui);
         self.card_panel(ui);
+        self.sheet_panel(ui);
         self.confirm_panel(ui);
         self.toast_panel(ui);
         let popup = self.menu.is_some()
@@ -475,7 +529,8 @@ impl cpui::App for Workbench {
             || self.table_picker.is_some()
             || self.confirm.is_some()
             || self.link_dialog.is_some()
-            || self.card.is_some();
+            || self.card.is_some()
+            || self.sheet.is_some();
         self.code_copy(
             ui,
             popup || modal || self.show_settings || self.history.is_some(),
@@ -510,12 +565,10 @@ impl cpui::App for Workbench {
 
 /// 打开主窗口；`paths` 为空时开一张白纸。
 pub fn run() -> Result<(), cpui::Error> {
-    let paths: Vec<PathBuf> = std::env::args()
-        .skip(1)
-        .filter(|a| !a.starts_with("--"))
-        .map(PathBuf::from)
-        .collect();
-    let wb = Workbench::new(paths);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let blank = args.iter().any(|a| a == crate::platform::BLANK_WINDOW);
+    let paths: Vec<PathBuf> = args.into_iter().filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
+    let wb = Workbench::start(paths, !blank);
     let options = crate::window_options(
         wb.settings.window.clone(),
         &wb.fonts,

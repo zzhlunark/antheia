@@ -44,7 +44,7 @@ install -m 644 scripts/linux/antheia-md.desktop "$top/SOURCES/io.github.zzhlunar
 install -m 644 crates/antheia-app/assets/logo.png "$top/SOURCES/io.github.zzhlunark.antheia-md.png"
 install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$top/SOURCES/"
 cat > "$top/SOURCES/README" <<'EOF'
-Antheia-MD is a native Markdown editor.
+Antheia is a native Markdown editor.
 EOF
 cat > "$top/SPECS/antheia-md.spec" <<EOF
 %global _licensedir %{_datadir}/licenses
@@ -66,7 +66,7 @@ Requires:       libwayland-client.so.0()(64bit)
 Requires:       xdg-utils
 
 %description
-Antheia-MD is a CPU-rendered Markdown editor with source-aware editing.
+Antheia is a CPU-rendered Markdown editor with source-aware editing.
 
 %prep
 

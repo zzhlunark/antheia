@@ -378,3 +378,16 @@ fn vertical_moves_visit_each_consecutive_source_blank_row() {
         }
     }
 }
+
+#[test]
+fn footnotes_moved_to_the_end_do_not_repeat_blank_rows() {
+    // 脚注定义移到文末，行号回退；定义之后的空行只记一次，文末不多出重复的空行高度。
+    let e = open("a[^1]\n\nb\n\n[^1]: note\n\nc\n\nd\n\ne\n", 0);
+    let l = e.laid().unwrap();
+    let mut at: Vec<usize> = l.blank_rows.iter().map(|r| r.at).collect();
+    let n = at.len();
+    at.sort_unstable();
+    at.dedup();
+    assert_eq!(at.len(), n, "空行不重复");
+    assert_eq!(at, [6, 9, 21, 24, 27, 30]);
+}

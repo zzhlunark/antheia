@@ -1,4 +1,4 @@
-//! 侧栏文件的右键操作：打开、重命名（就地编辑）、创建副本、复制路径、在资源管理器中显示、
+//! 侧栏文件的右键操作：打开、重命名（就地编辑）、移动到…、创建副本、复制路径、在资源管理器中显示、
 //! 历史版本、删除（先确认，移到回收站）。已打开的文件改名或删除后，标签跟着更新。
 
 use std::path::{Path, PathBuf};
@@ -11,6 +11,7 @@ use super::confirm::Confirm;
 pub(crate) enum FileAct {
     Open,
     Rename,
+    Move,
     Duplicate,
     CopyPath,
     Reveal,
@@ -23,6 +24,7 @@ impl FileAct {
         Some(FileAct::Open),
         None,
         Some(FileAct::Rename),
+        Some(FileAct::Move),
         Some(FileAct::Duplicate),
         Some(FileAct::CopyPath),
         Some(FileAct::Reveal),
@@ -38,30 +40,27 @@ impl FileAct {
             FileAct::Rename => ("重命名", "pen-line", ""),
             FileAct::Duplicate => ("创建副本", "copy", ""),
             FileAct::CopyPath => ("复制路径", "clipboard", ""),
-            FileAct::Reveal => ("在资源管理器中显示", "folder-open", ""),
+            FileAct::Move => ("移动到…", "move", ""),
+            FileAct::Reveal => (super::menu_file::reveal_label(), "folder-open", ""),
             FileAct::History => ("历史版本", "history", ""),
             FileAct::Delete => ("删除", "trash-2", ""),
         }
     }
 }
 
-/// 就地重命名：哪个文件、输入框。
+/// 就地重命名：哪个文件、输入框；`title` 时在标题栏里改。
 pub(crate) struct Renaming {
     pub path: PathBuf,
     pub name: String,
+    pub title: bool,
 }
 
 impl Workbench {
-    pub(crate) fn run_file_act(&mut self, act: FileAct, path: PathBuf) {
+    pub(crate) fn run_file_act(&mut self, act: FileAct, path: PathBuf, at: (f32, f32)) {
         match act {
             FileAct::Open => self.open_path(path),
-            FileAct::Rename => {
-                let name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                self.renaming = Some(Renaming { path, name });
-            }
+            FileAct::Rename => self.start_rename(path, false),
+            FileAct::Move => self.open_move_menu(path, at),
             FileAct::Duplicate => match duplicate(&path) {
                     Ok(_) => self.side_files.invalidate(),
                     Err(e) => self.toast(format!("无法创建副本：{e}")),
@@ -74,6 +73,15 @@ impl Workbench {
             FileAct::History => self.open_history(path),
             FileAct::Delete => self.ask_delete(path),
         }
+    }
+
+    /// 开始改名：侧栏里就地改，`title` 时在标题栏里改。
+    pub(crate) fn start_rename(&mut self, path: PathBuf, title: bool) {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if !title && self.sidebar.is_none() {
+            self.sidebar = Some(super::Side::Files);
+        }
+        self.renaming = Some(Renaming { path, name, title });
     }
 
     /// 改名框里按了 Enter。
@@ -92,21 +100,13 @@ impl Workbench {
             Ok(None) => return,
             Err(msg) => return self.toast(msg),
         };
-        if let Err(e) = std::fs::rename(from, &to) {
+        // 只改大小写时目标「已存在」（同一个文件），直接改；否则绝不覆盖。
+        let case_only = to.to_string_lossy().to_lowercase() == from.to_string_lossy().to_lowercase();
+        let r = if case_only { std::fs::rename(from, &to) } else { super::file_move::move_no_clobber(from, &to) };
+        if let Err(e) = r {
             return self.toast(format!("无法重命名：{e}"));
         }
-        self.side_files.invalidate();
-        let post = self.post();
-        crate::history::moved(from, &to, move |error| post(super::Job::Toast(error)));
-        self.retarget_tabs(from, Some(&to));
-        let old = antheia_io::plain_path(from).to_string_lossy().into_owned();
-        let new = antheia_io::plain_path(&to).to_string_lossy().into_owned();
-        for r in &mut self.settings.recent {
-            if r.path == old {
-                r.path = new.clone();
-            }
-        }
-        self.save_settings();
+        self.moved(from, &to);
     }
 
     fn ask_delete(&mut self, path: PathBuf) {
@@ -134,7 +134,7 @@ impl Workbench {
         self.ask(c);
     }
 
-    fn retarget_tabs(&mut self, from: &Path, to: Option<&Path>) {
+    pub(super) fn retarget_tabs(&mut self, from: &Path, to: Option<&Path>) {
         for tab in &mut self.tabs {
             if tab.editor.path.as_deref() != Some(from) {
                 continue;

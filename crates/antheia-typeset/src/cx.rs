@@ -4,7 +4,7 @@ use super::*;
 
 /// 排版用到的颜色，由配色推出来，换主题时跟着变。
 ///
-/// 边框、底色都是正文色的低不透明度值：深色主题取 20%/12%/5%/3%，浅色主题取
+/// 边框、代码底色等使用正文色的低不透明度值：深色主题取 20%/12%/5%/3%，浅色主题取
 /// 16%/8%/4%/2.5%。
 #[derive(Clone, Copy)]
 pub struct Colors {
@@ -12,6 +12,8 @@ pub struct Colors {
     pub text: Color,
     /// 次要颜色，六级标题、引用正文、提示块的说明用。
     pub muted: Color,
+    /// 正文中 `==…==` 的高亮底色。
+    pub highlight: Color,
     /// 链接颜色，取配色的强调色。
     pub(crate) link: Color,
     /// 边框、分隔线、表格线的颜色。
@@ -35,6 +37,7 @@ impl Colors {
         Colors {
             text,
             muted,
+            highlight: Color::hex(if dark { 0x3a3a3a } else { 0xe5e5e5 }),
             link: accent,
             border: text.alpha(if dark { 0.2 } else { 0.16 }),
             code_inline: text.alpha(if dark { 0.12 } else { 0.08 }),

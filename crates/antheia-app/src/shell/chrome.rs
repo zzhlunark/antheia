@@ -1,14 +1,11 @@
-//! 窗口外框：标题栏（自绘，可拖动）、标签条、状态栏、提示条。颜色全部来自主题。
+//! 窗口外框：标题栏（自绘，可拖动，标签在其中）、提示条。颜色全部来自主题。
 
-use antheia_theme::Appearance;
 use cpui::{Place, Ui};
 
-use super::controls::{icon_button, vsep};
+use super::controls::icon_button;
+use super::frame::{GRID, TITLE_BUTTON, TITLE_H, TITLE_MID};
 use super::look::{hover, rgb};
-use super::{Cmd, Side, Workbench};
-
-const BAR_H: f32 = 38.0;
-const BUTTON: f32 = 28.0;
+use super::{Cmd, Workbench};
 /// Windows 11 窗口圆角（逻辑像素）。
 const CORNER: f32 = 8.0;
 
@@ -30,86 +27,47 @@ pub(crate) fn window_edge(ui: &Ui<'_>, t: &antheia_theme::Theme) -> Option<(cpui
     Some((rgb(color), corner))
 }
 
-/// 贴着描边内侧的元素（标题栏、状态栏）用的圆角。
-fn inner_corner(ui: &Ui<'_>, t: &antheia_theme::Theme) -> f32 {
+/// 贴着描边内侧的元素（关闭按钮）用的圆角。
+pub(crate) fn inner_corner(ui: &Ui<'_>, t: &antheia_theme::Theme) -> f32 {
     window_edge(ui, t).map_or(0.0, |(_, r)| (r - 1.0).max(0.0))
 }
 
 impl Workbench {
-    pub(crate) fn titlebar(&mut self, ui: &mut Ui<'_>) {
+    /// 标题栏（浮在卡片顶边之上的一层）：侧栏开关、标签、设置、窗口按钮，全部以同一条中线
+    /// 对齐（与标签文字同行）。阅读时同样如此，并在卡片顶边画阅读进度。
+    pub(crate) fn titlebar(&mut self, ui: &mut Ui<'_>, card_x: f32) {
         let t = self.theme.clone();
         let mut run: Option<Cmd> = None;
-        let dirty = self.editor().dirty();
-        let name = self.tab_name(self.active);
         let maximized = ui.window_maximized();
-        let corner = inner_corner(ui, &t);
-        ui.stack()
-            .w_fill()
-            .h(BAR_H)
-            .bg(rgb(t.surface))
-            .when(corner > 0.0, |c| c.rounded_t(corner))
-            .children(|ui| {
+        let (ww, _) = ui.window_size();
+        let edge = if window_edge(ui, &t).is_some() { 1.0 } else { 0.0 };
+        let tabs_x = super::frame::tabs_x(card_x) - super::tabbar::FOOT;
+        // 右侧：设置 + 一格 + 三个窗口按钮。
+        let right = TITLE_BUTTON + GRID * 2.0 + 46.0 * 3.0;
+        let avail = (ww - 2.0 * edge - tabs_x - right - GRID).max(TITLE_BUTTON * 2.0);
+        ui.stack().w_fill().h(TITLE_H + 2.0).children(|ui| {
             // 拖动区铺满整条，按钮叠在上面；双击最大化由系统处理。
-            ui.row().fill().drag_window().children(|_| {});
-            ui.row().w_fill().h(BAR_H).items_center().children(|ui| {
-                ui.row().gap(2).px(8).items_center().children(|ui| {
-                    let side_on = self.sidebar.is_some();
-                        for (icon, cmd, on) in [
-                            ("panel-left", Cmd::ToggleSidebar, side_on),
-                            ("file-plus", Cmd::New, false),
-                            ("folder-open", Cmd::Open, false),
-                            ("folder-plus", Cmd::OpenFolder, false),
-                            ("save", Cmd::Save, false),
-                        ] {
-                            if icon_button(ui, &t, icon, &cmd.label_with_key(), BUTTON, on)
-                                .clicked()
-                            {
-                            run = Some(cmd);
-                        }
+            ui.row().w_fill().h(TITLE_H).drag_window().children(|_| {});
+            ui.row().w_fill().h(TITLE_H + 2.0).items_start().children(|ui| {
+                ui.row().pl(10).pt(TITLE_MID - TITLE_BUTTON / 2.0).children(|ui| {
+                    if icon_button(ui, &t, "panel-left", &Cmd::ToggleSidebar.label_with_key(), TITLE_BUTTON, false).clicked() {
+                        run = Some(Cmd::ToggleSidebar);
                     }
                 });
+                ui.row()
+                    .pl((tabs_x - 10.0 - TITLE_BUTTON).max(0.0))
+                    .pt(TITLE_H - 32.0)
+                    .items_start()
+                    .children(|ui| self.title_tabs(ui, avail));
                 ui.spacer();
-                ui.row().gap(2).pr(0).items_center().children(|ui| {
-                        let theme_icon = if t.appearance == Appearance::Dark {
-                            "sun"
-                        } else {
-                            "moon"
-                        };
-                        for (icon, cmd) in [
-                            ("code", Cmd::ExportHtml),
-                            ("file-text", Cmd::ExportPdf),
-                            ("keyboard", Cmd::Palette),
-                            (theme_icon, Cmd::ToggleTheme),
-                            ("settings", Cmd::Settings),
-                        ] {
-                            if icon_button(ui, &t, icon, &cmd.label_with_key(), BUTTON, false)
-                                .clicked()
-                            {
-                            run = Some(cmd);
-                        }
+                ui.row().pt(TITLE_MID - TITLE_BUTTON / 2.0).pr(GRID).children(|ui| {
+                    if icon_button(ui, &t, "settings", &Cmd::Settings.label_with_key(), TITLE_BUTTON, false).clicked() {
+                        run = Some(Cmd::Settings);
                     }
-                    vsep(ui, &t);
-                    ui.row().children(|ui| self.window_buttons(ui, maximized));
                 });
-            });
-            // 文件名绝对居中，不挡拖动。
-            ui.row().fill().center().gap(6).children(|ui| {
-                if dirty {
-                        ui.row()
-                            .size(5, 5)
-                            .rounded_full()
-                            .bg(rgb(t.warning))
-                            .children(|_| {});
-                }
-                ui.row().max_w(420).children(|ui| {
-                        ui.text(&name)
-                            .text_size(12.5)
-                            .text_color(rgb(t.text_muted))
-                            .truncate();
-                });
+                ui.row().children(|ui| self.window_buttons(ui, maximized));
             });
         });
-        ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
         if let Some(cmd) = run {
             cmd.run(self, ui);
         }
@@ -140,10 +98,13 @@ impl Workbench {
             let snap_hot = i == 1 && crate::platform::snap::hot();
             #[cfg(not(windows))]
             let snap_hot = false;
+            let corner = if close { inner_corner(ui, &t) } else { 0.0 };
             let (_, r) = ui
                 .row()
-                .size(46, BAR_H)
+                .size(46, TITLE_H)
+                .pt(2.0 * TITLE_MID - TITLE_H)
                 .center()
+                .when(corner > 0.0, |c| c.rounded_tr(corner))
                 .when(snap_hot, |c| c.bg(h))
                 .hover(move |s| s.bg(if close { danger } else { h }))
                 .children_with_response(|ui| {
@@ -170,151 +131,6 @@ impl Workbench {
         }
     }
 
-    pub(crate) fn tab_strip(&mut self, ui: &mut Ui<'_>) {
-        let t = self.theme.clone();
-        let mut pick = None;
-        let mut close = None;
-        let mut moved = None;
-        let names: Vec<(String, bool, u64)> = (0..self.tabs.len())
-            .map(|i| {
-                (
-                    self.tab_name(i),
-                    self.tabs[i].editor.dirty(),
-                    self.tabs[i].id,
-                )
-            })
-            .collect();
-        ui.scroll()
-            .flex_row()
-            .w_fill()
-            .h(32)
-            .bg(rgb(t.surface_alt))
-            .children(|ui| {
-            for (i, (name, dirty, id)) in names.iter().enumerate() {
-                let active = i == self.active;
-                let h = hover(&t);
-                ui.key(*id, |ui| {
-                    // 切换标签：底色与字色缓动；新开的标签淡入。
-                        let a =
-                            super::controls::toggle(ui, "on", active, antheia_theme::motion::FAST);
-                    let born = super::controls::appear(ui, "born");
-                    let (_, r) = ui
-                        .row()
-                        .h(32)
-                        .max_w(220)
-                        .px(12)
-                        .gap(6)
-                        .items_center()
-                        .opacity(born)
-                        .when(a > 0.01, |c| c.bg(rgb(t.bg).alpha(a)))
-                        .hover(move |s| if active { s } else { s.bg(h) })
-                        .children_with_response(|ui| {
-                            let color = rgb(t.text_muted).mix(rgb(t.text), a);
-                            ui.text(name).text_size(13).text_color(color).truncate();
-                            if *dirty {
-                                    ui.row()
-                                        .size(5, 5)
-                                        .rounded_full()
-                                        .bg(rgb(t.warning))
-                                        .children(|_| {});
-                            }
-                                if icon_button(ui, &t, "x", "关闭标签 · Ctrl+W", 16.0, false)
-                                    .clicked()
-                                {
-                                close = Some(i);
-                            }
-                        });
-                    if r.pressed() && close.is_none() {
-                        pick = Some(i);
-                    }
-                    // 拖着标签越过别的标签：换位置。
-                        if ui.input().down
-                            && !r.pressed()
-                            && r.hovered()
-                            && self.active != i
-                            && ui.input().pointer.is_some()
-                        {
-                        moved = Some((self.active, i));
-                    }
-                    ui.row().w(1).h(32).bg(rgb(t.border)).children(|_| {});
-                    if r.hovered() && ui.input().middle_pressed {
-                        close = Some(i);
-                    }
-                });
-            }
-        });
-        ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
-        if let Some(i) = close {
-            self.close_tab(i);
-        } else if let Some((from, to)) = moved {
-            self.move_tab(from, to);
-        } else if let Some(i) = pick
-            && i != self.active
-        {
-            self.activate_tab(i);
-        }
-    }
-
-    pub(crate) fn status_bar(&mut self, ui: &mut Ui<'_>) {
-        let t = self.theme.clone();
-        let e = self.editor();
-        let (line, col) = e.caret_line_col();
-        let stats = e.stats();
-        let words = if stats.selected > 0 {
-            format!("{} / {} 字", stats.selected, stats.words)
-        } else {
-            format!("{} 字", stats.words)
-        };
-        let tab = &self.tabs[self.active];
-        let (enc, eol) = (
-            tab.encoding.name(),
-            if tab.eol == antheia_io::Eol::Crlf {
-                "CRLF"
-            } else {
-                "LF"
-            },
-        );
-        let side = match self.sidebar {
-            Some(Side::Outline) => "大纲",
-            Some(Side::Files) => "文件",
-            None => "",
-        };
-        let mut stats_click = false;
-        let corner = inner_corner(ui, &t);
-        ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
-        ui.row()
-            .w_fill()
-            .h(24)
-            .px(12)
-            .gap(16)
-            .items_center()
-            .bg(rgb(t.surface))
-            .when(corner > 0.0, |c| c.rounded_b(corner))
-            .children(|ui| {
-            let faint = rgb(t.text_faint);
-            ui.text(side).text_size(11.5).text_color(faint);
-            ui.spacer();
-            let h = hover(&t);
-                let (_, r) = ui
-                    .row()
-                    .px(6)
-                    .rounded(4)
-                    .hover(move |s| s.bg(h))
-                    .children_with_response(|ui| {
-                ui.text(&words).text_size(11.5).text_color(faint);
-            });
-            stats_click = r.clicked();
-                ui.text(format_args!("行 {line}，列 {col}"))
-                    .text_size(11.5)
-                    .text_color(faint);
-            ui.text(enc).text_size(11.5).text_color(faint);
-            ui.text(eol).text_size(11.5).text_color(faint);
-        });
-        if stats_click {
-            self.show_stats();
-        }
-    }
-
     /// 底部居中的短暂提示：淡入上浮。
     pub(crate) fn toast_panel(&mut self, ui: &mut Ui<'_>) {
         let Some((msg, at)) = self.toast.clone() else {
@@ -334,6 +150,7 @@ impl Workbench {
             return;
         }
         let (w, h) = ui.window_size();
+        let hair = super::look::hair(ui);
         let width = (msg.chars().count() as f32 * 13.0 + 40.0).min(w - 40.0);
         ui.overlay(Place::At(
             (w - width) / 2.0,
@@ -342,10 +159,10 @@ impl Workbench {
             .w(width)
             .px(14)
             .py(7)
-            .rounded(8)
-            .bg(rgb(t.surface_alt))
-            .border(1, rgb(t.border_strong))
-            .shadow_md()
+            .rounded(super::frame::CARD_R)
+            .bg(rgb(t.surface))
+            .border(hair, rgb(t.border_strong))
+            .shadow_sm()
             .opacity(k)
             .children(|ui| {
             ui.text(&msg)

@@ -21,9 +21,14 @@ pub(crate) fn reparse(parsed: &mut Arc<Markdown>, buffer: &Buffer, applied: &App
         slice,
     );
     if !local {
-        *doc = full(buffer);
+        drop_later(std::mem::replace(doc, full(buffer)));
     }
     local
+}
+
+/// 旧的解析结果有十几万个小分配，交给后台线程释放，不占这一帧；开不了线程就地释放。
+fn drop_later(old: Markdown) {
+    let _ = std::thread::Builder::new().spawn(move || drop(old));
 }
 
 /// 全文解析。块之间多出的空行解析成空段落：光标在可编辑视图里要能停在上面。

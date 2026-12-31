@@ -3,9 +3,10 @@
 use antheia_theme::Theme;
 use cpui::{Response, Ui};
 
-use super::look::{hover, icon, rgb, selected_bg};
+use super::look::{hover, icon, rgb};
 
-/// 图标按钮：方形、圆角、悬停淡底；`on` 时强调色加选中底。返回响应（`clicked()` 判断点击）。
+/// 图标按钮：方形、扁平、悬停淡底（大按钮圆角 8，小按钮 6）；`on` 时正文色加中性底。
+/// 返回响应（`clicked()` 判断点击）。
 pub(crate) fn icon_button(
     ui: &mut Ui<'_>,
     t: &Theme,
@@ -14,14 +15,15 @@ pub(crate) fn icon_button(
     size: f32,
     on: bool,
 ) -> Response {
-    let color = if on { rgb(t.accent) } else { rgb(t.text_muted) };
-    let (h, sel) = (hover(t), selected_bg(t));
-    let glyph = (size * 0.56).round().max(12.0);
+    let color = if on { rgb(t.text) } else { rgb(t.text_muted) };
+    let (h, sel) = (hover(t), rgb(t.segment_bg));
+    let glyph = (size * 0.56).round().clamp(12.0, 18.0);
+    let radius = if size >= 28.0 { super::frame::ROW_R } else { super::frame::SMALL_R };
     let (_, r) = ui
         .row()
         .size(size, size)
         .center()
-        .rounded(5)
+        .rounded(radius)
         .when(on, |c| c.bg(sel))
         .hover(move |s| s.bg(h))
         // 按下时底色更深一点，松开回到悬停色（过渡由 cpui 的悬停动效带）。
@@ -70,71 +72,97 @@ pub(crate) fn switch(ui: &mut Ui<'_>, t: &Theme, key: &str, on: bool) -> bool {
     r.clicked()
 }
 
-/// 分段选择：白底小块滑到当前项，强调色字。返回被点中的值。
+/// 分段控件的尺寸：每段定宽（`None` 时按字数）、整体高度、只显示图标（窄窗口）。
+#[derive(Clone, Copy)]
+pub(crate) struct Seg<'a> {
+    pub seg_w: Option<f32>,
+    pub h: f32,
+    pub icons: Option<&'a [&'a str]>,
+}
+
+impl Default for Seg<'_> {
+    fn default() -> Self {
+        Self { seg_w: None, h: 28.0, icons: None }
+    }
+}
+
+/// 分段选择：灰槽里一块与卡片同色的选中块滑到当前项（槽圆角 8，选中块按同心圆角 6）。
+/// 返回被点中的值。
 pub(crate) fn segmented<T: Copy + PartialEq>(
     ui: &mut Ui<'_>,
     t: &Theme,
     options: &[(T, &str)],
     current: T,
 ) -> Option<T> {
-    const GAP: f32 = 2.0;
+    segmented_with(ui, t, options, current, Seg::default())
+}
+
+/// [`segmented`] 的可调尺寸版本。
+pub(crate) fn segmented_with<T: Copy + PartialEq>(
+    ui: &mut Ui<'_>,
+    t: &Theme,
+    options: &[(T, &str)],
+    current: T,
+    seg: Seg<'_>,
+) -> Option<T> {
+    use super::frame::{ROW_R, inner_radius};
+    const PAD: f32 = 2.0;
     let mut picked = None;
-    let (h, bg, accent, muted) = (selected_bg(t), rgb(t.bg), rgb(t.accent), rgb(t.text_muted));
-    // 每段按字数定宽，滑块才知道往哪滑。
+    let (h, on_bg, text, muted) = (hover(t), rgb(t.segment_on), rgb(t.text), rgb(t.text_muted));
+    // 每段定宽，滑块才知道往哪滑。
     let widths: Vec<f32> = options
         .iter()
         .map(|(_, l)| {
-            l.chars()
-                .map(|c| if c.is_ascii() { 7.0 } else { 12.5 })
-                .sum::<f32>()
-                + 20.0
+            seg.seg_w.unwrap_or_else(|| {
+                l.chars().map(|c| if c.is_ascii() { 7.0 } else { 12.5 }).sum::<f32>() + 20.0
+            })
         })
         .collect();
     let at = options.iter().position(|(v, _)| *v == current).unwrap_or(0);
     let key: String = options.iter().map(|(_, l)| *l).collect();
-    let target: f32 = widths[..at].iter().map(|w| w + GAP).sum();
+    let target: f32 = widths[..at].iter().sum();
     let slide = super::look::motion(antheia_theme::motion::BASE);
     let x = ui.animate_with(("seg", key.as_str()), target / 400.0, slide) * 400.0;
     let pill_w = ui.animate_with(("seg-w", key.as_str()), widths[at] / 200.0, slide) * 200.0;
-    let total: f32 = widths.iter().sum::<f32>() + GAP * (widths.len().saturating_sub(1)) as f32;
+    let total: f32 = widths.iter().sum::<f32>();
+    let inner_h = seg.h - 2.0 * PAD;
+    let r_in = inner_radius(ROW_R, PAD);
     ui.stack()
-        .w(total + 4.0)
-        .h(28)
-        .p(2)
-        .rounded(7)
-        .bg(hover(t))
+        .w(total + 2.0 * PAD)
+        .h(seg.h)
+        .p(PAD)
+        .rounded(ROW_R)
+        .bg(rgb(t.segment_bg))
         .children(|ui| {
-            ui.row()
-                .w(pill_w)
-                .h(24)
-                .rounded(5)
-                .bg(bg)
-                .shadow_sm()
-                .offset(x, 0)
-                .children(|_| {});
-        ui.row().gap(GAP).children(|ui| {
-            for (i, &(value, label)) in options.iter().enumerate() {
-                let on = value == current;
-                let (_, r) = ui
-                    .row()
-                    .w(widths[i])
-                    .h(24)
-                    .center()
-                    .rounded(5)
-                    .hover(move |s| if on { s } else { s.bg(h.alpha(h.a * 0.6)) })
-                    .children_with_response(|ui| {
-                            ui.text(label).text_size(12.5).text_color(if on {
-                                accent
-                            } else {
-                                muted
-                            });
-                    });
-                if r.clicked() {
-                    picked = Some(value);
+            ui.row().w(pill_w).h(inner_h).rounded(r_in).bg(on_bg).offset(x, 0).children(|_| {});
+            ui.row().children(|ui| {
+                for (i, &(value, label)) in options.iter().enumerate() {
+                    let on = value == current;
+                    let (_, r) = ui
+                        .row()
+                        .w(widths[i])
+                        .h(inner_h)
+                        .center()
+                        .rounded(r_in)
+                        .hover(move |s| if on { s } else { s.bg(h) })
+                        .children_with_response(|ui| match seg.icons.and_then(|ic| ic.get(i)) {
+                            Some(ic) => ui.glyph(icon(ic), 14.0, if on { text } else { muted }),
+                            None => {
+                                let l = ui.text(label).text_size(12.5).text_color(if on { text } else { muted });
+                                if on {
+                                    l.font_semibold();
+                                }
+                            }
+                        });
+                    if seg.icons.is_some() {
+                        super::tip::tip(&r, label);
+                    }
+                    if r.clicked() {
+                        picked = Some(value);
+                    }
                 }
-            }
+            });
         });
-    });
     picked
 }
 

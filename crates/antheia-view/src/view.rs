@@ -1,5 +1,4 @@
 //! 超过 500 行：DocEditor 的绘制、鼠标交互与视图更新共用完整帧布局数据。
-//! 超过 500 行：DocEditor 的绘制、鼠标交互与视图更新共用完整帧布局数据。
 //! 在绘制时把可见块画到帧上。光标、选区和输入法候选窗读同一份排版结果。
 
 use std::time::Duration;
@@ -32,6 +31,15 @@ impl DocEditor {
         } else {
             area = area.focusable();
         }
+        // 光标明暗变了（呼吸中、或刚定回常亮）就在声明绘制版本之前进一格，这一帧画出新的明暗；
+        // 声明之后再改版本会触发立即重画，呼吸就变成不停地连续重画。
+        if self.caret_live() {
+            let alpha = self.caret.alpha();
+            if alpha != self.caret_alpha {
+                self.caret_alpha = alpha;
+                self.visual += 1;
+            }
+        }
         let declared = self.paint_key();
         let resp = area.revision(declared).response();
         if std::mem::take(&mut self.want_focus) {
@@ -53,7 +61,10 @@ impl DocEditor {
                     s.key,
                     cpui::KeyCode::Char(_) | cpui::KeyCode::Named(cpui::Key::Space)
                 ) && !(s.mods.ctrl || s.mods.cmd || s.mods.alt);
-                if composing || plain_char {
+                // 阅读时空格翻页，不当文字。
+                let page_space = self.engine.readonly
+                    && s.key == cpui::KeyCode::Named(cpui::Key::Space);
+                if composing || (plain_char && !page_space) {
                     continue;
                 }
                 if self.passes(s) || !self.on_key(s) {
@@ -97,13 +108,11 @@ impl DocEditor {
         if self.animating {
             ui.request_repaint();
             self.visual += 1;
-        } else if self.focused
-            && self.window_focused
-            && self.caret.breathing()
-            && self.engine.buffer().selection().is_empty()
+        } else if self.caret_live()
+            && let Some(wait) = self.caret.next_change()
         {
-            ui.request_repaint_after(BREATH_TICK);
-            self.visual += 1;
+            // 常亮保持期结束时醒来开始呼吸；呼吸中每 40 ms 一帧；30 秒后定在常亮，不再定时。
+            ui.request_repaint_after(wait.max(BREATH_TICK));
         }
         if self.paint_key() != declared {
             ui.request_repaint();
@@ -249,6 +258,7 @@ impl DocEditor {
             .laid()
             .and_then(|l| l.point_of(self.engine.buffer().selection().head))
             && self.focused
+            && !self.engine.readonly
             && self.window_focused
             && self.caret.moving(t)
         {
@@ -423,8 +433,9 @@ impl DocEditor {
             }
         }
         self.paint_crop(frame, clip);
-        // 光标：2px、强调色、圆头；缓动追上目标，停下后呼吸；有选区或在组字时不画。
+        // 光标：2px、强调色、圆头；缓动追上目标，停下后呼吸；有选区或在组字时不画，只读（阅读）不画。
         if self.focused
+            && !self.engine.readonly
             && self.window_focused
             && !self.covered
             && sel.is_empty()
@@ -446,6 +457,14 @@ impl DocEditor {
         if let Some(a) = self.auto_scroll {
             a.paint(frame, &self.palette, self.theme.surface, clip);
         }
+    }
+
+    /// 光标会画出来并可能呼吸：有焦点、可编辑、窗口在前、没有选区。
+    fn caret_live(&self) -> bool {
+        self.focused
+            && !self.engine.readonly
+            && self.window_focused
+            && self.engine.buffer().selection().is_empty()
     }
 
     /// 交给 cpui 的绘制版本：内容、滚动位置、原地绘制的部分，任何一个变了都要重画。

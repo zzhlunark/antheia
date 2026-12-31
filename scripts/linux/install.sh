@@ -37,4 +37,4 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t "$data_dir/icons/hicolor" >/dev/null 2>&1 || true
 fi
-printf '已安装到 %s，可从应用菜单打开 Antheia-MD。\n' "$install_dir"
+printf '已安装到 %s，可从应用菜单打开 Antheia。\n' "$install_dir"

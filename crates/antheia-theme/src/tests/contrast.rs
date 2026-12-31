@@ -142,3 +142,44 @@ fn typography_is_identical_across_appearances() {
     assert_eq!(d.typography.heading_scale, l.typography.heading_scale);
     assert_eq!(d.typography.heading_weight, l.typography.heading_weight);
 }
+
+/// 设计语言的关键配对：文字 ≥ 4.5:1，图标与界面边界 ≥ 3:1（WCAG AA）。
+#[test]
+fn design_tokens_meet_wcag_aa() {
+    for t in [&DARK, &LIGHT] {
+        // 悬停底叠在外框上的合成色：侧栏行、标题栏按钮悬停时文字压在它上面。
+        let hover_chrome = t.chrome.lerp(t.hover.rgb, t.hover.a as f32 / 255.0);
+        let text_pairs = [
+            ("text/bg", t.text, t.bg),
+            ("text/chrome", t.text, t.chrome),
+            ("text/brand_tint", t.text, t.brand_tint),
+            ("text/segment_on", t.text, t.segment_on),
+            ("muted/bg", t.text_muted, t.bg),
+            ("muted/chrome", t.text_muted, t.chrome),
+            ("muted/segment_bg", t.text_muted, t.segment_bg),
+            ("muted/hover_chrome", t.text_muted, hover_chrome),
+            ("faint/bg", t.text_faint, t.bg),
+            ("faint/chrome", t.text_faint, t.chrome),
+            ("brand_text/bg", t.brand_text, t.bg),
+        ];
+        for (name, fg, bg) in text_pairs {
+            let r = fg.contrast(bg);
+            assert!(r >= 4.5, "{}: {name} 只有 {r:.2}:1", t.name);
+        }
+        let graphic_pairs = [
+            ("brand/bg", t.brand, t.bg),
+            ("brand/chrome", t.brand, t.chrome),
+            ("progress/bg", t.progress, t.bg),
+            ("focus_ring/bg", t.focus_ring, t.bg),
+            ("focus_ring/chrome", t.focus_ring, t.chrome),
+            ("icon(muted)/segment_bg", t.text_muted, t.segment_bg),
+            ("icon(faint)/brand_tint", t.text_faint, t.brand_tint),
+        ];
+        for (name, fg, bg) in graphic_pairs {
+            let r = fg.contrast(bg);
+            assert!(r >= 3.0, "{}: {name} 只有 {r:.2}:1", t.name);
+        }
+        // 卡片要从外框里分得出来：明暗方向一致（浅色卡片更亮，深色卡片更亮）。
+        assert!(t.bg.luminance() > t.chrome.luminance(), "{}: 卡片应比外框亮", t.name);
+    }
+}

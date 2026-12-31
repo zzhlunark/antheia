@@ -11,7 +11,8 @@
 - `cpui/src/lib.rs`、`cpui/src/clipboard.rs` 提供帧外 `cpui::clipboard::{text, set_text}`。Linux 提供 `clipboard::html`，读取 X11 或 XWayland 的 `text/html` selection（`platform.rs`、`platform/linux.rs`）。
 - `cpui/src/app.rs`、`app/runner.rs`、`platform.rs`、`platform/apple/delegate.rs` 提供 `App::open_files`。macOS Finder 的首次及后续打开事件由 event loop 启动前注册的 delegate 转交应用。
 - `cpui/src/context.rs`、`context/damage.rs`、`ui.rs`、`ui/canvas.rs` 提供 `Ui::custom_scrolled`，针对固定编辑器绘制层优化滚动像素搬移。固定内容同时重画原位与搬移后的旧像素位置。仅当缩放、祖先圆角裁切和透明度等条件安全时启用，且拒绝非不透明目标、目标自身圆角、子树变换、子树透明度和重叠节点。条件不满足时走原有 damage 重绘路径。集成测试见 `cpui/tests/integration/custom_scrolled.rs`。
+- `cpui/src/ui.rs` 提供 `Ui::rule_styled`：按给定样式的尺寸与底色画线，像分隔线一样落在整物理像素上，应用的各处细线统一为一个物理像素。
 - `cpui/src/ui/icon.rs` 提供无交互的 `Ui::glyph`，并让各尺寸内建图标采用 1.5 至 2.0 个逻辑像素的统一笔画，placement cache 把线宽纳入 key。
-- `cpui-icons/src/lib.rs` 添加 `TableColumnRemove` 与 `TableRowRemove` 图标，供 Markdown 表格编辑操作使用；添加 `QuoteCard`（圆角卡片加一对引号），用于金句卡入口。
+- `cpui-icons/src/lib.rs` 添加 `TableColumnRemove` 与 `TableRowRemove` 图标，供 Markdown 表格编辑操作使用；添加 `ShareUp`（Lucide「share」：开口的盒子加向上的箭头），用于分享入口。
 
 v0.4.2 引入、v0.4.3 撤回的 DXGI 呈现不再保留：Windows 不透明窗口回到 softbuffer，透明窗口走分层窗口。损伤跟踪、滚动区域移动、整行 shaping、输入法（含 X11 COMPOUND_TEXT 解码）、字形混合与窗口呈现路径均来自上游。

@@ -65,6 +65,7 @@ fn main() {
         muted: Color::hex(0x777777),
         accent: Color::hex(0x0969da),
         surface: Color::hex(0xffffff),
+        highlight: Color::hex(0xe5e5e5),
         dark: false,
         token: Arc::new(|_| Color::hex(0x222222)),
     };

@@ -109,17 +109,11 @@ impl Cx<'_, '_> {
                     end - start,
                     m.ascent + m.descent + pad * 2.0,
                 );
-                // 高亮底色：深色主题用 30% 不透明的暗黄，浅色主题用浅黄。
-                let color = if self.dark {
-                    Color::hex(0xbb8009).alpha(0.3)
-                } else {
-                    Color::hex(0xfff8c5)
-                };
                 out.insert(
                     group,
                     Item::Fill {
                         rect,
-                        color,
+                        color: self.colors.highlight,
                         radius: 2.0,
                     },
                 );

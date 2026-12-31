@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Antheia-MD
+Name=Antheia
 Comment=Markdown editor
 Exec=antheia-md %F
 Icon=io.github.zzhlunark.antheia-md

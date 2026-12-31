@@ -74,7 +74,7 @@ fn embed_legal_documents(manifest_dir: &Path, out_dir: &Path) {
     let license_text = std::fs::read_to_string(&license)
         .unwrap_or_else(|error| panic!("读取 {} 失败：{error}", license.display()));
     let license_html = format!(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>Antheia-MD License</title><body><h1>Apache License</h1><pre>{}</pre></body></html>",
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\"><title>Antheia License</title><body><h1>Apache License</h1><pre>{}</pre></body></html>",
         escape_html(&license_text),
     );
     compress_file(out_dir, "LICENSE.html", license_html.as_bytes());

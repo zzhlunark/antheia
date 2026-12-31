@@ -1,4 +1,4 @@
-//! 金句卡弹层：左边预览，右边模板、字体、字号、对齐、比例、背景、出处和文字，底部复制与保存。
+//! 分享卡片弹层：左边预览，右边模板、字体、字号、对齐、比例、背景、出处和文字，底部复制与保存。
 
 use cpui::{Place, Ui};
 
@@ -34,14 +34,28 @@ fn font_field(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str, value: &mu
     });
 }
 
-fn weight_field(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str, font: &str, weight: &mut u16, defaults: &[String]) {
-    super::settings::row(ui, t, label, "", |ui| {
-        let choices = super::settings_about::card_weight_options(font, defaults);
-        let mut selected = *weight;
-        if ui.combobox(&mut selected, &choices).placeholder("默认").w_fill().changed() {
-            *weight = selected;
-        }
-    });
+/// 字重一行：控件按字体实际有的字重选形态，「跟随默认」沿用设置。右栏窄时标签在上。
+fn weight_field(ui: &mut Ui<'_>, t: &antheia_theme::Theme, label: &str, font: &str, weight: &mut u16, default: (&str, u16), defaults: &[String]) {
+    let name = [font, default.0].into_iter().chain(defaults.iter().map(String::as_str)).find(|n| !n.trim().is_empty());
+    let family = name.and_then(|n| crate::theme_bridge::installed_families().and_then(|f| f.iter().find(|f| f.name == n)));
+    let mut kind = family.map_or(super::weight::WeightKind::None, super::weight::family_kind);
+    // 只有一个字重的字体：卡片可用合成字重，仍给常用几档。
+    if kind == super::weight::WeightKind::None {
+        kind = super::weight::kind(&[400, 500, 600, 700], None);
+    }
+    let fallback = super::card::inherited_weight(font, default);
+    let (ww, _) = ui.window_size();
+    let right = (ww - 48.0).clamp(560.0, 900.0) - PREVIEW_W - 81.0;
+    if right >= 420.0 {
+        super::settings::row(ui, t, label, "", |ui| {
+            super::weight::weight_control(ui, t, label, &kind, weight, fallback, true);
+        });
+    } else {
+        ui.column().w_fill().gap(6).py(7).children(|ui| {
+            ui.text(label).text_size(13).text_color(rgb(t.text));
+            super::weight::weight_control(ui, t, label, &kind, weight, fallback, true);
+        });
+    }
 }
 
 impl Workbench {
@@ -68,14 +82,14 @@ impl Workbench {
                 .children_with_response(|ui| {
                     // 标题栏。
                     ui.row().w_fill().h(46).px(16).gap(8).items_center().children(|ui| {
-                        ui.glyph(super::look::icon("quote-card"), 16.0, rgb(t.accent));
-                        ui.text("金句卡").text_size(14).text_color(rgb(t.text));
+                        ui.glyph(super::look::icon("share"), 16.0, rgb(t.accent));
+                        ui.text("分享卡片").text_size(14).text_color(rgb(t.text));
                         ui.spacer();
                         if icon_button(ui, &t, "x", "关闭 · Esc", 26.0, false).clicked() {
                             act = Some(Act::Close);
                         }
                     });
-                    ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
+                    super::look::hline(ui, rgb(t.border));
                     ui.row().w_fill().h_fill().children(|ui| {
                         // 预览：背景是面板色，卡片居中。
                         ui.stack().w(PREVIEW_W + 40.0).h_fill().bg(rgb(t.surface)).center().children(|ui| match &c.preview {
@@ -90,12 +104,12 @@ impl Workbench {
                                 ui.text("正在生成预览…").text_size(12).text_color(rgb(t.text_faint));
                             }
                         });
-                        ui.row().w(1).h_fill().bg(rgb(t.border)).children(|_| {});
+                        super::look::vline(ui, rgb(t.border), None);
                         ui.scroll().fill().px(20).py(16).children(|ui| {
                             ui.column().w_fill().gap(14).children(|ui| self.card_controls(ui, &t, &mut c, &mut act));
                         });
                     });
-                    ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
+                    super::look::hline(ui, rgb(t.border));
                     ui.row().w_fill().h(54).px(16).gap(8).items_center().children(|ui| {
                         ui.text("导出 1080 像素宽的 2 倍图").text_size(11.5).text_color(rgb(t.text_faint));
                         ui.spacer();
@@ -153,8 +167,8 @@ impl Workbench {
         let [chinese, english] = self.settings.card_fonts();
         font_field(ui, t, "中文字体", &mut c.prefs.chinese_font, chinese.0);
         font_field(ui, t, "英文字体", &mut c.prefs.english_font, english.0);
-        weight_field(ui, t, "中字重", &c.prefs.chinese_font, &mut c.prefs.chinese_weight, &self.fonts.prose);
-        weight_field(ui, t, "英文字重", &c.prefs.english_font, &mut c.prefs.english_weight, &self.fonts.english);
+        weight_field(ui, t, "中文字重", &c.prefs.chinese_font, &mut c.prefs.chinese_weight, chinese, &self.fonts.prose);
+        weight_field(ui, t, "英文字重", &c.prefs.english_font, &mut c.prefs.english_weight, english, &self.fonts.english);
         super::settings::row(ui, t, "字号", "", |ui| {
             let auto = c.prefs.size <= 0.0;
             if switch(ui, t, "card-auto-size", auto) {

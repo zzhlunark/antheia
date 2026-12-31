@@ -86,6 +86,28 @@ mod auto_update_setting_tests {
     }
 }
 
+#[test]
+fn highlight_preset_defaults_to_gray_and_round_trips() {
+    use antheia_theme::HighlightPreset;
+
+    assert_eq!(Settings::default().highlight(), HighlightPreset::Gray);
+    let mut previous = serde_json::to_value(Settings::default()).unwrap();
+    previous.as_object_mut().unwrap().remove("highlight_preset");
+    let old: Settings = serde_json::from_value(previous.clone()).unwrap();
+    assert_eq!(old.highlight(), HighlightPreset::Gray);
+    previous["highlight_preset"] = "other".into();
+    let unknown: Settings = serde_json::from_value(previous).unwrap();
+    assert_eq!(unknown.highlight(), HighlightPreset::Gray);
+
+    let selected = Settings {
+        highlight_preset: HighlightPreset::Green.key().into(),
+        ..Settings::default()
+    };
+    let json = serde_json::to_string(&selected).unwrap();
+    let round_trip: Settings = serde_json::from_str(&json).unwrap();
+    assert_eq!(round_trip.highlight(), HighlightPreset::Green);
+}
+
 #[cfg(test)]
 mod font_setting_tests {
     use super::Settings;

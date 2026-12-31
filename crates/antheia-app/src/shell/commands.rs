@@ -1,3 +1,5 @@
+//! 超过 500 行：命令表须集中在一处，拆开反而难以对照快捷键、面板与菜单。
+//!
 //! 唯一的命令表：快捷键、命令面板、右键菜单、标题栏按钮都从这里取，保证同一操作行为一致。
 
 use antheia_engine::Mark;
@@ -12,8 +14,13 @@ pub(crate) enum Cmd {
     New,
     Open,
     OpenFolder,
+    AssociateFolder,
+    RefreshFolders,
     Save,
     SaveAs,
+    RenameFile,
+    MoveFile,
+    RevealFile,
     CloseTab,
     NextTab,
     PrevTab,
@@ -23,9 +30,12 @@ pub(crate) enum Cmd {
     ToggleSidebar,
     Outline,
     Files,
+    Recent,
     ToggleTheme,
     ExportHtml,
     ExportPdf,
+    ExportImage,
+    CopyImage,
     Bold,
     Italic,
     Code,
@@ -34,6 +44,9 @@ pub(crate) enum Cmd {
     Heading1,
     Heading2,
     Heading3,
+    Heading4,
+    Heading5,
+    Heading6,
     Paragraph,
     Undo,
     Redo,
@@ -79,6 +92,7 @@ pub(crate) enum Cmd {
     CropImage,
     Indent,
     Outdent,
+    /// 分享：有选区时做分享卡片，没有时弹分享菜单。存储名沿用 `QuoteCard`，改过的快捷键不丢。
     QuoteCard,
 }
 
@@ -90,8 +104,13 @@ impl Cmd {
         New,
         Open,
         OpenFolder,
+        AssociateFolder,
+        RefreshFolders,
         Save,
         SaveAs,
+        RenameFile,
+        MoveFile,
+        RevealFile,
         CloseTab,
         NextTab,
         PrevTab,
@@ -100,9 +119,12 @@ impl Cmd {
         ToggleSidebar,
         Outline,
         Files,
+        Recent,
         ToggleTheme,
         ExportHtml,
         ExportPdf,
+        ExportImage,
+        CopyImage,
         Bold,
         Italic,
         Code,
@@ -111,6 +133,9 @@ impl Cmd {
         Heading1,
         Heading2,
         Heading3,
+        Heading4,
+        Heading5,
+        Heading6,
         Paragraph,
         Undo,
         Redo,
@@ -167,6 +192,9 @@ impl Cmd {
             OpenFolder => ("打开文件夹…", "Ctrl+Shift+O"),
             Save => ("保存", "Ctrl+S"),
             SaveAs => ("另存为…", "Ctrl+Shift+S"),
+            RenameFile => ("重命名文件", "F2"),
+            MoveFile => ("移动文件到…", ""),
+            RevealFile => ("在文件管理器中显示", ""),
             CloseTab => ("关闭标签", "Ctrl+W"),
             NextTab => ("下一个标签", "Ctrl+Tab"),
             PrevTab => ("上一个标签", "Ctrl+Shift+Tab"),
@@ -175,10 +203,15 @@ impl Cmd {
             Palette => ("命令面板", "Ctrl+Shift+P"),
             ToggleSidebar => ("显示 / 隐藏侧栏", "Ctrl+\\"),
             Outline => ("侧栏：大纲", "Ctrl+Shift+1"),
-            Files => ("侧栏：文件", "Ctrl+Shift+2"),
+            Files => ("侧栏：文件夹", "Ctrl+Shift+2"),
+            Recent => ("侧栏：最近", "Ctrl+Shift+3"),
+            AssociateFolder => ("关联当前文件所在的文件夹", ""),
+            RefreshFolders => ("刷新文件夹", ""),
             ToggleTheme => ("切换浅色 / 深色", "Ctrl+Shift+T"),
             ExportHtml => ("导出 HTML…", "Ctrl+Shift+E"),
             ExportPdf => ("导出 PDF…", ""),
+            ExportImage => ("导出为图片…", ""),
+            CopyImage => ("复制为图片", ""),
             Bold => ("粗体", "Ctrl+B"),
             Italic => ("斜体", "Ctrl+I"),
             Code => ("行内代码", "Ctrl+`"),
@@ -187,6 +220,9 @@ impl Cmd {
             Heading1 => ("一级标题", "Ctrl+1"),
             Heading2 => ("二级标题", "Ctrl+2"),
             Heading3 => ("三级标题", "Ctrl+3"),
+            Heading4 => ("四级标题", "Ctrl+4"),
+            Heading5 => ("五级标题", "Ctrl+5"),
+            Heading6 => ("六级标题", "Ctrl+6"),
             Paragraph => ("正文", "Ctrl+0"),
             Undo => ("撤销", "Ctrl+Z"),
             Redo => ("重做", "Ctrl+Y"),
@@ -232,7 +268,7 @@ impl Cmd {
             CropImage => ("裁剪图片（拖选保留区域，Enter 应用）", ""),
             Indent => ("增加缩进", "Ctrl+]"),
             Outdent => ("减少缩进", "Ctrl+["),
-            QuoteCard => ("金句卡…", "Ctrl+Shift+J"),
+            QuoteCard => ("分享卡片…", "Ctrl+Shift+J"),
         }
     }
 
@@ -244,16 +280,23 @@ impl Cmd {
             OpenFolder => "folder-plus",
             OpenRecent => "search",
             Save | SaveAs => "save",
+            RenameFile => "pen-line",
+            MoveFile => "move",
+            RevealFile => "folder-open",
             CloseTab => "x",
             NextTab => "chevron-right",
             PrevTab => "arrow-left",
             Find | Replace => "search",
             Palette => "keyboard",
             ToggleSidebar | Outline => "panel-left",
-            Files => "folder",
+            Files | AssociateFolder => "folder",
+            Recent => "history",
+            RefreshFolders => "refresh",
             ToggleTheme => "moon",
             ExportHtml => "file-code",
             ExportPdf => "file-text",
+            ExportImage => "image",
+            CopyImage => "copy",
             Bold => "bold",
             Italic => "italic",
             Code => "code",
@@ -262,6 +305,7 @@ impl Cmd {
             Heading1 => "heading-1",
             Heading2 => "heading-2",
             Heading3 => "heading-3",
+            Heading4 | Heading5 | Heading6 => "heading",
             Paragraph => "pen-line",
             Undo => "undo-2",
             Redo => "redo-2",
@@ -299,7 +343,7 @@ impl Cmd {
             CropImage => "crop",
             Indent => "arrow-right-to-line",
             Outdent => "arrow-left-to-line",
-            QuoteCard => "quote-card",
+            QuoteCard => "share",
         }
     }
 
@@ -329,6 +373,9 @@ impl Cmd {
                 | Heading1
                 | Heading2
                 | Heading3
+                | Heading4
+                | Heading5
+                | Heading6
                 | Paragraph
                 | HorizontalRule
                 | Indent
@@ -372,6 +419,9 @@ impl Cmd {
             Heading1 => return e.set_heading(1),
             Heading2 => return e.set_heading(2),
             Heading3 => return e.set_heading(3),
+            Heading4 => return e.set_heading(4),
+            Heading5 => return e.set_heading(5),
+            Heading6 => return e.set_heading(6),
             Paragraph => return e.set_heading(0),
             Undo => return e.undo(),
             Redo => return e.redo(),
@@ -407,6 +457,7 @@ impl Cmd {
             OpenFolder => w.choose_folder(ui),
             Save => w.save(ui),
             SaveAs => w.save_as(ui),
+            RenameFile | MoveFile | RevealFile => w.current_file_cmd(self, ui),
             CloseTab => w.close_tab(w.active),
             NextTab | PrevTab => {
                 let n = w.tabs.len();
@@ -420,19 +471,21 @@ impl Cmd {
             Find => w.open_find(false),
             Replace => w.open_find(true),
             Palette => w.open_palette(false),
-            ToggleSidebar => {
-                w.sidebar = if w.sidebar.is_some() {
-                    None
-                } else {
-                    Some(Side::Outline)
-                };
-                w.save_settings();
+            ToggleSidebar => w.toggle_sidebar(),
+            // 点名打开某一页：阅读时也显示出来。
+            Outline | Files | Recent => {
+                w.sidebar = Some(match self {
+                    Outline => Side::Outline,
+                    Files => Side::Files,
+                    _ => Side::Recent,
+                });
+                w.read_side = true;
             }
-            Outline => w.sidebar = Some(Side::Outline),
-            Files => w.sidebar = Some(Side::Files),
+            AssociateFolder => w.associate_current_dir(),
+            RefreshFolders => w.refresh_folders(),
             ToggleTheme => {
                 w.settings.dark_theme = !w.settings.dark_theme;
-                w.theme = crate::theme_bridge::load_theme(w.settings.dark_theme);
+                w.theme = crate::theme_bridge::load_theme_for_settings(&w.settings);
                 w.configure_all();
             }
             Paste => w.paste(false, ui),
@@ -449,7 +502,9 @@ impl Cmd {
             History => w.open_history_current(),
             NewWindow => crate::platform::spawn_new_window(),
             CheckUpdate => w.check_update(),
-            QuoteCard => w.open_card(),
+            QuoteCard => w.share(None),
+            ExportImage => w.open_sheet(),
+            CopyImage => w.sheet_export(None),
             CropImage => match w.editor_mut().start_crop() {
                 Err(e) => w.toast(e),
                 Ok(()) => w.toast("拖出要保留的区域，Enter 应用，Esc 取消"),

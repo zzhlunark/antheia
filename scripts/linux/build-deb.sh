@@ -54,7 +54,7 @@ install -m 644 scripts/linux/antheia-md.desktop "$root/usr/share/applications/io
 install -m 644 crates/antheia-app/assets/logo.png "$root/usr/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png"
 install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$root/usr/share/doc/antheia-md/"
 cat > "$root/usr/share/doc/antheia-md/README" <<'EOF'
-Antheia-MD is a native Markdown editor.
+Antheia is a native Markdown editor.
 EOF
 cat > "$root/DEBIAN/control" <<EOF
 Package: antheia-md
@@ -66,7 +66,7 @@ Maintainer: zzhlunark
 Depends: libc6 (>= 2.35), libgcc-s1, libfontconfig1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, xdg-utils
 Recommends: fonts-noto-cjk, xdg-desktop-portal, xwayland
 Description: Native Markdown editor
- Antheia-MD is a CPU-rendered Markdown editor with source-aware editing.
+ Antheia is a CPU-rendered Markdown editor with source-aware editing.
 EOF
 desktop-file-validate "$root/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
 output="$output_dir/$name.deb"

@@ -44,6 +44,7 @@ const COMMON: &[Cmd] = &[
     ViewSplit,
     ExportHtml,
     ExportPdf,
+    ExportImage,
     History,
     ToggleTheme,
     Settings,
@@ -307,7 +308,9 @@ impl Workbench {
             .file_stem()
             .map_or("untitled".to_string(), |s| s.to_string_lossy().into_owned());
         let theme = if pdf {
-            antheia_view::palette::light().0
+            let mut paper = antheia_theme::LIGHT.clone();
+            crate::theme_bridge::apply_highlight_preset(&mut paper, &self.settings);
+            antheia_view::palette::from_theme(&paper).0
         } else {
             antheia_view::palette::from_theme(&self.theme).0
         };

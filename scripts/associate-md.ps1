@@ -61,14 +61,14 @@ $progIds = @("Applications\antheia-md.exe", "Antheia.MD", "Antheia.Markdown")
 $docIcon = Join-Path (Split-Path $Exe -Parent) "markdown-doc.ico"
 foreach ($progId in $progIds) {
     $root = New-Item -Path "$classes\$progId" -Force
-    New-ItemProperty -Path $root.PSPath -Name "(Default)" -Value "Antheia-MD Markdown 文档" -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $root.PSPath -Name "(Default)" -Value "Antheia Markdown 文档" -PropertyType String -Force | Out-Null
     $command = New-Item -Path "$classes\$progId\shell\open\command" -Force
     $openCommand = '"{0}" "%1"' -f $Exe
     New-ItemProperty -Path $command.PSPath -Name "(Default)" -Value $openCommand -PropertyType String -Force | Out-Null
     $icon = New-Item -Path "$classes\$progId\DefaultIcon" -Force
     New-ItemProperty -Path $icon.PSPath -Name "(Default)" -Value "$docIcon,0" -PropertyType String -Force | Out-Null
 }
-New-ItemProperty -Path "$classes\Applications\antheia-md.exe" -Name "FriendlyAppName" -Value "Antheia-MD" -PropertyType String -Force | Out-Null
+New-ItemProperty -Path "$classes\Applications\antheia-md.exe" -Name "FriendlyAppName" -Value "Antheia" -PropertyType String -Force | Out-Null
 $supported = New-Item -Path "$classes\Applications\antheia-md.exe\SupportedTypes" -Force
 New-ItemProperty -Path $supported.PSPath -Name ".md" -Value "" -PropertyType String -Force | Out-Null
 $owl = "$classes\.md\OpenWithProgids"
@@ -97,5 +97,5 @@ if ($progIdOfChoice -in $progIds) {
     Write-Host "注册完成。当前 .md 的默认应用是：$progIdOfChoice" -ForegroundColor Yellow
     if (-not $progIdOfChoice) { Write-Host "（尚未设置默认）" }
     Write-Host "设为默认需一次手动点击（UserChoice 哈希保护，脚本不能代做）：" -ForegroundColor Yellow
-    Write-Host "  右键任意 .md → 打开方式 → 选择其他应用 → Antheia-MD → 勾「始终」。"
+    Write-Host "  右键任意 .md → 打开方式 → 选择其他应用 → Antheia → 勾「始终」。"
 }

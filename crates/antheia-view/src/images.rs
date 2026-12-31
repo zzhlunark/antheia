@@ -31,8 +31,8 @@ type ImageSizes = HashMap<PathBuf, HashSet<(u32, u32)>>;
 /// 已解码的图片与按显示尺寸重采样的副本。
 #[derive(Default)]
 pub struct ImageStore {
-    ready: HashMap<PathBuf, Img>,
-    scaled: HashMap<PathBuf, HashMap<(u32, u32), Img>>,
+    pub(crate) ready: HashMap<PathBuf, Img>,
+    pub(crate) scaled: HashMap<PathBuf, HashMap<(u32, u32), Img>>,
     /// 正在重采样的（路径、目标像素宽高）。
     scaling: HashSet<ScaledKey>,
     /// 绘制时发现缺的重采样（帧里只记下，下一帧开工）。

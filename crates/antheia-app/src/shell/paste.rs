@@ -98,7 +98,7 @@ impl Workbench {
         let paths: Vec<PathBuf> = ui.dropped_files().to_vec();
         for p in paths {
             if p.is_dir() {
-                self.open_folder(p);
+                self.associate_folder(p);
             } else if is_image(&p) {
                 self.insert_image_file(&p);
             } else {

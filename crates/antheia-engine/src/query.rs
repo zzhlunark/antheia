@@ -73,12 +73,25 @@ impl Laid {
         self.tops.partition_point(|&t| t <= y).saturating_sub(1)
     }
 
+    /// 起点在 `source` 的块间空行。空行按原文位置与 y 都从小到大排好，二分查找。
+    fn blank_row_at(&self, source: usize) -> Option<&crate::layout::BlankRow> {
+        let rows = &self.blank_rows;
+        rows.get(rows.partition_point(|r| r.at < source)).filter(|r| r.at == source)
+    }
+
+    /// 盖住内容 y 处的块间空行。
+    fn blank_row_under(&self, y: f32) -> Option<&crate::layout::BlankRow> {
+        let rows = &self.blank_rows;
+        rows.get(rows.partition_point(|r| r.y + r.height <= y))
+            .filter(|r| y >= r.y && y < r.y + r.height)
+    }
+
     /// 原文位置 `source` 的光标位置；无文字但有源文 spot 的块使用 spot 坐标。
     pub fn point_of(&self, source: usize) -> Option<Point> {
         if let Some(p) = self.phantom.filter(|p| p.at == source) {
             return Some((p.x, p.y, p.h));
         }
-        if let Some(row) = self.blank_rows.iter().find(|row| row.at == source) {
+        if let Some(row) = self.blank_row_at(source) {
             return Some((0.0, row.y, row.height));
         }
         let block = self.block_of(source)?;
@@ -136,11 +149,7 @@ impl Laid {
                 source: Some(phantom.at),
             });
         }
-        if let Some(row) = self
-            .blank_rows
-            .iter()
-            .find(|row| y >= row.y && y < row.y + row.height)
-        {
+        if let Some(row) = self.blank_row_under(y) {
             return Some(Hit {
                 block: row.block,
                 source: Some(row.at),

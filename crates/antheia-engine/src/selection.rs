@@ -150,11 +150,17 @@ impl Laid {
                 None => out.push((y, y + h, s.block, blank_source)),
             }
         }
-        for row in &self.blank_rows {
-            let (top, bottom) = (row.y, row.y + row.height);
-            out.retain(|line| !(line.2 == row.block && (line.0 - top).abs() < row.height * 0.5));
-            out.push((top, bottom, row.block, Some(row.at)));
-        }
+        // 空行替掉与它同块、同一高度的显示行。空行按 y 排好，每行只二分找附近的空行，不逐个空行扫全篇。
+        let rows = &self.blank_rows;
+        let reach = rows.iter().fold(0.0f32, |m, r| m.max(r.height * 0.5));
+        out.retain(|line| {
+            let from = rows.partition_point(|r| r.y <= line.0 - reach);
+            !rows[from..]
+                .iter()
+                .take_while(|r| r.y < line.0 + reach)
+                .any(|r| line.2 == r.block && (line.0 - r.y).abs() < r.height * 0.5)
+        });
+        out.extend(rows.iter().map(|r| (r.y, r.y + r.height, r.block, Some(r.at))));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut unique: Vec<(f32, f32, usize, Option<usize>)> = Vec::with_capacity(out.len());
         for line in out {

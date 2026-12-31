@@ -1490,6 +1490,25 @@ impl<'a> Ui<'a> {
         self.rule(Style::default().w(1).h_fill());
     }
 
+    /// A line sized and colored by `style` (its background), drawn on whole physical pixels like
+    /// [`Self::separator`]: a 1/scale-thick line is exactly one physical pixel.
+    ///
+    /// antheia patch: lines in other colors and lengths than the separators.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use cpui::{Color, Style};
+    /// # cpui::doctest::show(move |ui| {
+    /// let hair = 1.0 / ui.scale_factor();
+    /// ui.rule_styled(Style::default().w_fill().h(hair).bg(Color::hex(0xe4e4e7)));
+    /// # });
+    /// ```
+    pub fn rule_styled(&mut self, style: Style) {
+        self.next_id(Kind::Separator);
+        self.leaf(style, (0.0, 0.0), Content::Rule);
+    }
+
     fn rule(&mut self, style: Style) {
         self.next_id(Kind::Separator);
         let color = self.ctx.theme.border;

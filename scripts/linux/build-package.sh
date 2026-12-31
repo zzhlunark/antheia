@@ -52,9 +52,9 @@ install -m 644 scripts/linux/antheia-md.desktop "$package/io.github.zzhlunark.an
 install -m 644 crates/antheia-app/assets/logo.png "$package/antheia-md.png"
 install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$package/"
 cat > "$package/README.txt" <<EOF
-Antheia-MD for Linux $architecture
+Antheia for Linux $architecture
 
-Run ./antheia-md to launch. To add Antheia-MD to your application menu and
+Run ./antheia-md to launch. To add Antheia to your application menu and
 register Markdown files as an available open action, run ./install.sh.
 The installer uses your user data directory and does not require sudo.
 It does not change the default application for Markdown files.

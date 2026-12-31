@@ -1,3 +1,4 @@
+//! 超过 500 行：右键、文件、路径与预设菜单共用一套画法与淡出逻辑，拆开后行宽估算与二级菜单定位要来回对照。
 //! 右键菜单（自研）：跟着光标所在处给出不同的项，二级菜单在悬停时展开；文件列表的右键菜单
 //! 也用它。菜单外按下即关闭。
 
@@ -8,6 +9,7 @@ use cpui::{Place, Ui};
 use super::Workbench;
 use super::commands::Cmd::{self, *};
 use super::file_ops::FileAct;
+use super::menu_file::{PathAct, PathItem};
 use super::look::{hover, icon, rgb};
 
 const ROW_H: f32 = 26.0;
@@ -19,6 +21,8 @@ pub(crate) enum Row {
     Cmd(Cmd),
     File(FileAct),
     Group(&'static str, &'static str, &'static [Cmd]),
+    /// 带路径的菜单项，下标指向 `Menu::items`。
+    Path(usize),
     Sep,
 }
 
@@ -42,6 +46,9 @@ const INSERT: &[Cmd] = &[
     InsertMath,
     HorizontalRule,
 ];
+const SHARE: &[Cmd] = &[ExportImage, CopyImage];
+/// 分享菜单：图片在前，导出 HTML / PDF 在后（原标题栏的导出按钮都收在这里）。
+const SHARE_ROWS: &[Row] = &[Row::Cmd(ExportImage), Row::Cmd(CopyImage), Row::Sep, Row::Cmd(ExportHtml), Row::Cmd(ExportPdf)];
 const TABLE: &[Cmd] = &[
     RowAbove,
     RowBelow,
@@ -64,6 +71,12 @@ const IMAGE: &[Cmd] = &[
 pub(crate) struct Menu {
     at: (f32, f32),
     file: Option<PathBuf>,
+    /// 带路径的菜单（文件夹、标题栏）的各项；空时是右键菜单或文件菜单。
+    items: Vec<PathItem>,
+    /// 分享菜单（工具栏「分享」在没有选区时弹出）。
+    share: bool,
+    /// 固定的几行（标题级别、插入、分享）；空时按上面的字段生成。
+    preset: Vec<Row>,
     open: Option<usize>,
     /// 刚打开的那一帧（打开它的那次按下不算「点在外面」）。
     fresh: bool,
@@ -77,6 +90,7 @@ pub(crate) type MenuGhost = (Menu, Vec<Row>);
 enum Picked {
     Cmd(Cmd),
     File(FileAct),
+    Path(PathAct),
 }
 
 impl Workbench {
@@ -85,6 +99,9 @@ impl Workbench {
             at,
             open: None,
             file: None,
+            items: Vec::new(),
+            share: false,
+            preset: Vec::new(),
             fresh: true,
             pending: None,
         });
@@ -95,13 +112,53 @@ impl Workbench {
             at,
             open: None,
             file: Some(file),
+            items: Vec::new(),
+            share: false,
+            preset: Vec::new(),
             fresh: true,
             pending: None,
         });
     }
 
+    /// 打开带路径的菜单。
+    pub(crate) fn open_path_menu(&mut self, items: Vec<PathItem>, at: (f32, f32)) {
+        self.menu = Some(Menu { at, open: None, file: None, items, share: false, preset: Vec::new(), fresh: true, pending: None });
+    }
+
+    /// 分享：有选区直接做分享卡片，没有就在 `at`（默认工具栏的分享按钮下）弹出分享菜单。
+    pub(crate) fn share(&mut self, at: Option<(f32, f32)>) {
+        if self.editor().has_selection() {
+            return self.open_card();
+        }
+        let at = at.or(self.share_at).unwrap_or((360.0, 120.0));
+        self.open_preset_menu(SHARE_ROWS.to_vec(), at);
+        if let Some(m) = &mut self.menu {
+            m.share = true;
+        }
+    }
+
+    /// 打开固定几行的菜单（工具栏的下拉按钮）。
+    pub(crate) fn open_preset_menu(&mut self, preset: Vec<Row>, at: (f32, f32)) {
+        self.open_menu(at);
+        if let Some(m) = &mut self.menu {
+            m.preset = preset;
+        }
+    }
+
+    /// 开着的是不是分享菜单。
+    #[cfg(test)]
+    pub(crate) fn share_menu_open(&self) -> bool {
+        self.menu.as_ref().is_some_and(|m| m.share)
+    }
+
     fn menu_rows(&self, m: &Menu) -> Vec<Row> {
         use antheia_engine::Spot;
+        if !m.items.is_empty() {
+            return (0..m.items.len()).map(|i| if m.items[i].act == PathAct::Sep { Row::Sep } else { Row::Path(i) }).collect();
+        }
+        if !m.preset.is_empty() {
+            return m.preset.clone();
+        }
         if m.file.is_some() {
             return FileAct::ALL
                 .iter()
@@ -150,6 +207,7 @@ impl Workbench {
                 rows.push(Row::Group("段落", "heading-1", PARAGRAPH));
                 rows.push(Row::Group("插入", "plus", INSERT));
                 rows.push(Row::Group("格式", "bold", FORMAT));
+                rows.push(Row::Group("分享", "share", SHARE));
             }
         }
         if !matches!(rows.last(), Some(Row::Sep)) {
@@ -169,7 +227,7 @@ impl Workbench {
             return;
         };
         let t = self.theme.clone();
-        let width = rows_width(&rows);
+        let width = rows_width(&rows, &m.items);
         // 贴着指针，放不下就往左 / 往上翻，不出窗口。
         let (ww, wh) = ui.window_size();
         let height = PAD * 2.0
@@ -177,6 +235,7 @@ impl Workbench {
                 .iter()
                 .map(|r| if matches!(r, Row::Sep) { SEP_H } else { ROW_H })
                 .sum::<f32>();
+        let hair = super::look::hair(ui);
         let mut m = m;
         if m.at.0 + width > ww - 6.0 {
             m.at.0 = (m.at.0 - width).max(6.0);
@@ -219,10 +278,10 @@ impl Workbench {
                 .overlay(Place::At(at.0, at.1))
                 .w(w)
                 .p(PAD)
-                .rounded(8)
+                .rounded(super::frame::CARD_R)
                 .bg(rgb(t.surface))
-                .border(1, rgb(t.border_strong))
-                .shadow_lg()
+                .border(hair, rgb(t.border_strong))
+                .shadow_sm()
                 .opacity(k)
                 .offset(slide.0 * (1.0 - k), slide.1 * (1.0 - k))
                 .flex_col()
@@ -242,7 +301,7 @@ impl Workbench {
                 match *row {
                     Row::Sep => {
                         ui.row().w_fill().py(4).children(|ui| {
-                            ui.row().w_fill().h(1).bg(rgb(t.border)).children(|_| {});
+                            super::look::hline(ui, rgb(t.border));
                         });
                         y += SEP_H;
                     }
@@ -264,6 +323,13 @@ impl Workbench {
                                 item(ui, &t, ic, name, key, false, false, act == FileAct::Delete);
                         if r.clicked() {
                             picked = Some(Picked::File(act));
+                        }
+                        y += ROW_H;
+                    }
+                    Row::Path(i) => {
+                        let it = &m.items[i];
+                        if item(ui, &t, it.icon, &it.label, "", false, false, false).clicked() {
+                            picked = Some(Picked::Path(it.act.clone()));
                         }
                         y += ROW_H;
                     }
@@ -336,6 +402,11 @@ impl Workbench {
         let pressed_outside =
             !m.fresh && !inside && (scrim.clicked() || ui.input().secondary || ui.input().pressed);
         match picked {
+            // 「插入」菜单里的表格：换成选行列数的小格子。
+            Some(Picked::Cmd(InsertTable)) if !m.preset.is_empty() => {
+                self.menu = None;
+                self.open_table_picker(m.at.0, m.at.1);
+            }
             Some(Picked::Cmd(cmd)) => {
                 self.menu = None;
                 cmd.run(self, ui);
@@ -343,7 +414,11 @@ impl Workbench {
             }
             Some(Picked::File(act)) => {
                 self.menu = None;
-                self.run_file_act(act, m.file.unwrap_or_default());
+                self.run_file_act(act, m.file.unwrap_or_default(), m.at);
+            }
+            Some(Picked::Path(act)) => {
+                self.menu = None;
+                self.run_path_act(ui, act, m.at);
             }
             None if pressed_outside => self.menu = None,
             None => {}
@@ -383,10 +458,11 @@ fn fit(w: f32) -> f32 {
     (w + PAD * 2.0 + 2.0).clamp(160.0, 420.0)
 }
 
-fn rows_width(rows: &[Row]) -> f32 {
+fn rows_width(rows: &[Row], items: &[PathItem]) -> f32 {
     fit(rows
         .iter()
         .map(|r| match *r {
+            Row::Path(i) => row_w(&items[i].label, "", false),
             Row::Cmd(c) => row_w(c.info().0, &super::keymap::label(c), false),
             Row::File(a) => row_w(a.info().0, a.info().2, false),
             Row::Group(name, _, _) => row_w(name, "", true),
@@ -423,7 +499,7 @@ fn item(
         .px(8)
         .gap(8)
         .items_center()
-        .rounded(5)
+        .rounded(super::frame::SMALL_R)
         .when(open, |c| c.bg(h))
         .hover(move |s| s.bg(h))
         .children_with_response(|ui| {

@@ -86,6 +86,13 @@ pub struct ThemeOverride {
     pub border: Option<ColorSpec>,
     pub border_strong: Option<ColorSpec>,
     pub window_edge: Option<ColorSpec>,
+    pub chrome: Option<ColorSpec>,
+    pub segment_bg: Option<ColorSpec>,
+    pub segment_on: Option<ColorSpec>,
+    pub progress: Option<ColorSpec>,
+    pub brand: Option<ColorSpec>,
+    pub brand_text: Option<ColorSpec>,
+    pub brand_tint: Option<ColorSpec>,
     pub keycap_bg: Option<ColorSpec>,
     pub keycap_border: Option<ColorSpec>,
     pub keycap_lip: Option<ColorSpec>,
@@ -93,6 +100,7 @@ pub struct ThemeOverride {
     pub text_muted: Option<ColorSpec>,
     pub text_faint: Option<ColorSpec>,
     pub text_inactive: Option<ColorSpec>,
+    /// 旧版 custom.toml 的 highlight 键用于查找命中。
     pub highlight: Option<ColorSpec>,
     pub accent: Option<ColorSpec>,
     pub accent_text: Option<ColorSpec>,
@@ -152,6 +160,13 @@ impl ThemeOverride {
             border,
             border_strong,
             window_edge,
+            chrome,
+            segment_bg,
+            segment_on,
+            progress,
+            brand,
+            brand_text,
+            brand_tint,
             keycap_bg,
             keycap_border,
             keycap_lip,
@@ -159,7 +174,6 @@ impl ThemeOverride {
             text_muted,
             text_faint,
             text_inactive,
-            highlight,
             accent,
             accent_text,
             accent_muted,
@@ -191,6 +205,9 @@ impl ThemeOverride {
             tooltip_fg,
             tooltip_border,
         );
+        if let Some(color) = &self.highlight {
+            theme.search_highlight = color.to_rgb();
+        }
         macro_rules! set_alpha {
             ($($field:ident),* $(,)?) => {
                 $(if let Some(v) = &self.$field {

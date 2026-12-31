@@ -283,6 +283,14 @@ x **ab**‸
 
 测试：`view_modes_follow_tabs_and_only_active_split_keeps_a_preview`、`older_recent_file_records_default_to_no_view_mode`
 
+### 阅读模式不画光标 〔必须〕
+
+阅读模式里不画光标，鼠标选区与复制照常可用。↑/↓ 按行滚动，PageUp/PageDown 与空格（Shift+空格向上）按屏滚动，Home/End 到开头、结尾，Ctrl+↑/↓ 跳到上一个、下一个标题；Shift 加方向键照常扩选。没有选区时按 Esc 回到编辑，有选区时先清掉选区；视图切换快捷键同样回到编辑。
+
+统一布局：标签、标题栏与卡片右上角的视图切换都留在原位，格式工具收起（撤销、重做也不显示），侧栏默认收起，侧栏开关仍可在这一次阅读里打开，回到编辑时侧栏按原设置显示。卡片顶边一条 2px 的灰色进度线表示读到哪里，字数按钮换成阅读时长。
+
+测试：`read_mode_hides_the_caret_and_keys_scroll_instead`、`reading_keys_scroll_without_moving_the_selection`、`reading_hides_the_sidebar_until_toggled`、`progress_stays_inside_the_card_corners`
+
 ### 全角符号起块 〔建议〕
 
 在行首打全角的 `》` 再打空格，等同于 `> `，起一段引用。

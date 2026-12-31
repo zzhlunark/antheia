@@ -50,10 +50,14 @@ impl CaretAnim {
         CARET_DIM + (1.0 - CARET_DIM) * wave
     }
 
-    /// 是否在呼吸（需要定时重绘）。
-    pub fn breathing(&self) -> bool {
+    /// 明暗下一次要变的时刻离现在多久：常亮保持期还剩多少，呼吸中为 0，定在常亮之后为 None。
+    pub fn next_change(&self) -> Option<std::time::Duration> {
         let idle = self.last_poke.elapsed();
-        idle >= CARET_HOLD && idle < CARET_REST && !antheia_theme::motion::reduced()
+        if idle >= CARET_REST || antheia_theme::motion::reduced() {
+            None
+        } else {
+            Some(CARET_HOLD.saturating_sub(idle))
+        }
     }
 
     /// 朝 `target` 是否还在缓动（目标变了，或上一段还没走完）。
@@ -88,5 +92,24 @@ impl CaretAnim {
             lerp(self.from.2, target.2),
         );
         (self.shown, k < 1.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn idle_for(d: Duration) -> CaretAnim {
+        CaretAnim { last_poke: Instant::now() - d, ..CaretAnim::default() }
+    }
+
+    #[test]
+    fn caret_wakes_through_hold_and_settles_after_rest() {
+        let hold = idle_for(Duration::ZERO).next_change().unwrap();
+        assert!(hold > Duration::ZERO && hold <= CARET_HOLD);
+        assert_eq!(idle_for(CARET_HOLD + Duration::from_millis(10)).next_change(), Some(Duration::ZERO));
+        let rested = idle_for(CARET_REST + Duration::from_secs(1));
+        assert_eq!(rested.next_change(), None);
+        assert_eq!(rested.alpha(), 1.0);
     }
 }
