@@ -12,7 +12,7 @@
 
 <p align="center">中文 · <a href="README.en.md">English</a></p>
 
-![Antheia 欢迎页](https://raw.githubusercontent.com/zzhlunark/antheia/main/docs/images/welcome.png)
+![antheia欢迎页](https://cdn.nodeimage.com/i/GeaWVu5EqoGNAqXnRcyhCYM1Azlgpsq4.webp)
 
 ## 主要功能
 
