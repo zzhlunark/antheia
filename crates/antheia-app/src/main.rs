@@ -54,7 +54,7 @@ fn record_auto_update_failure(error: &str) {
     let _ = std::fs::write(directory.join("update-failure.txt"), error);
 }
 
-/// 把 panic 写进 `%APPDATA%/Antheia-MD/panic.log` 再走默认钩子。
+/// 把 panic 写进应用数据目录的 `panic.log` 再走默认钩子。
 ///
 /// 只在真机出现的崩溃，无头测试复现不出来；有了这份日志，下一次崩溃会留下确切的位置与
 /// 调用栈。GUI 子系统下 stderr 没人看，落盘是唯一出口。
@@ -138,7 +138,7 @@ pub(crate) fn window_options(
     font_size: f32,
 ) -> cpui::Options {
     let mut o = cpui::Options::new("Antheia")
-        .app_id("io.github.zzhlunark.antheia-md")
+        .app_id("io.github.zzhlunark.antheia")
         .min_size(520, 360)
         .decorations(false)
         .fonts(fonts.font_set())

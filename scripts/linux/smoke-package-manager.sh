@@ -16,17 +16,17 @@ case "$package" in
     root="$stage/root"
     mkdir -p "$root"
     dpkg-deb --extract "$package" "$root"
-    application="$root/usr/bin/antheia-md"
-    desktop="$root/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
-    license="$root/usr/share/doc/antheia-md/LICENSE"
+    application="$root/usr/bin/antheia"
+    desktop="$root/usr/share/applications/io.github.zzhlunark.antheia.desktop"
+    license="$root/usr/share/doc/antheia/LICENSE"
     ;;
   *.rpm)
     root="$stage/root"
     mkdir -p "$root"
     (cd "$root" && rpm2cpio "$package" | cpio -id --quiet)
-    application="$root/usr/bin/antheia-md"
-    desktop="$root/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
-    license="$root/usr/share/licenses/antheia-md/LICENSE"
+    application="$root/usr/bin/antheia"
+    desktop="$root/usr/share/applications/io.github.zzhlunark.antheia.desktop"
+    license="$root/usr/share/licenses/antheia/LICENSE"
     ;;
   *)
     echo "只支持 .deb 或 .rpm。" >&2
@@ -37,8 +37,8 @@ esac
 test -x "$application"
 test -f "$desktop"
 test -f "$license"
-test -f "$(dirname "$license")/NOTICE" || test -f "$root/usr/share/doc/antheia-md/NOTICE"
-test -f "$root/usr/share/doc/antheia-md/THIRD-PARTY-NOTICES.html"
+test -f "$(dirname "$license")/NOTICE" || test -f "$root/usr/share/doc/antheia/NOTICE"
+test -f "$root/usr/share/doc/antheia/THIRD-PARTY-NOTICES.html"
 desktop-file-validate "$desktop"
 
 home="$stage/home"

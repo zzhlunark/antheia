@@ -174,7 +174,7 @@ checksum = "fc7eb209b1518d6bb87b283c20095f5228ecda460da70b44f0802523dea6da04"
 
 [[package]]
 name = "antheia-app"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "antheia-card",
  "antheia-engine",
@@ -201,7 +201,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-card"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "image",
  "pulldown-cmark",
@@ -210,7 +210,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-engine"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "antheia-md",
  "antheia-text",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-export"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "antheia-engine",
  "antheia-md",
@@ -235,7 +235,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-io"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -249,7 +249,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-md"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "memchr",
  "proptest",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-media"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "image",
  "resvg",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-text"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "proptest",
  "ropey",
@@ -276,7 +276,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-theme"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "toml",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-typeset"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "antheia-md",
  "winc-emoji",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "antheia-view"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "antheia-engine",
  "antheia-md",

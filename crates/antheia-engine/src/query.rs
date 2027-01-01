@@ -39,7 +39,7 @@ impl Laid {
             .iter()
             .zip(blocks)
             .flat_map(move |((_, b), i)| {
-            b.items.iter().filter_map(move |item| match item {
+                b.items.iter().filter_map(move |item| match item {
                     Item::Text {
                         x,
                         baseline,
@@ -48,17 +48,17 @@ impl Laid {
                         span: Some(span),
                         ..
                     } => Some(SpanRef {
-                    top: self.tops[i],
-                    x: *x,
-                    baseline: *baseline,
-                    size: *size,
-                    span,
-                    block: i,
-                    text,
-                }),
-                _ => None,
+                        top: self.tops[i],
+                        x: *x,
+                        baseline: *baseline,
+                        size: *size,
+                        span,
+                        block: i,
+                        text,
+                    }),
+                    _ => None,
+                })
             })
-        })
     }
 
     /// 包含原文位置 `source` 的顶层块（脚注排在最后、范围不按先后，从后往前找）。
@@ -76,7 +76,8 @@ impl Laid {
     /// 起点在 `source` 的块间空行。空行按原文位置与 y 都从小到大排好，二分查找。
     fn blank_row_at(&self, source: usize) -> Option<&crate::layout::BlankRow> {
         let rows = &self.blank_rows;
-        rows.get(rows.partition_point(|r| r.at < source)).filter(|r| r.at == source)
+        rows.get(rows.partition_point(|r| r.at < source))
+            .filter(|r| r.at == source)
     }
 
     /// 盖住内容 y 处的块间空行。
@@ -134,11 +135,11 @@ impl Laid {
             .items
             .iter()
             .find_map(|item| match item {
-            Item::Spot { rect, at: (_, at) } if *at as usize == relative => {
-                Some((rect.x, self.tops[block] + rect.y, rect.h))
-            }
-            _ => None,
-        })
+                Item::Spot { rect, at: (_, at) } if *at as usize == relative => {
+                    Some((rect.x, self.tops[block] + rect.y, rect.h))
+                }
+                _ => None,
+            })
     }
 
     /// 内容坐标 `(x, y)` 处的原文位置：落在字缝取近的一边，不在文字上取最近的行。
@@ -250,11 +251,37 @@ impl Laid {
         })
     }
 
-    /// 内容纵坐标 `y0..y1` 覆盖的块的原文范围（视口裁剪用）。
+    /// 可见文字对应的原文范围。长代码块和表格也只检查视口内的行。
     pub fn source_window(&self, y0: f32, y1: f32) -> std::ops::Range<usize> {
-        let (a, b) = (self.block_at(y0), self.block_at(y1));
-        let lo = self.ranges.get(a).map_or(0, |r| r.start);
-        let hi = self.ranges.get(b).map_or(usize::MAX, |r| r.end);
-        lo..hi
+        if self.ranges.is_empty() || y1 < 0.0 || y0 > self.height || y1 < y0 {
+            return 0..0;
+        }
+        let first = self.block_at(y0);
+        let last = self.tops.partition_point(|&top| top <= y1);
+        let mut source_start = usize::MAX;
+        let mut source_end = 0;
+        let mut visible = Vec::new();
+        for block_index in first..last {
+            let top = self.tops[block_index];
+            let block = &self.blocks[block_index].1;
+            block.visible(y0 - top, y1 - top, &mut visible);
+            for &index in &visible {
+                let Item::Text {
+                    text,
+                    span: Some(span),
+                    ..
+                } = &block.items[index as usize]
+                else {
+                    continue;
+                };
+                let Some(start) = span.source_of(text, 0) else {
+                    continue;
+                };
+                let end = span.source_of(text, span.advances.len()).unwrap_or(start);
+                source_start = source_start.min(self.ranges[block_index].start + start);
+                source_end = source_end.max(self.ranges[block_index].start + end);
+            }
+        }
+        source_start.min(source_end)..source_end
     }
 }

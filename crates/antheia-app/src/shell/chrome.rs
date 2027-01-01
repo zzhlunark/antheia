@@ -3,11 +3,15 @@
 use cpui::{Place, Ui};
 
 use super::controls::icon_button;
-use super::frame::{GRID, TITLE_BUTTON, TITLE_H, TITLE_MID};
+use super::frame::{GRID, TITLE_BUTTON, TITLE_H};
 use super::look::{hover, rgb};
+use super::tabbar::FOOT;
 use super::{Cmd, Workbench};
 /// Windows 11 窗口圆角（逻辑像素）。
 const CORNER: f32 = 8.0;
+const WINDOW_BUTTON_W: f32 = 46.0;
+const TITLE_ACTION_GAP: f32 = 2.0;
+const SIDEBAR_BUTTON_X: f32 = 10.0;
 
 /// 窗口描边的颜色与圆角：最大化时不画；失焦时淡一半；系统给窗口圆角时跟着圆。
 pub(crate) fn window_edge(ui: &Ui<'_>, t: &antheia_theme::Theme) -> Option<(cpui::Color, f32)> {
@@ -33,40 +37,96 @@ pub(crate) fn inner_corner(ui: &Ui<'_>, t: &antheia_theme::Theme) -> f32 {
 }
 
 impl Workbench {
-    /// 标题栏（浮在卡片顶边之上的一层）：侧栏开关、标签、设置、窗口按钮，全部以同一条中线
+    /// 标题栏浮在卡片顶边之上，侧栏开关、标签、主题、设置和窗口按钮以同一条中线
     /// 对齐（与标签文字同行）。阅读时同样如此，并在卡片顶边画阅读进度。
     pub(crate) fn titlebar(&mut self, ui: &mut Ui<'_>, card_x: f32) {
         let t = self.theme.clone();
         let mut run: Option<Cmd> = None;
         let maximized = ui.window_maximized();
         let (ww, _) = ui.window_size();
-        let edge = if window_edge(ui, &t).is_some() { 1.0 } else { 0.0 };
-        let tabs_x = super::frame::tabs_x(card_x) - super::tabbar::FOOT;
-        // 右侧：设置 + 一格 + 三个窗口按钮。
-        let right = TITLE_BUTTON + GRID * 2.0 + 46.0 * 3.0;
-        let avail = (ww - 2.0 * edge - tabs_x - right - GRID).max(TITLE_BUTTON * 2.0);
+        let edge = if window_edge(ui, &t).is_some() {
+            1.0
+        } else {
+            0.0
+        };
+        let tabs_x = super::frame::tabs_x(card_x) - FOOT;
+        // 右侧：明暗切换、设置 + 一格 + 三个窗口按钮。
+        let right = 2.0 * TITLE_BUTTON + TITLE_ACTION_GAP + GRID + 3.0 * WINDOW_BUTTON_W;
+        let avail = (ww - 2.0 * edge - tabs_x - right - GRID).max(0.0);
         ui.stack().w_fill().h(TITLE_H + 2.0).children(|ui| {
             // 拖动区铺满整条，按钮叠在上面；双击最大化由系统处理。
             ui.row().w_fill().h(TITLE_H).drag_window().children(|_| {});
-            ui.row().w_fill().h(TITLE_H + 2.0).items_start().children(|ui| {
-                ui.row().pl(10).pt(TITLE_MID - TITLE_BUTTON / 2.0).children(|ui| {
-                    if icon_button(ui, &t, "panel-left", &Cmd::ToggleSidebar.label_with_key(), TITLE_BUTTON, false).clicked() {
-                        run = Some(Cmd::ToggleSidebar);
-                    }
+            ui.row()
+                .w_fill()
+                .h(TITLE_H + 2.0)
+                .items_start()
+                .children(|ui| {
+                    ui.row()
+                        .pl(SIDEBAR_BUTTON_X)
+                        .h(TITLE_H)
+                        .items_center()
+                        .children(|ui| {
+                            if icon_button(
+                                ui,
+                                &t,
+                                "panel-left",
+                                &Cmd::ToggleSidebar.label_with_key(),
+                                TITLE_BUTTON,
+                                false,
+                            )
+                            .clicked()
+                            {
+                                run = Some(Cmd::ToggleSidebar);
+                            }
+                        });
+                    ui.row()
+                        .pl((tabs_x - SIDEBAR_BUTTON_X - TITLE_BUTTON).max(0.0))
+                        .items_start()
+                        .children(|ui| {
+                            self.title_tabs(ui, avail, tabs_x + edge, card_x + edge);
+                        });
+                    ui.spacer();
+                    ui.row()
+                        .h(TITLE_H)
+                        .gap(TITLE_ACTION_GAP)
+                        .pr(GRID)
+                        .items_center()
+                        .children(|ui| {
+                            let theme_icon = if self.settings.dark_theme {
+                                "sun"
+                            } else {
+                                "moon"
+                            };
+                            if icon_button(
+                                ui,
+                                &t,
+                                theme_icon,
+                                &Cmd::ToggleTheme.label_with_key(),
+                                TITLE_BUTTON,
+                                false,
+                            )
+                            .clicked()
+                            {
+                                run = Some(Cmd::ToggleTheme);
+                            }
+                            if icon_button(
+                                ui,
+                                &t,
+                                "settings",
+                                &Cmd::Settings.label_with_key(),
+                                TITLE_BUTTON,
+                                false,
+                            )
+                            .clicked()
+                            {
+                                run = Some(Cmd::Settings);
+                            }
+                        });
+                    ui.row()
+                        .h(TITLE_H)
+                        .items_center()
+                        .children(|ui| self.window_buttons(ui, maximized));
                 });
-                ui.row()
-                    .pl((tabs_x - 10.0 - TITLE_BUTTON).max(0.0))
-                    .pt(TITLE_H - 32.0)
-                    .items_start()
-                    .children(|ui| self.title_tabs(ui, avail));
-                ui.spacer();
-                ui.row().pt(TITLE_MID - TITLE_BUTTON / 2.0).pr(GRID).children(|ui| {
-                    if icon_button(ui, &t, "settings", &Cmd::Settings.label_with_key(), TITLE_BUTTON, false).clicked() {
-                        run = Some(Cmd::Settings);
-                    }
-                });
-                ui.row().children(|ui| self.window_buttons(ui, maximized));
-            });
         });
         if let Some(cmd) = run {
             cmd.run(self, ui);
@@ -101,8 +161,7 @@ impl Workbench {
             let corner = if close { inner_corner(ui, &t) } else { 0.0 };
             let (_, r) = ui
                 .row()
-                .size(46, TITLE_H)
-                .pt(2.0 * TITLE_MID - TITLE_H)
+                .size(WINDOW_BUTTON_W, TITLE_H)
                 .center()
                 .when(corner > 0.0, |c| c.rounded_tr(corner))
                 .when(snap_hot, |c| c.bg(h))
@@ -156,33 +215,20 @@ impl Workbench {
             (w - width) / 2.0,
             h - 80.0 + antheia_theme::motion::ENTER_SHIFT * (1.0 - k),
         ))
-            .w(width)
-            .px(14)
-            .py(7)
-            .rounded(super::frame::CARD_R)
-            .bg(rgb(t.surface))
-            .border(hair, rgb(t.border_strong))
-            .shadow_sm()
-            .opacity(k)
-            .children(|ui| {
+        .w(width)
+        .px(14)
+        .py(7)
+        .rounded(super::frame::CARD_R)
+        .bg(rgb(t.surface))
+        .border(hair, rgb(t.border_strong))
+        .shadow_sm()
+        .opacity(k)
+        .children(|ui| {
             ui.text(&msg)
                 .text_size(13)
                 .text_color(rgb(t.text))
                 .text_align(cpui::Align::Center)
                 .w_fill();
-            });
-    }
-
-    /// 把第 `from` 个标签挪到第 `to` 个的位置。
-    pub(crate) fn move_tab(&mut self, from: usize, to: usize) {
-        if from == to || from >= self.tabs.len() || to >= self.tabs.len() {
-            return;
-        }
-        let active = self.tabs[self.active].id;
-        let tab = self.tabs.remove(from);
-        self.tabs.insert(to, tab);
-        if let Some(active) = self.tabs.iter().position(|t| t.id == active) {
-            self.activate_tab(active);
-        }
+        });
     }
 }

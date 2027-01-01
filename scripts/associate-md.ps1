@@ -5,16 +5,16 @@
 # ## Windows 的限制（诚实版）
 #
 # 「默认应用」由 UserChoice 哈希保护，任何脚本都不能改写它（防劫持）。
-# 但本机常见形态是：UserChoice 的 ProgId = `Applications\antheia-md.exe`
+# 但本机常见形态是：UserChoice 的 ProgId = `Applications\antheia.exe`
 # （当初在「打开方式」里按文件名关联时 Windows 记下的）。这种形态下
 # **改这个 ProgID 的打开命令就等于换了默认应用** —— 不碰 UserChoice，
 # 双击立即指向新 exe。脚本会更新本应用的各个 ProgID，并刷新文档图标。
 #
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/associate-md.ps1
-#   powershell ... -Exe "D:\某处\antheia-md.exe"   # 不装到稳定目录，直接关联该路径
+#   powershell ... -Exe "D:\某处\antheia.exe"   # 不装到稳定目录，直接关联该路径
 #
-# 卸载：删 HKCU:\Software\Classes\Applications\antheia-md.exe 与
+# 卸载：删 HKCU:\Software\Classes\Applications\antheia.exe 与
 # HKCU:\Software\Classes\Antheia.MD、Antheia.Markdown，再删安装目录。
 
 param(
@@ -28,15 +28,15 @@ $classes = "HKCU:\Software\Classes"
 # ── 1. 定位 exe 和文档图标───────────────────────────────────
 $docIconSource = Join-Path $PSScriptRoot "installer/assets/markdown-doc.ico"
 if (-not $Exe) {
-    $built = Join-Path $PSScriptRoot "..\target\release\antheia-md.exe"
+    $built = Join-Path $PSScriptRoot "..\target\release\antheia.exe"
     if (-not (Test-Path $built)) {
         Write-Host "找不到构建产物：$built" -ForegroundColor Red
         Write-Host "先 cargo build -p antheia-app --release，或用 -Exe 指定。"
         exit 1
     }
-    $installDir = Join-Path $env:LOCALAPPDATA "Programs\Antheia-MD"
+    $installDir = Join-Path $env:LOCALAPPDATA "Programs\Antheia"
     New-Item -ItemType Directory -Path $installDir -Force | Out-Null
-    $Exe = Join-Path $installDir "antheia-md.exe"
+    $Exe = Join-Path $installDir "antheia.exe"
     Copy-Item $built $Exe -Force
     Copy-Item -LiteralPath $docIconSource -Destination (Join-Path $installDir "markdown-doc.ico") -Force
     Write-Host "已安装到稳定目录：$Exe" -ForegroundColor Green
@@ -57,7 +57,7 @@ $choice = Get-ItemProperty `
 $progIdOfChoice = $choice.ProgId
 
 # ── 3. 同步应用入口与当前、旧版命名 ProgID ───────────────────
-$progIds = @("Applications\antheia-md.exe", "Antheia.MD", "Antheia.Markdown")
+$progIds = @("Applications\antheia.exe", "Applications\antheia-md.exe", "Antheia.MD", "Antheia.Markdown")
 $docIcon = Join-Path (Split-Path $Exe -Parent) "markdown-doc.ico"
 foreach ($progId in $progIds) {
     $root = New-Item -Path "$classes\$progId" -Force
@@ -68,9 +68,11 @@ foreach ($progId in $progIds) {
     $icon = New-Item -Path "$classes\$progId\DefaultIcon" -Force
     New-ItemProperty -Path $icon.PSPath -Name "(Default)" -Value "$docIcon,0" -PropertyType String -Force | Out-Null
 }
-New-ItemProperty -Path "$classes\Applications\antheia-md.exe" -Name "FriendlyAppName" -Value "Antheia" -PropertyType String -Force | Out-Null
-$supported = New-Item -Path "$classes\Applications\antheia-md.exe\SupportedTypes" -Force
-New-ItemProperty -Path $supported.PSPath -Name ".md" -Value "" -PropertyType String -Force | Out-Null
+foreach ($application in @("Applications\antheia.exe", "Applications\antheia-md.exe")) {
+    New-ItemProperty -Path "$classes\$application" -Name "FriendlyAppName" -Value "Antheia" -PropertyType String -Force | Out-Null
+    $supported = New-Item -Path "$classes\$application\SupportedTypes" -Force
+    New-ItemProperty -Path $supported.PSPath -Name ".md" -Value "" -PropertyType String -Force | Out-Null
+}
 $owl = "$classes\.md\OpenWithProgids"
 New-Item -Path $owl -Force | Out-Null
 foreach ($progId in @("Antheia.MD", "Antheia.Markdown")) {

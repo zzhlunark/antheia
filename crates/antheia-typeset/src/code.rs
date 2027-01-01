@@ -69,10 +69,10 @@ impl Cx<'_, '_> {
         let rect = Rect::new(x, y, width, height);
         out.insert(
             bg_at,
-            Item::Fill {
+            Item::Background {
                 rect,
                 color: self.colors.code_block,
-                radius: 6.0,
+                radii: [6.0; 4],
             },
         );
         // 右上角标出语言，字号比代码小一级、颜色淡，不抢内容。
@@ -297,10 +297,10 @@ impl Cx<'_, '_> {
                 {
                     out.insert(
                         at,
-                        Item::Fill {
-                        rect: Rect::new(-8.0, start, width + 16.0, top + h - start),
-                        color: self.colors.code_block,
-                        radius: 6.0,
+                        Item::Background {
+                            rect: Rect::new(-8.0, start, width + 16.0, top + h - start),
+                            color: self.colors.code_block,
+                            radii: [6.0; 4],
                         },
                     );
                     fence = None;
@@ -331,10 +331,10 @@ impl Cx<'_, '_> {
         if let Some((_, start, at)) = fence {
             out.insert(
                 at,
-                Item::Fill {
+                Item::Background {
                     rect: Rect::new(-8.0, start, width + 16.0, top - start),
                     color: self.colors.code_block,
-                    radius: 6.0,
+                    radii: [6.0; 4],
                 },
             );
         }

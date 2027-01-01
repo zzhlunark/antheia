@@ -86,6 +86,36 @@ mod auto_update_setting_tests {
     }
 }
 
+#[cfg(test)]
+mod data_directory_tests {
+    use super::migrate_data_dir;
+
+    #[test]
+    fn legacy_data_directory_is_moved_to_the_new_name() {
+        let root = std::env::temp_dir().join(format!(
+            "antheia-data-migration-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let legacy = root.join("Antheia-MD");
+        let current = root.join("Antheia");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("settings.json"), "{}").unwrap();
+
+        assert_eq!(migrate_data_dir(current.clone(), legacy.clone()), current);
+        assert_eq!(
+            std::fs::read_to_string(current.join("settings.json")).unwrap(),
+            "{}"
+        );
+        assert!(!legacy.exists());
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
 #[test]
 fn highlight_preset_defaults_to_gray_and_round_trips() {
     use antheia_theme::HighlightPreset;

@@ -9,10 +9,19 @@ mod finish;
 
 /// 解析 `text`。
 pub fn parse(text: &str) -> Markdown {
+    parse_with_highlights(text, None)
+}
+
+/// 解析时按需记录实际用作定界符的等号。普通解析不保留这些范围。
+pub(super) fn parse_with_highlights<'a>(
+    text: &'a str,
+    highlights: Option<&'a mut Vec<mark::Pair>>,
+) -> Markdown {
     let options = options();
     let mut builder = Builder {
         attr_ok: false,
         source: text,
+        highlights,
         ..Builder::default()
     };
     // `\(…\)`、`\[…\]` 和公式环境换成等长的 `$$` 后解析，位置仍按原文；pandoc 表格换成等长空白，
@@ -97,6 +106,8 @@ pub(crate) enum Container {
 pub(crate) struct Builder<'s> {
     /// 原文。
     pub(crate) source: &'s str,
+    /// 格式切换或露出原文时，收集高亮标记在原文中的位置。
+    pub(super) highlights: Option<&'s mut Vec<mark::Pair>>,
     /// 上一个事件是链接、图片或行内代码的结尾：紧跟的 pandoc 属性 `{.class}`、`{=html}` 不显示。
     pub(crate) attr_ok: bool,
     /// 当前事件在原文中的范围（`start..end`），以及在其中已经对照到哪里（见 [`locate`]）。

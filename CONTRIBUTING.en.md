@@ -20,9 +20,9 @@ cd antheia
 cargo build -p antheia-app --release
 ```
 
-The program ends up in `target/release/antheia-md.exe`. Release builds use full link-time optimization, so the first one takes a while.
+The program ends up in `target/release/antheia.exe`. Release builds use full link-time optimization, so the first one takes a while.
 
-On macOS, install Xcode Command Line Tools and use the same Cargo command. The binary ends up in `target/release/antheia-md`. See the [release guide](docs/RELEASE.en.md) for the Universal app bundle and DMG command.
+On macOS, install Xcode Command Line Tools and use the same Cargo command. The binary ends up in `target/release/antheia`. See the [release guide](docs/RELEASE.en.md) for the Universal app bundle and DMG command.
 
 Apart from antheia-app and antheia-view, no crate depends on a window, so they build and test on any platform. On Linux or macOS, `bash scripts/check-windows.sh` checks that the Windows target still compiles.
 

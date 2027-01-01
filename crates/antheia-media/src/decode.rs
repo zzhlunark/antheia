@@ -39,6 +39,44 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<Decoded, String> {
     })
 }
 
+/// Read dimensions with the same maximum raster dimensions as [`decode_bytes`].
+pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32, u32), String> {
+    if looks_like_svg(bytes) {
+        let svg = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+        let fonts = resvg::usvg::FontdbResolver::system();
+        let options = resvg::usvg::Options::default();
+        let resolvers = resvg::usvg::Resolvers {
+            image_href: Default::default(),
+            font: &fonts,
+        };
+        let tree = resvg::usvg::Tree::from_str(svg, &options, &resolvers)
+            .map_err(|error| error.to_string())?;
+        let size = tree.size();
+        let density = 2.0f32
+            .min(MAX_SIDE as f32 / size.width())
+            .min(MAX_SIDE as f32 / size.height());
+        return Ok((
+            (size.width() * density).ceil().max(1.0) as u32,
+            (size.height() * density).ceil().max(1.0) as u32,
+            density.round().max(1.0) as u32,
+        ));
+    }
+    let reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| error.to_string())?;
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| error.to_string())?;
+    let scale = 1.0f32
+        .min(MAX_SIDE as f32 / width.max(1) as f32)
+        .min(MAX_SIDE as f32 / height.max(1) as f32);
+    Ok((
+        (width as f32 * scale).round().max(1.0) as u32,
+        (height as f32 * scale).round().max(1.0) as u32,
+        1,
+    ))
+}
+
 fn looks_like_svg(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(512)];
     let head = head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head);

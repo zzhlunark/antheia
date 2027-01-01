@@ -1,7 +1,5 @@
 //! 设置面板：左侧分类，右侧开关、分段选择与下拉框。模态，遮罩外点击或 Esc 关闭。
-//! 「快捷键」「关于」两页和字体选择在 `settings_keys`、`settings_about`。
 
-use antheia_theme::HighlightPreset;
 use cpui::{Place, Ui};
 
 use super::Workbench;
@@ -172,18 +170,18 @@ impl Workbench {
                 .center()
                 .bg(rgba(t.scrim).alpha(rgba(t.scrim).a * k))
                 .children_with_response(|ui| {
-            let (_, card) = ui
-                .row()
+                    let (_, card) = ui
+                        .row()
                         .size(cw, ch)
-                .rounded(12)
-                .overflow_hidden()
-                .bg(rgb(t.bg))
-                .border(hair, rgb(t.border_strong))
-                .shadow_lg()
-                .opacity(k)
-                .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - k))
-                .items_stretch()
-                .children_with_response(|ui| {
+                        .rounded(12)
+                        .overflow_hidden()
+                        .bg(rgb(t.bg))
+                        .border(hair, rgb(t.border_strong))
+                        .shadow_lg()
+                        .opacity(k)
+                        .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - k))
+                        .items_stretch()
+                        .children_with_response(|ui| {
                             ui.column()
                                 .w(160)
                                 .h_fill()
@@ -191,36 +189,36 @@ impl Workbench {
                                 .p(10)
                                 .bg(rgb(t.surface))
                                 .children(|ui| {
-                        ui.row().px(10).pt(4).pb(10).children(|ui| {
-                            ui.text("设置").text_size(15).text_color(rgb(t.text));
-                        });
-                        for (i, &(name, ic)) in TABS.iter().enumerate() {
-                            let on = tab == i;
-                            let (h, sel) = (hover(&t), selected_bg(&t));
+                                    ui.row().px(10).pt(4).pb(10).children(|ui| {
+                                        ui.text("设置").text_size(15).text_color(rgb(t.text));
+                                    });
+                                    for (i, &(name, ic)) in TABS.iter().enumerate() {
+                                        let on = tab == i;
+                                        let (h, sel) = (hover(&t), selected_bg(&t));
                                         let color =
                                             if on { rgb(t.accent) } else { rgb(t.text_muted) };
-                            let (_, r) = ui
-                                .row()
-                                .w_fill()
-                                .gap(8)
-                                .px(10)
-                                .py(6)
-                                .rounded(6)
-                                .items_center()
-                                .when(on, |c| c.bg(sel))
-                                .hover(move |s| if on { s } else { s.bg(h) })
-                                .children_with_response(|ui| {
-                                    ui.glyph(icon(ic), 14.0, color);
-                                    ui.text(name).text_size(13).text_color(color);
+                                        let (_, r) = ui
+                                            .row()
+                                            .w_fill()
+                                            .gap(8)
+                                            .px(10)
+                                            .py(6)
+                                            .rounded(6)
+                                            .items_center()
+                                            .when(on, |c| c.bg(sel))
+                                            .hover(move |s| if on { s } else { s.bg(h) })
+                                            .children_with_response(|ui| {
+                                                ui.glyph(icon(ic), 14.0, color);
+                                                ui.text(name).text_size(13).text_color(color);
+                                            });
+                                        if r.clicked() {
+                                            tab = i;
+                                        }
+                                    }
                                 });
-                            if r.clicked() {
-                                tab = i;
-                            }
-                        }
-                    });
-                    super::look::vline(ui, rgb(t.border), None);
-                    // 换页：新页淡入并轻轻上移。
-                    let p = super::controls::appear(ui, ("settings-page", tab));
+                            super::look::vline(ui, rgb(t.border), None);
+                            // 换页：新页淡入并轻轻上移。
+                            let p = super::controls::appear(ui, ("settings-page", tab));
                             // 限宽：内容的最小宽度不能把滚动区撑出卡片，右侧控件才不会被裁掉。
                             ui.scroll()
                                 .fill()
@@ -234,9 +232,9 @@ impl Workbench {
                                         .opacity(p)
                                         .offset(0, antheia_theme::motion::ENTER_SHIFT * (1.0 - p))
                                         .children(|ui| self.settings_page(ui, tab, &mut acts));
-                    });
-                });
-            on_card = card.hovered();
+                                });
+                        });
+                    on_card = card.hovered();
                 })
                 .1
         });
@@ -286,7 +284,8 @@ impl Workbench {
                     let docs = crate::platform::documents_dir();
                     let dir = super::save_dir::new_file_dir(&self.settings.new_file_dir, &docs);
                     let custom = !self.settings.new_file_dir.trim().is_empty();
-                    row(ui, &t, "新文件位置", &antheia_io::display_path(&dir), |ui| {
+                    let path = antheia_io::display_path(&dir);
+                    row(ui, &t, "新文件位置", &path, |ui| {
                         if custom && ui.button("默认").outline().small().clicked() {
                             acts.push(Act::ResetNewFileDir);
                         }
@@ -337,10 +336,12 @@ impl Workbench {
             2 => {
                 group(ui, &t, "主题", |ui| self.toggles(ui, LOOKS, acts));
                 group(ui, &t, "正文高亮", |ui| {
-                    let current = self.settings.highlight();
-                    if let Some(preset) = segmented(ui, &t, &HighlightPreset::ALL, current)
-                        && preset != current
-                    {
+                    if let Some(preset) = super::settings_highlight::picker(
+                        ui,
+                        &t,
+                        self.settings.highlight(),
+                        self.settings_page_w,
+                    ) {
                         self.settings.highlight_preset = preset.key().into();
                         acts.push(Act::Changed);
                     }
@@ -419,7 +420,8 @@ impl Workbench {
         // 正文宽度：拖动时实时生效，编辑、分栏、阅读都用它。
         let before = self.settings.body_width.clamp(0.5, 1.0);
         let mut width = before;
-        row(ui, &t, "正文宽度", "左端为经典版心，右端铺满窗口", |ui| {
+        let hint = "左端为经典版心，右端铺满窗口";
+        row(ui, &t, "正文宽度", hint, |ui| {
             ui.text(format_args!("{:.0}%", width * 100.0))
                 .text_size(12)
                 .text_color(rgb(t.text_faint));
@@ -451,7 +453,6 @@ impl Workbench {
     }
 }
 
-/// 组与组之间的间距。
 const GROUP_GAP: f32 = 22.0;
 
 /// 一组设置：组首一行小标题，组内各行只靠间距分开，组与组之间留更大的间距。

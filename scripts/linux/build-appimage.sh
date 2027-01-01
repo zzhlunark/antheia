@@ -35,26 +35,26 @@ PY
 cargo build --locked --release -p antheia-app --target "$target" \
   2>&1 | tee "$log_dir/build-appimage-$target.log"
 
-name="Antheia-MD-$version-linux-x86_64"
+name="Antheia-$version-linux-x86_64"
 appdir="$stage/$name.AppDir"
 mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" \
-  "$appdir/usr/share/icons/hicolor/256x256/apps" "$appdir/usr/share/doc/antheia-md"
-install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$appdir/usr/share/doc/antheia-md/"
-install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia-md" "$appdir/usr/bin/antheia-md"
-install -m 644 scripts/linux/antheia-md.desktop "$appdir/io.github.zzhlunark.antheia-md.desktop"
-sed 's/^Exec=.*/Exec=AppRun %F/' scripts/linux/antheia-md.desktop \
-  > "$appdir/io.github.zzhlunark.antheia-md.desktop"
-install -m 644 scripts/linux/antheia-md.desktop "$appdir/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
-install -m 644 crates/antheia-app/assets/logo.png "$appdir/io.github.zzhlunark.antheia-md.png"
-install -m 644 crates/antheia-app/assets/logo.png "$appdir/usr/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png"
+  "$appdir/usr/share/icons/hicolor/256x256/apps" "$appdir/usr/share/doc/antheia"
+install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$appdir/usr/share/doc/antheia/"
+install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia" "$appdir/usr/bin/antheia"
+install -m 644 scripts/linux/antheia.desktop "$appdir/io.github.zzhlunark.antheia.desktop"
+sed 's/^Exec=.*/Exec=AppRun %F/' scripts/linux/antheia.desktop \
+  > "$appdir/io.github.zzhlunark.antheia.desktop"
+install -m 644 scripts/linux/antheia.desktop "$appdir/usr/share/applications/io.github.zzhlunark.antheia.desktop"
+install -m 644 crates/antheia-app/assets/logo.png "$appdir/io.github.zzhlunark.antheia.png"
+install -m 644 crates/antheia-app/assets/logo.png "$appdir/usr/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia.png"
 cat > "$appdir/AppRun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-exec "$here/usr/bin/antheia-md" "$@"
+exec "$here/usr/bin/antheia" "$@"
 EOF
 chmod 755 "$appdir/AppRun"
-desktop-file-validate "$appdir/io.github.zzhlunark.antheia-md.desktop"
+desktop-file-validate "$appdir/io.github.zzhlunark.antheia.desktop"
 
 tool="${APPIMAGETOOL:-}"
 if [[ -z "$tool" ]]; then

@@ -17,6 +17,13 @@ pub(crate) fn data_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+        .join("Library/Application Support/Antheia")
+}
+
+pub(crate) fn legacy_data_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
         .join("Library/Application Support/Antheia-MD")
 }
 

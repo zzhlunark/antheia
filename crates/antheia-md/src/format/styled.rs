@@ -56,7 +56,7 @@ fn tokens(flag: u16) -> &'static [(&'static str, &'static str)] {
     }
 }
 
-fn inlines<'a>(blocks: &'a [Block], out: &mut Vec<&'a Inline>) {
+pub(super) fn inlines<'a>(blocks: &'a [Block], out: &mut Vec<&'a Inline>) {
     for b in blocks {
         match b {
             Block::Paragraph(i) | Block::Heading(_, i) => out.push(i),

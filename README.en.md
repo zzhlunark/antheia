@@ -42,16 +42,16 @@
 
 Grab a build from [Releases](https://github.com/zzhlunark/antheia/releases):
 
-- `Antheia-MD-setup-<version>.exe` installs the Windows app and can associate `.md` files.
-- `antheia-md.exe` is the Windows portable app you can run from any folder.
-- `Antheia-MD-<version>-macos-universal.dmg` is the macOS universal test build. Open it and drag the app into Applications. A ZIP app bundle is also available.
-- `Antheia-MD-<version>-linux-x86_64.tar.gz` is the native Linux x86_64 glibc package. AppImage, Debian/Ubuntu `.deb`, and `.rpm` packages for systems with glibc 2.39 or newer are also available.
+- `Antheia-setup-<version>.exe` installs the Windows app and can associate `.md` files.
+- `antheia.exe` is the Windows portable app you can run from any folder.
+- `Antheia-<version>-macos-universal.dmg` is the macOS universal test build. Open it and drag the app into Applications. A ZIP app bundle is also available.
+- `Antheia-<version>-linux-x86_64.tar.gz` is the native Linux x86_64 glibc package. AppImage, Debian/Ubuntu `.deb`, and `.rpm` packages for systems with glibc 2.39 or newer are also available.
 
 Linux ARM64 (aarch64) builds provide tar.gz and Debian/Ubuntu `.deb` packages with `linux-aarch64` in their names. They will be included in release assets starting with the next version.
 
 The macOS bundle includes Intel and Apple Silicon architectures. Basic editing has been verified in an Intel macOS virtual machine. Apple Silicon still needs hardware testing. The bundle is unnotarized, so macOS may show a security prompt when opening it for the first time.
 
-Silent updates are enabled by default on Windows. Update macOS by downloading a new bundle. Settings and recovery data live in `%APPDATA%\Antheia-MD` on Windows and `~/Library/Application Support/Antheia-MD` on macOS.
+Windows checks for stable releases and stages them in the background by default. Choosing Check for Updates downloads with a visible progress bar, then installs and restarts automatically. The portable build replaces its executable and starts the new version. Update macOS by downloading a new bundle. Settings and recovery data live in `%APPDATA%\Antheia` on Windows and `~/Library/Application Support/Antheia` on macOS. The old `Antheia-MD` data directory is migrated on first launch.
 
 Linux packages require system graphics libraries, Fontconfig, fonts and glibc 2.35 or newer. RPM packages require glibc 2.39 or newer. When FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`. Clipboard access works in X11 sessions and through XWayland in Wayland sessions. GitHub Releases do not upload LICENSE, NOTICE or THIRD-PARTY-NOTICES.html as separate assets. The package contents retain these files, and the About page can open the embedded materials offline.
 

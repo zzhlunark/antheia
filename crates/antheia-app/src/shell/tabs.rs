@@ -232,7 +232,7 @@ impl Workbench {
         };
         let result = if same_file {
             antheia_io::write_atomic_encoded_if_unchanged(path, &text, encoding, &tab.base, tab.eol)
-            .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())
         } else {
             antheia_io::write_atomic_encoded(path, &text, encoding)
                 .map_err(|error| error.to_string())
@@ -306,20 +306,20 @@ impl Workbench {
                 let Some(i) = w.tabs.iter().position(|t| t.id == id) else {
                     return;
                 };
-            match choice {
-                Choice::Button(0) => {
-                    if let Some(path) = w.tabs[i].editor.path.clone() {
-                        if w.write_tab(i, &path) {
-                            w.remove_tab(i);
+                match choice {
+                    Choice::Button(0) => {
+                        if let Some(path) = w.tabs[i].editor.path.clone() {
+                            if w.write_tab(i, &path) {
+                                w.remove_tab(i);
+                            }
+                        } else {
+                            w.activate_tab(i);
+                            w.toast("未命名的文档请先另存为");
                         }
-                    } else {
-                        w.activate_tab(i);
-                        w.toast("未命名的文档请先另存为");
                     }
+                    Choice::Button(_) => w.remove_tab(i),
+                    Choice::Cancel => {}
                 }
-                Choice::Button(_) => w.remove_tab(i),
-                Choice::Cancel => {}
-            }
             },
         );
         self.ask(c);
@@ -343,6 +343,22 @@ impl Workbench {
         self.activate_tab(active);
     }
 
+    /// 按稳定 ID 移动标签，保留活动编辑器和分栏预览的状态。
+    pub(crate) fn reorder_tab(&mut self, id: u64, to: usize) {
+        let Some(from) = self.tabs.iter().position(|tab| tab.id == id) else {
+            return;
+        };
+        if from == to || to >= self.tabs.len() {
+            return;
+        }
+        if from < to {
+            self.tabs[from..=to].rotate_left(1);
+        } else {
+            self.tabs[to..=from].rotate_right(1);
+        }
+        self.active = super::tabbar::index_after_move(self.active, from, to);
+    }
+
     /// 关窗前：有未保存的标签就问一次。返回是否允许直接关闭。
     pub(crate) fn request_close_window(&mut self) -> bool {
         let dirty: Vec<usize> = (0..self.tabs.len())
@@ -361,45 +377,48 @@ impl Workbench {
             "关闭后改动会丢失。",
             &["全部保存", "不保存"],
             move |w, choice, _| match choice {
-            Choice::Button(0) => {
-                for i in 0..w.tabs.len() {
-                    if w.tabs[i].editor.dirty()
-                        && let Some(path) = w.tabs[i].editor.path.clone()
-                    {
-                        w.write_tab(i, &path);
+                Choice::Button(0) => {
+                    for i in 0..w.tabs.len() {
+                        if w.tabs[i].editor.dirty()
+                            && let Some(path) = w.tabs[i].editor.path.clone()
+                        {
+                            w.write_tab(i, &path);
+                        }
                     }
-                }
-                if w.tabs.iter().all(|t| !t.editor.dirty()) {
-                    w.save_settings();
-                    crate::history::flush();
-                    #[cfg(windows)]
+                    if w.tabs.iter().all(|t| !t.editor.dirty()) {
+                        w.save_settings();
+                        crate::history::flush();
+                        #[cfg(windows)]
                         {
                             w.closing = w.start_staged_update();
                         }
-                    #[cfg(not(windows))]
+                        #[cfg(not(windows))]
                         {
                             w.closing = true;
                         }
-                } else {
-                    w.toast("未命名的文档请先另存为");
+                    } else {
+                        w.toast("未命名的文档请先另存为");
+                    }
                 }
-            }
-            Choice::Button(_) => {
-                for t in &mut w.tabs {
-                    super::recovery::clear_recovery_slot(t);
-                }
-                w.save_settings();
-                crate::history::flush();
-                #[cfg(windows)]
+                Choice::Button(_) => {
+                    for t in &mut w.tabs {
+                        super::recovery::clear_recovery_slot(t);
+                    }
+                    w.save_settings();
+                    crate::history::flush();
+                    #[cfg(windows)]
                     {
                         w.closing = w.start_staged_update();
                     }
-                #[cfg(not(windows))]
+                    #[cfg(not(windows))]
                     {
                         w.closing = true;
                     }
-            }
-            Choice::Cancel => {}
+                }
+                Choice::Cancel => {
+                    #[cfg(windows)]
+                    w.update_restart_cancelled();
+                }
             },
         );
         self.ask(c);

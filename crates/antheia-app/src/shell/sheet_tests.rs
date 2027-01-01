@@ -41,6 +41,10 @@ fn 关掉时记住导出图片的选择() {
 #[test]
 fn 导出图片在命令面板里() {
     assert!(Cmd::ALL.contains(&Cmd::ExportImage));
-    assert!(Cmd::ALL.contains(&Cmd::CopyImage));
+    assert!(
+        !Cmd::ALL
+            .iter()
+            .any(|&cmd| super::keymap::id(cmd) == "CopyImage")
+    );
     assert_eq!(Cmd::ExportImage.info().0, "导出为图片…");
 }

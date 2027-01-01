@@ -93,10 +93,10 @@ impl Cx<'_, '_> {
                     m.ascent + m.descent + pad * 2.0,
                 );
                 // 底色画在这一段的文字下面。
-                let fill = Item::Fill {
+                let fill = Item::Background {
                     rect,
                     color: self.colors.code_inline,
-                    radius: 4.0,
+                    radii: [4.0; 4],
                 };
                 out.insert(group, fill);
             }
@@ -111,10 +111,10 @@ impl Cx<'_, '_> {
                 );
                 out.insert(
                     group,
-                    Item::Fill {
+                    Item::Background {
                         rect,
                         color: self.colors.highlight,
-                        radius: 2.0,
+                        radii: [2.0; 4],
                     },
                 );
             }

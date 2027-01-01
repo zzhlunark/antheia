@@ -23,8 +23,8 @@ if [[ -n "$output_dir" ]]; then
         cp "$stage/$artifact" "$output_dir/$artifact"
       fi
     done
-    if [[ -f "$stage/home with spaces/.local/share/applications/io.github.zzhlunark.antheia-md.desktop" ]]; then
-      cp "$stage/home with spaces/.local/share/applications/io.github.zzhlunark.antheia-md.desktop" \
+    if [[ -f "$stage/home with spaces/.local/share/applications/io.github.zzhlunark.antheia.desktop" ]]; then
+      cp "$stage/home with spaces/.local/share/applications/io.github.zzhlunark.antheia.desktop" \
         "$output_dir/installed.desktop"
     fi
     rm -rf "$stage"
@@ -36,25 +36,25 @@ else
 fi
 tar -C "$stage" -xzf "$1"
 package_dir=$(find "$stage" -mindepth 1 -maxdepth 1 -type d -print -quit)
-test -x "$package_dir/antheia-md"
+test -x "$package_dir/antheia"
 for document in LICENSE NOTICE THIRD-PARTY-NOTICES.html; do
   test -f "$package_dir/$document"
 done
-desktop-file-validate "$package_dir/io.github.zzhlunark.antheia-md.desktop"
+desktop-file-validate "$package_dir/io.github.zzhlunark.antheia.desktop"
 
 home="$stage/home with spaces"
 mkdir -p "$home"
 HOME="$home" XDG_DATA_HOME="$home/.local/share" \
   bash "$package_dir/install.sh"
-installed_binary="$home/.local/share/antheia-md/antheia-md"
-desktop_file="$home/.local/share/applications/io.github.zzhlunark.antheia-md.desktop"
+installed_binary="$home/.local/share/antheia/antheia"
+desktop_file="$home/.local/share/applications/io.github.zzhlunark.antheia.desktop"
 test -x "$installed_binary"
-cmp "$package_dir/README.txt" "$home/.local/share/antheia-md/README.txt"
+cmp "$package_dir/README.txt" "$home/.local/share/antheia/README.txt"
 for document in LICENSE NOTICE THIRD-PARTY-NOTICES.html; do
-  cmp "$package_dir/$document" "$home/.local/share/antheia-md/$document"
+  cmp "$package_dir/$document" "$home/.local/share/antheia/$document"
 done
 grep -Fq "Exec=\"$installed_binary\" %F" "$desktop_file"
-test -f "$home/.local/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png"
+test -f "$home/.local/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia.png"
 
 fixture_source="$repo_dir/tests/fixtures/blocks-smoke.md"
 fixture="$stage/editor-smoke.md"

@@ -2,8 +2,8 @@
 ; ─────────────────────────────────────────────────────────────
 ; 设计要点（见 docs/RELEASE.md）：
 ; 1. 单文件 exe 主线 —— 安装 = 复制一个 exe + 两个图标，没有运行时依赖
-; 2. 按用户装（privilegesrequired=lowest）→ %LOCALAPPDATA%\Programs\Antheia-MD
-;    与绿色版解压路径一致，老用户升级不换位置
+; 2. 按用户装（privilegesrequired=lowest）→ %LOCALAPPDATA%\Programs\Antheia；
+;    使用新的正式名称目录，用户数据由程序首次启动时从旧目录迁移
 ; 3. 文件关联走 ProgID + OpenWithProgids，**不碰 UserChoice 哈希**
 ;    （Windows 对默认应用的保护，改了会被系统拒绝并回弹）
 ; 4. 应用图标（exe 内嵌）与 .md 文档图标（单独 ico）是两个文件 ——
@@ -12,9 +12,9 @@
 
 #define MyAppName "Antheia"
 ; 与 Cargo.toml 的 workspace.version 同步（见 docs/RELEASE.md）
-#define MyAppVersion "0.3.1"
+#define MyAppVersion "0.4.0"
 #define MyAppPublisher "zzhlunark"
-#define MyAppExeName "antheia-md.exe"
+#define MyAppExeName "antheia.exe"
 #define MyAppProgId "Antheia.MD"
 #define PreviousAppProgId "Antheia.Markdown"
 
@@ -23,8 +23,9 @@ AppId={{0B7F1D2A-6A6C-4E23-BD52-C401B67E8A31}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\Antheia-MD
+DefaultDirName={autopf}\Antheia
 DefaultGroupName={#MyAppName}
+UsePreviousAppDir=no
 ; 按用户装：不需要管理员，与 %LOCALAPPDATA% 布局一致
 PrivilegesRequired=lowest
 ; 关联变更在安装/卸载时生效
@@ -32,16 +33,16 @@ ChangesAssociations=yes
 SetupIconFile=assets\antheia-app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=output
-OutputBaseFilename=Antheia-MD-setup-{#MyAppVersion}
+OutputBaseFilename=Antheia-setup-{#MyAppVersion}
 ; LZMA2 最大压缩 + 固实：50MB exe → ~13MB
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; 卸载时保留用户数据（settings.json / 恢复快照在 %APPDATA%\Antheia-MD）
+; 卸载时保留用户数据（settings.json / 恢复快照在 %APPDATA%\Antheia）
 UninstallFilesDir={app}
 
 [Files]
-Source: "..\..\target\release\antheia-md.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\release\antheia.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "assets\markdown-doc.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; 许可与第三方声明放在 exe 旁边，「关于」页的「第三方声明」打开它
 Source: "..\..\THIRD-PARTY-NOTICES.html"; DestDir: "{app}"; Flags: ignoreversion
@@ -49,15 +50,15 @@ Source: "..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia-md"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia-md"; Tasks: desktopicon
+Name: "{userprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; IconIndex: 0; AppUserModelID: "io.github.zzhlunark.antheia"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
 Name: "associate"; Description: "将 .md 文件关联到 Antheia（推荐）"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Registry]
-; 文件关联若选择 Applications\antheia-md.exe，资源管理器会从该项读取 .md 图标。
+; 文件关联若选择 Applications\antheia.exe，资源管理器会从该项读取 .md 图标。
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\markdown-doc.ico,0"
 Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
@@ -85,7 +86,7 @@ Root: HKCU; Subkey: "Software\Classes\.md"; ValueType: string; ValueName: ""; Va
 Filename: "{app}\{#MyAppExeName}"; Description: "启动 {#MyAppName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; 无 —— 用户数据（%APPDATA%\Antheia-MD）保留，不静默删
+; 无 —— 用户数据（%APPDATA%\Antheia）保留，不静默删
 
 [InstallDelete]
 ; 在创建新版快捷方式之前，清理旧版安装器生成的开始菜单和桌面快捷方式。

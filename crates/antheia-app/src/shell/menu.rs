@@ -9,8 +9,8 @@ use cpui::{Place, Ui};
 use super::Workbench;
 use super::commands::Cmd::{self, *};
 use super::file_ops::FileAct;
-use super::menu_file::{PathAct, PathItem};
 use super::look::{hover, icon, rgb};
+use super::menu_file::{PathAct, PathItem};
 
 const ROW_H: f32 = 26.0;
 const SEP_H: f32 = 9.0;
@@ -46,9 +46,14 @@ const INSERT: &[Cmd] = &[
     InsertMath,
     HorizontalRule,
 ];
-const SHARE: &[Cmd] = &[ExportImage, CopyImage];
+const SHARE: &[Cmd] = &[ExportImage];
 /// 分享菜单：图片在前，导出 HTML / PDF 在后（原标题栏的导出按钮都收在这里）。
-const SHARE_ROWS: &[Row] = &[Row::Cmd(ExportImage), Row::Cmd(CopyImage), Row::Sep, Row::Cmd(ExportHtml), Row::Cmd(ExportPdf)];
+const SHARE_ROWS: &[Row] = &[
+    Row::Cmd(ExportImage),
+    Row::Sep,
+    Row::Cmd(ExportHtml),
+    Row::Cmd(ExportPdf),
+];
 const TABLE: &[Cmd] = &[
     RowAbove,
     RowBelow,
@@ -122,7 +127,16 @@ impl Workbench {
 
     /// 打开带路径的菜单。
     pub(crate) fn open_path_menu(&mut self, items: Vec<PathItem>, at: (f32, f32)) {
-        self.menu = Some(Menu { at, open: None, file: None, items, share: false, preset: Vec::new(), fresh: true, pending: None });
+        self.menu = Some(Menu {
+            at,
+            open: None,
+            file: None,
+            items,
+            share: false,
+            preset: Vec::new(),
+            fresh: true,
+            pending: None,
+        });
     }
 
     /// 分享：有选区直接做分享卡片，没有就在 `at`（默认工具栏的分享按钮下）弹出分享菜单。
@@ -154,7 +168,15 @@ impl Workbench {
     fn menu_rows(&self, m: &Menu) -> Vec<Row> {
         use antheia_engine::Spot;
         if !m.items.is_empty() {
-            return (0..m.items.len()).map(|i| if m.items[i].act == PathAct::Sep { Row::Sep } else { Row::Path(i) }).collect();
+            return (0..m.items.len())
+                .map(|i| {
+                    if m.items[i].act == PathAct::Sep {
+                        Row::Sep
+                    } else {
+                        Row::Path(i)
+                    }
+                })
+                .collect();
         }
         if !m.preset.is_empty() {
             return m.preset.clone();
@@ -220,7 +242,7 @@ impl Workbench {
     pub(crate) fn menu_panel(&mut self, ui: &mut Ui<'_>) {
         let open_now = self.menu.is_some();
         if let Some(m) = self.menu.clone() {
-        let rows = self.menu_rows(&m);
+            let rows = self.menu_rows(&m);
             self.ghosts.menu = Some((m, rows));
         }
         let Some((m, rows)) = self.ghosts.menu.clone() else {
@@ -295,76 +317,76 @@ impl Workbench {
                 .overlay(Place::Fill)
                 .fill()
                 .children_with_response(|_| {});
-        inside |= panel(ui, m.at, width, k, (0.0, -dy), &mut |ui| {
-            let mut y = PAD;
-            for (i, row) in rows.iter().enumerate() {
-                match *row {
-                    Row::Sep => {
-                        ui.row().w_fill().py(4).children(|ui| {
-                            super::look::hline(ui, rgb(t.border));
-                        });
-                        y += SEP_H;
-                    }
-                    Row::Cmd(cmd) => {
-                        let (name, key) = (cmd.info().0, super::keymap::label(cmd));
+            inside |= panel(ui, m.at, width, k, (0.0, -dy), &mut |ui| {
+                let mut y = PAD;
+                for (i, row) in rows.iter().enumerate() {
+                    match *row {
+                        Row::Sep => {
+                            ui.row().w_fill().py(4).children(|ui| {
+                                super::look::hline(ui, rgb(t.border));
+                            });
+                            y += SEP_H;
+                        }
+                        Row::Cmd(cmd) => {
+                            let (name, key) = (cmd.info().0, super::keymap::label(cmd));
                             let r =
                                 item(ui, &t, cmd.icon(), short(name), &key, false, false, false);
-                        if r.hovered() {
-                            want = Some(None);
+                            if r.hovered() {
+                                want = Some(None);
+                            }
+                            if r.clicked() {
+                                picked = Some(Picked::Cmd(cmd));
+                            }
+                            y += ROW_H;
                         }
-                        if r.clicked() {
-                            picked = Some(Picked::Cmd(cmd));
-                        }
-                        y += ROW_H;
-                    }
-                    Row::File(act) => {
-                        let (name, ic, key) = act.info();
+                        Row::File(act) => {
+                            let (name, ic, key) = act.info();
                             let r =
                                 item(ui, &t, ic, name, key, false, false, act == FileAct::Delete);
-                        if r.clicked() {
-                            picked = Some(Picked::File(act));
+                            if r.clicked() {
+                                picked = Some(Picked::File(act));
+                            }
+                            y += ROW_H;
                         }
-                        y += ROW_H;
-                    }
-                    Row::Path(i) => {
-                        let it = &m.items[i];
-                        if item(ui, &t, it.icon, &it.label, "", false, false, false).clicked() {
-                            picked = Some(Picked::Path(it.act.clone()));
+                        Row::Path(i) => {
+                            let it = &m.items[i];
+                            if item(ui, &t, it.icon, &it.label, "", false, false, false).clicked() {
+                                picked = Some(Picked::Path(it.act.clone()));
+                            }
+                            y += ROW_H;
                         }
-                        y += ROW_H;
-                    }
-                    Row::Group(name, ic, cmds) => {
-                        let r = item(ui, &t, ic, name, "", true, open == Some(i), false);
-                        if r.clicked() || (r.hovered() && open.is_none()) {
-                            open = Some(i);
-                        } else if r.hovered() {
-                            want = Some(Some(i));
+                        Row::Group(name, ic, cmds) => {
+                            let r = item(ui, &t, ic, name, "", true, open == Some(i), false);
+                            if r.clicked() || (r.hovered() && open.is_none()) {
+                                open = Some(i);
+                            } else if r.hovered() {
+                                want = Some(Some(i));
+                            }
+                            if open == Some(i) {
+                                sub_at = Some((y, cmds));
+                            }
+                            y += ROW_H;
                         }
-                        if open == Some(i) {
-                            sub_at = Some((y, cmds));
-                        }
-                        y += ROW_H;
-                    }
-                }
-            }
-        });
-        if let Some((y, cmds)) = sub_at {
-            let sub_h = PAD * 2.0 + ROW_H * cmds.len() as f32;
-            let sub_y = (m.at.1 + y - PAD).min(wh - sub_h - 6.0).max(6.0);
-            let ks = super::controls::appear(ui, ("submenu", y as i32));
-            let sx = if left { 1.0 } else { -1.0 } * antheia_theme::motion::ENTER_SHIFT * 1.5;
-            let w = cmds_width(cmds);
-                inside_sub = panel(ui, (sub_x, sub_y), w, ks.min(k), (sx, 0.0), &mut |ui| {
-                for &c in cmds {
-                    let (name, key) = (c.info().0, super::keymap::label(c));
-                        if item(ui, &t, c.icon(), short(name), &key, false, false, false).clicked()
-                        {
-                        picked = Some(Picked::Cmd(c));
                     }
                 }
             });
-            inside |= inside_sub;
-        }
+            if let Some((y, cmds)) = sub_at {
+                let sub_h = PAD * 2.0 + ROW_H * cmds.len() as f32;
+                let sub_y = (m.at.1 + y - PAD).min(wh - sub_h - 6.0).max(6.0);
+                let ks = super::controls::appear(ui, ("submenu", y as i32));
+                let sx = if left { 1.0 } else { -1.0 } * antheia_theme::motion::ENTER_SHIFT * 1.5;
+                let w = cmds_width(cmds);
+                inside_sub = panel(ui, (sub_x, sub_y), w, ks.min(k), (sx, 0.0), &mut |ui| {
+                    for &c in cmds {
+                        let (name, key) = (c.info().0, super::keymap::label(c));
+                        if item(ui, &t, c.icon(), short(name), &key, false, false, false).clicked()
+                        {
+                            picked = Some(Picked::Cmd(c));
+                        }
+                    }
+                });
+                inside |= inside_sub;
+            }
             scrim
         });
         let Some(scrim) = shown else {

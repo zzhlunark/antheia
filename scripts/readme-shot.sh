@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 生成 README 用的截图：用应用自带的无头截图，把 tests/fixtures/readme/ 里的样本画成 docs/images/ 下的图。
 #
-# 用法：bash scripts/readme-shot.sh [antheia-md 可执行文件]
+# 用法：bash scripts/readme-shot.sh [antheia 可执行文件]
 # 需要 python3 和 Pillow（裁剪用）。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-exe=${1:-target/release/antheia-md}
+exe=${1:-target/release/antheia}
 src=tests/fixtures/readme
 out=docs/images
 mkdir -p "$out"
@@ -42,7 +42,7 @@ settings = {
     "recent": [{"path": os.path.join(notes, n + ".md"), "opened_at": 0, "cursor": 0, "scroll": 0.0}
                for n in ["山居笔记", "读书清单", "番茄记录"]],
 }
-for d in ("Antheia-MD", "antheia-md"):
+for d in ("Antheia", "antheia"):
     os.makedirs(os.path.join(tmp, d), exist_ok=True)
     with open(os.path.join(tmp, d, "settings.json"), "w", encoding="utf-8") as f:
         json.dump(settings, f, ensure_ascii=False)

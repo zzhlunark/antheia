@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 const MAX_PORTABLE: u64 = 64 * 1024 * 1024;
 const MAX_INSTALLER: u64 = 32 * 1024 * 1024;
+const PROGRESS_STEP: u64 = 256 * 1024;
 
 #[derive(Clone, Debug)]
 pub(super) struct StagedUpdate {
@@ -16,7 +17,12 @@ pub(super) struct StagedUpdate {
     digest: String,
 }
 
-pub(super) fn check_and_stage() -> Result<Option<StagedUpdate>, String> {
+pub(super) fn check_and_stage_with_progress<F>(
+    mut progress: F,
+) -> Result<Option<StagedUpdate>, String>
+where
+    F: FnMut(&str, u64, u64),
+{
     let release = crate::update::latest_release()?;
     if !stable_version(&release.tag_name) {
         return Err("最新 Release 不是稳定版".into());
@@ -34,7 +40,7 @@ pub(super) fn check_and_stage() -> Result<Option<StagedUpdate>, String> {
     let (name, limit) = if installed {
         (installer_asset_name(&release.tag_name), MAX_INSTALLER)
     } else {
-        ("antheia-md.exe".into(), MAX_PORTABLE)
+        ("antheia.exe".into(), MAX_PORTABLE)
     };
     let Some(asset) = release.assets.iter().find(|asset| asset.name == name) else {
         return Err(format!("Release 缺少 {name}"));
@@ -58,7 +64,19 @@ pub(super) fn check_and_stage() -> Result<Option<StagedUpdate>, String> {
     if !installed {
         process::check_writable_directory(destination_dir)?;
     }
-    let bytes = antheia_media::download(&asset.browser_download_url, limit)?;
+    progress(&release.tag_name, 0, asset.size);
+    let mut reported = 0;
+    let bytes = antheia_media::download_with_progress(
+        &asset.browser_download_url,
+        limit,
+        |received, _| {
+            if received.saturating_sub(reported) >= PROGRESS_STEP || received >= asset.size {
+                reported = received;
+                progress(&release.tag_name, received.min(asset.size), asset.size);
+            }
+        },
+    )?;
+    progress(&release.tag_name, asset.size, asset.size);
     if bytes.len() as u64 != asset.size || sha256(&bytes) != digest {
         return Err("更新文件校验失败".into());
     }
@@ -151,7 +169,7 @@ pub(super) fn apply_helper(args: &[String]) -> Result<(), String> {
     }
     let completed = CompletedUpdate {
         version: args[5].clone(),
-        destination,
+        destination: destination.clone(),
     };
     let updates = crate::session::data_dir().join("updates");
     std::fs::create_dir_all(&updates).map_err(|error| error.to_string())?;
@@ -159,6 +177,10 @@ pub(super) fn apply_helper(args: &[String]) -> Result<(), String> {
     std::fs::write(updates.join("update-complete.json"), record)
         .map_err(|error| error.to_string())?;
     let _ = std::fs::remove_file(payload);
+    if let Err(error) = process::launch_app(&destination) {
+        let _ = std::fs::remove_file(updates.join("update-complete.json"));
+        return Err(error);
+    }
     Ok(())
 }
 
@@ -319,10 +341,7 @@ pub(super) fn sha256(bytes: &[u8]) -> String {
 }
 
 fn installer_asset_name(tag: &str) -> String {
-    format!(
-        "Antheia-MD-setup-{}.exe",
-        tag.strip_prefix('v').unwrap_or(tag)
-    )
+    format!("Antheia-setup-{}.exe", tag.strip_prefix('v').unwrap_or(tag))
 }
 
 fn unique_stamp() -> u128 {
@@ -340,8 +359,8 @@ mod tests {
 
     #[test]
     fn installer_asset_name_matches_release_tag_and_asset() {
-        assert_eq!(installer_asset_name("v0.2.2"), "Antheia-MD-setup-0.2.2.exe");
-        assert_eq!(installer_asset_name("0.2.2"), "Antheia-MD-setup-0.2.2.exe");
+        assert_eq!(installer_asset_name("v0.2.2"), "Antheia-setup-0.2.2.exe");
+        assert_eq!(installer_asset_name("0.2.2"), "Antheia-setup-0.2.2.exe");
     }
 
     #[test]
@@ -367,10 +386,7 @@ mod tests {
 
     #[test]
     fn latest_stable_release_assets_have_expected_names() {
-        assert_eq!(
-            installer_asset_name("v1.12.3"),
-            "Antheia-MD-setup-1.12.3.exe"
-        );
+        assert_eq!(installer_asset_name("v1.12.3"), "Antheia-setup-1.12.3.exe");
     }
 
     #[test]

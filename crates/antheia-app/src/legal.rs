@@ -118,8 +118,8 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        let executable = directory.join("Antheia-MD.app/Contents/MacOS");
-        let resources = directory.join("Antheia-MD.app/Contents/Resources");
+        let executable = directory.join("Antheia.app/Contents/MacOS");
+        let resources = directory.join("Antheia.app/Contents/Resources");
         std::fs::create_dir_all(&executable).unwrap();
         std::fs::create_dir_all(&resources).unwrap();
         let expected = resources.join("THIRD-PARTY-NOTICES.html");

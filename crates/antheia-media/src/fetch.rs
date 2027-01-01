@@ -15,7 +15,7 @@ fn client() -> Option<&'static Client> {
             Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(15))
-                .user_agent(concat!("antheia-md/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("antheia/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .ok()
         })
@@ -53,19 +53,58 @@ fn get_bytes(url: &str, max: u64) -> Result<Vec<u8>, String> {
 }
 
 pub fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
+    download_with_progress(url, max, |_, _| {})
+}
+
+pub fn download_with_progress<F>(
+    url: &str,
+    max: u64,
+    mut progress: F,
+) -> Result<Vec<u8>, String>
+where
+    F: FnMut(u64, Option<u64>),
+{
     static CLIENT: OnceLock<Option<Client>> = OnceLock::new();
     let client = CLIENT
         .get_or_init(|| {
             Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(180))
-                .user_agent(concat!("antheia-md/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("antheia/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .ok()
         })
         .as_ref()
         .ok_or("网络不可用")?;
-    get_bounded(url, max, client)
+    let resp = client
+        .get(url)
+        .send()
+        .map_err(|error| format!("请求失败：{error}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let total = resp.content_length();
+    if total.is_some_and(|size| size > max) {
+        return Err("响应过大".into());
+    }
+    let mut buf = Vec::new();
+    let mut resp = resp.take(max.saturating_add(1));
+    let mut chunk = [0u8; 64 * 1024];
+    progress(0, total);
+    loop {
+        let read = resp
+            .read(&mut chunk)
+            .map_err(|error| format!("读取失败：{error}"))?;
+        if read == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..read]);
+        if buf.len() as u64 > max {
+            return Err("响应过大".into());
+        }
+        progress(buf.len() as u64, total);
+    }
+    Ok(buf)
 }
 
 fn get_bounded(url: &str, max: u64, client: &Client) -> Result<Vec<u8>, String> {

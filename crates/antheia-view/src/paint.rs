@@ -78,6 +78,11 @@ pub fn paint_block(
                 rect: r,
                 color: c,
                 radii,
+            }
+            | Item::Background {
+                rect: r,
+                color: c,
+                radii,
             } => {
                 frame.rect_clipped(rect(origin, *r), *radii, color(*c), clip);
             }
@@ -137,6 +142,30 @@ pub fn paint_block(
             }
             Item::Link { .. } | Item::Spot { .. } | Item::Code { .. } | Item::Table { .. } => {}
         }
+    }
+}
+
+/// 在绘制选区前铺正文底色。宽表格内的底色沿用表格的裁剪边界。
+pub(crate) fn backgrounds(
+    frame: &mut Frame<'_>,
+    block: &LaidBlock,
+    items: &[u32],
+    origin: (f32, f32),
+    clip: URect,
+) {
+    for &i in items {
+        let Item::Background {
+            rect: r,
+            color: c,
+            radii,
+        } = &block.items[i as usize]
+        else {
+            continue;
+        };
+        let clip = block.scroller_of(i as usize).map_or(clip, |k| {
+            clip.intersect(rect(origin, block.scrolls[k].rect))
+        });
+        frame.rect_clipped(rect(origin, *r), *radii, color(*c), clip);
     }
 }
 

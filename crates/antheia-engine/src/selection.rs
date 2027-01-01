@@ -4,11 +4,95 @@
 //! 选区按原文计算：被隐藏的标记（`**`、`[]()`、链接地址）也在选区里，复制时一并带上。
 
 use crate::layout::{Laid, line_box};
+use antheia_typeset::Item;
 
 /// 一个矩形：x、y、宽、高（内容坐标）。
 pub type Rect = (f32, f32, f32, f32);
 
 impl Laid {
+    /// 选区内显示文字的独立矩形及其块和排版项，供表格滚动区逐单元格裁剪。
+    pub fn selection_items(
+        &self,
+        from: usize,
+        to: usize,
+        blocks: std::ops::Range<usize>,
+        y0: f32,
+        y1: f32,
+    ) -> Vec<(usize, usize, Rect)> {
+        if from >= to {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let blocks = blocks.start.min(self.blocks.len())..blocks.end.min(self.blocks.len());
+        let mut visible = Vec::new();
+        for block_index in blocks {
+            let block_top = self.tops[block_index];
+            let block = &self.blocks[block_index].1;
+            block.visible(y0 - block_top, y1 - block_top, &mut visible);
+            for &item_index in &visible {
+                let item_index = item_index as usize;
+                let Item::Text {
+                    x,
+                    baseline,
+                    size,
+                    text,
+                    span: Some(span),
+                    ..
+                } = &block.items[item_index]
+                else {
+                    continue;
+                };
+                let (top, height) = line_box(block_top + baseline, *size);
+                if height == 0.0 || top + height < y0 || top > y1 {
+                    continue;
+                }
+                let mut x = *x;
+                let mut run: Option<(f32, f32)> = None;
+                let mut jump_index = 0;
+                let mut text_start = 0;
+                let mut source_start = span.source.map(|source| source as usize);
+                for (character, (byte, _)) in text.char_indices().enumerate() {
+                    while let Some(&(at, offset)) =
+                        span.jumps.as_deref().unwrap_or_default().get(jump_index)
+                        && at as usize <= character
+                    {
+                        source_start = span.source.map(|source| source as usize + offset as usize);
+                        text_start = byte;
+                        jump_index += 1;
+                    }
+                    let Some(&advance) = span.advances.get(character) else {
+                        break;
+                    };
+                    let source = source_start
+                        .map(|start| self.ranges[block_index].start + start + byte - text_start);
+                    let selected = source.is_some_and(|at| from <= at && at < to);
+                    match (run, selected) {
+                        (None, true) => run = Some((x, advance)),
+                        (Some((start, width)), true) => run = Some((start, width + advance)),
+                        (Some((start, width)), false) => {
+                            out.push((
+                                block_index,
+                                item_index,
+                                (start, top, width.max(4.0), height),
+                            ));
+                            run = None;
+                        }
+                        _ => {}
+                    }
+                    x += advance;
+                }
+                if let Some((start, width)) = run {
+                    out.push((
+                        block_index,
+                        item_index,
+                        (start, top, width.max(4.0), height),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     /// 原文 `from..to` 的选区底色。
     pub fn selection_rects(&self, from: usize, to: usize) -> Vec<Rect> {
         if from >= to {
@@ -160,7 +244,10 @@ impl Laid {
                 .take_while(|r| r.y < line.0 + reach)
                 .any(|r| line.2 == r.block && (line.0 - r.y).abs() < r.height * 0.5)
         });
-        out.extend(rows.iter().map(|r| (r.y, r.y + r.height, r.block, Some(r.at))));
+        out.extend(
+            rows.iter()
+                .map(|r| (r.y, r.y + r.height, r.block, Some(r.at))),
+        );
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut unique: Vec<(f32, f32, usize, Option<usize>)> = Vec::with_capacity(out.len());
         for line in out {

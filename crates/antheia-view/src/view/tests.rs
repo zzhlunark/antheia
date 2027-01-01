@@ -81,15 +81,15 @@ impl Harness {
             .zip(&cached)
             .enumerate()
             .filter(|(index, (full, cached))| {
-            let (x, y) = ((index % width) as f32, (index / width) as f32);
+                let (x, y) = ((index % width) as f32, (index / width) as f32);
                 let in_caret = [cached_caret, full_caret]
                     .into_iter()
                     .flatten()
                     .any(|rect| {
                         Rect::new(rect.x - 2.0, rect.y - 2.0, rect.w + 4.0, rect.h + 4.0)
                             .contains(x, y)
-            });
-            full != cached && !in_caret
+                    });
+                full != cached && !in_caret
             })
             .count();
         assert_eq!(differing, 0, "incremental paint diverged from full repaint");
@@ -424,7 +424,9 @@ fn clicking_before_the_first_heading_character_places_the_caret_before_the_hashe
 
 #[test]
 fn read_mode_hides_the_caret_and_keys_scroll_instead() {
-    let text = (1..=60).map(|i| format!("第 {i} 段\n\n")).collect::<String>();
+    let text = (1..=60)
+        .map(|i| format!("第 {i} 段\n\n"))
+        .collect::<String>();
     let mut harness = Harness::new(&format!("# 一\n\n{text}# 二\n\n{text}"));
     assert!(harness.app.editor.caret_drawn.is_some());
     harness.app.editor.set_readonly(true);
@@ -432,15 +434,28 @@ fn read_mode_hides_the_caret_and_keys_scroll_instead() {
     assert!(harness.app.editor.is_focused());
     assert!(harness.app.editor.caret_drawn.is_none(), "阅读不画光标");
     let before = harness.app.editor.engine.buffer().selection();
-    harness.press(Shortcut { mods: Mods::default(), key: KeyCode::Named(Key::PageDown) });
+    harness.press(Shortcut {
+        mods: Mods::default(),
+        key: KeyCode::Named(Key::PageDown),
+    });
     for _ in 0..40 {
         harness.frame();
     }
     assert!(harness.app.editor.scroll_y > 0.0, "翻页键滚动视口");
-    assert_eq!(harness.app.editor.engine.buffer().selection(), before, "光标不随翻页移动");
+    assert_eq!(
+        harness.app.editor.engine.buffer().selection(),
+        before,
+        "光标不随翻页移动"
+    );
     // Ctrl+↓ 跳到下一个标题。
-    let ctrl = Mods { ctrl: true, ..Mods::default() };
-    harness.press(Shortcut { mods: ctrl, key: KeyCode::Named(Key::Down) });
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    harness.press(Shortcut {
+        mods: ctrl,
+        key: KeyCode::Named(Key::Down),
+    });
     let second = harness.app.editor.outline()[1].at;
     assert_eq!(harness.app.editor.engine.buffer().selection().head, second);
     assert!(harness.app.editor.caret_drawn.is_none());
@@ -593,6 +608,69 @@ fn changing_the_theme_repaints_existing_markdown_highlights() {
     assert_eq!(harness.app.editor.palette.find, find_before);
     assert_eq!(harness.app.editor.text(), text);
     assert_eq!(harness.app.editor.engine.buffer().generation(), 0);
+}
+
+#[test]
+fn selected_text_stays_visible_over_an_opaque_markdown_highlight() {
+    let text = "before ==selected words== after";
+    let mut harness = Harness::new(text);
+    let unselected = harness.target.snapshot().pixels.clone();
+    let from = text.find("selected").unwrap();
+    let to = from + "selected".len();
+    harness.app.editor.select_range(from..to);
+    harness.frame();
+    let rects = harness
+        .app
+        .editor
+        .engine
+        .laid()
+        .unwrap()
+        .selection_rects(from, to);
+    let pixels = &harness.target.snapshot().pixels;
+    let width = harness.target.snapshot().width as usize;
+    let (ox, oy) = harness.app.editor.origin;
+    let changed_under_selection = rects.iter().any(|&(x, y, w, h)| {
+        let (x0, y0) = (
+            (ox + x).floor().max(0.0) as usize,
+            (oy + y).floor().max(0.0) as usize,
+        );
+        let (x1, y1) = ((ox + x + w).ceil() as usize, (oy + y + h).ceil() as usize);
+        (y0..y1.min(harness.target.snapshot().height as usize)).any(|row| {
+            (x0..x1.min(width)).any(|col| {
+                let at = row * width + col;
+                pixels[at] != unselected[at]
+            })
+        })
+    });
+    assert!(
+        changed_under_selection,
+        "排版产生的不透明高亮底色上应能看见所选范围"
+    );
+}
+
+#[test]
+fn find_stays_visible_over_a_markdown_highlight_in_both_themes() {
+    let text = "before ==matched words== after";
+    let start = text.find("matched").unwrap();
+    let end = start + "matched".len();
+    for theme in [&antheia_theme::LIGHT, &antheia_theme::DARK] {
+        let mut harness = Harness::new(text);
+        harness.app.editor.set_theme(theme);
+        harness.app.editor.set_readonly(true);
+        harness.frame();
+        let before = harness.target.snapshot().pixels.clone();
+        harness.app.editor.set_highlights(vec![start..end]);
+        harness.frame();
+        let after_find = harness.target.snapshot().pixels.clone();
+        assert_ne!(after_find, before, "查找底色应画在高亮上方");
+        harness.app.editor.select_range(start..end);
+        harness.frame();
+        assert_ne!(
+            harness.target.snapshot().pixels.as_slice(),
+            after_find.as_slice(),
+            "选区底色应画在查找结果上方"
+        );
+    }
 }
 
 #[test]

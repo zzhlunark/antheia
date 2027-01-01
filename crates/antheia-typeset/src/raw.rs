@@ -171,10 +171,10 @@ impl Cx<'_, '_> {
             let radius = (self.base * 0.4).round();
             out.items.insert(
                 first as usize,
-                Item::Fill {
+                Item::Background {
                     rect,
                     color: self.accent.alpha(0.045),
-                    radius,
+                    radii: [radius; 4],
                 },
             );
             out.items.push(Item::path(
@@ -385,10 +385,10 @@ impl Cx<'_, '_> {
         let rect = Rect::new(x, y, width, height);
         out.insert(
             bg_at,
-            Item::Fill {
+            Item::Background {
                 rect,
                 color: self.colors.code_block,
-                radius: 6.0,
+                radii: [6.0; 4],
             },
         );
         let mut blank_out = Out::default();

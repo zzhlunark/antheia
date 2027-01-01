@@ -455,22 +455,58 @@ pub fn data_dir() -> PathBuf {
     #[cfg(not(test))]
     {
         #[cfg(target_os = "macos")]
-        return crate::platform::macos::data_dir();
+        return migrate_data_dir(
+            crate::platform::macos::data_dir(),
+            crate::platform::macos::legacy_data_dir(),
+        );
         #[cfg(not(target_os = "macos"))]
         {
             if let Some(v) = std::env::var_os("APPDATA") {
-                return PathBuf::from(v).join("Antheia-MD");
+                let root = PathBuf::from(v);
+                return migrate_data_dir(root.join("Antheia"), root.join("Antheia-MD"));
             }
             if let Some(v) = std::env::var_os("XDG_CONFIG_HOME") {
-                return PathBuf::from(v).join("antheia-md");
+                let root = PathBuf::from(v);
+                return migrate_data_dir(root.join("antheia"), root.join("antheia-md"));
             }
-            std::env::var_os("HOME")
+            let root = std::env::var_os("HOME")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("."))
-                .join(".config")
-                .join("antheia-md")
+                .join(".config");
+            migrate_data_dir(root.join("antheia"), root.join("antheia-md"))
         }
     }
+}
+
+fn migrate_data_dir(current: PathBuf, legacy: PathBuf) -> PathBuf {
+    if current.exists() || !legacy.exists() {
+        return current;
+    }
+    if let Some(parent) = current.parent()
+        && fs::create_dir_all(parent).is_err()
+    {
+        return current;
+    }
+    if fs::rename(&legacy, &current).is_ok() {
+        return current;
+    }
+    let _ = copy_missing(&legacy, &current);
+    current
+}
+
+fn copy_missing(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let source = entry.path();
+        let target = to.join(entry.file_name());
+        if source.is_dir() {
+            copy_missing(&source, &target)?;
+        } else if !target.exists() {
+            fs::copy(&source, &target)?;
+        }
+    }
+    Ok(())
 }
 
 fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -482,18 +518,55 @@ pub fn load() -> Settings {
     fs::read(path)
         .ok()
         .and_then(|b| {
-        // 记事本等编辑器可能写出带 BOM 的 UTF-8；不剥掉的话
-        // serde_json 解析失败，整套设置被静默重置成默认值
-        // （窗口几何、字号、侧栏状态全丢）。
-        let b: &[u8] = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&b);
-        serde_json::from_slice(b).ok()
+            // 记事本等编辑器可能写出带 BOM 的 UTF-8；不剥掉的话
+            // serde_json 解析失败，整套设置被静默重置成默认值
+            // （窗口几何、字号、侧栏状态全丢）。
+            let b: &[u8] = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&b);
+            serde_json::from_slice(b).ok()
         })
         .map(tidy_recent)
         .map(|mut s| {
             migrate_folders(&mut s);
+            migrate_image_export_key(&mut s);
             s
         })
         .unwrap_or_default()
+}
+
+/// 「复制为图片」并入导出面板后，沿用用户为旧入口设的快捷键。
+fn migrate_image_export_key(settings: &mut Settings) {
+    if let Some(old) = settings.keys.remove("CopyImage")
+        && !old.trim().is_empty()
+        && settings
+            .keys
+            .get("ExportImage")
+            .is_none_or(|key| key.trim().is_empty())
+    {
+        settings.keys.insert("ExportImage".into(), old);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn migrates_image_export_key() {
+    let old = "Ctrl+Shift+9";
+    for (present, want) in [
+        (None, old),
+        (Some(""), old),
+        (Some("Ctrl+Shift+8"), "Ctrl+Shift+8"),
+    ] {
+        let mut settings = Settings::default();
+        settings.keys.insert("CopyImage".into(), old.into());
+        if let Some(key) = present {
+            settings.keys.insert("ExportImage".into(), key.into());
+        }
+        migrate_image_export_key(&mut settings);
+        assert_eq!(
+            settings.keys.get("ExportImage").map(String::as_str),
+            Some(want)
+        );
+        assert!(!settings.keys.contains_key("CopyImage"));
+    }
 }
 
 /// 旧版本存下的最近文件可能带 `\\?\` 前缀：去掉并去重。

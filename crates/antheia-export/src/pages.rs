@@ -15,6 +15,8 @@ pub struct Breaks {
     /// 标题：上下边缘。
     heads: Vec<(f32, f32)>,
     total: f32,
+    /// 最后一个出现在画面中的排版项的下缘。
+    content_end: f32,
 }
 
 /// 一行字所占的竖直范围（基线上下）。
@@ -41,7 +43,19 @@ impl Breaks {
             .collect();
         lines.sort_by(|a, b| a.0.total_cmp(&b.0));
         keep.sort_by(|a, b| a.0.total_cmp(&b.0));
-        Breaks { lines, keep, heads: heads.to_vec(), total }
+        let content_end = items
+            .iter()
+            .filter_map(|&(top, item)| match item {
+                Item::Text { .. } => line_span(top, item).filter(|&(a, b)| a < b).map(|(_, b)| b),
+                Item::Link { .. } | Item::Spot { .. } | Item::Code { .. } | Item::Table { .. } => None,
+                _ => {
+                    let (left, right) = item.span_x();
+                    let (above, below) = item.span_y();
+                    (left < right && above < below).then_some(top + below)
+                }
+            })
+            .fold(0.0, f32::max);
+        Breaks { lines, keep, heads: heads.to_vec(), total, content_end }
     }
 
     /// 从排版结果与解析出的顶层块（与 `laid.blocks` 一一对应）建立。
@@ -71,16 +85,29 @@ impl Breaks {
 
     /// 按每页至多 `page` 高切成若干页（起止），首页从 0 开始，末页到总高。
     pub fn pages(&self, page: f32) -> Vec<(f32, f32)> {
+        self.paginate(page, self.total)
+    }
+
+    /// 图片保留同页末尾的空行，删除只被文末空行占据的后续页。
+    pub fn image_pages(&self, page: f32) -> Vec<(f32, f32)> {
+        self.paginate(page, self.content_end.min(self.total))
+    }
+
+    fn paginate(&self, page: f32, content_end: f32) -> Vec<(f32, f32)> {
         let page = page.max(1.0);
         let mut out = Vec::new();
         let mut start = 0.0f32;
-        while start < self.total - 0.5 {
-            let end = if start + page >= self.total { self.total } else { self.cut(start, page) };
+        while start < content_end - 0.5 {
+            let end = if start + page >= content_end {
+                self.total.min(start + page)
+            } else {
+                self.cut(start, page)
+            };
             out.push((start, end));
             start = end;
         }
         if out.is_empty() {
-            out.push((0.0, self.total.max(0.0)));
+            out.push((0.0, self.total.clamp(0.0, page)));
         }
         out
     }
@@ -127,7 +154,7 @@ mod tests {
     use super::Breaks;
 
     fn breaks(lines: &[(f32, f32)], keep: &[(f32, f32)], total: f32) -> Breaks {
-        Breaks { lines: lines.to_vec(), keep: keep.to_vec(), heads: Vec::new(), total }
+        Breaks { lines: lines.to_vec(), keep: keep.to_vec(), heads: Vec::new(), total, content_end: total }
     }
 
     #[test]

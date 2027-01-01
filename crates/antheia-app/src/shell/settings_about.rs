@@ -63,8 +63,57 @@ impl Workbench {
             );
         });
         super::settings::group(ui, &t, "更新", |ui| {
-            super::settings::row(ui, &t, "检查更新", "从 GitHub 查最新的版本", |ui| {
-                check = ui.button("立即检查").outline().small().clicked();
+            #[cfg(windows)]
+            let update = self.update.status();
+            #[cfg(windows)]
+            let busy = update.as_ref().is_some_and(|status| status.busy);
+            #[cfg(windows)]
+            let staged = self.update.has_staged();
+            #[cfg(not(windows))]
+            let staged = false;
+            let hint = if staged {
+                "下载完成，点击后自动安装并重启"
+            } else if cfg!(windows) {
+                "点击后自动下载、安装并重启最新版"
+            } else {
+                "从 GitHub 查最新的版本"
+            };
+            super::settings::row(ui, &t, "检查更新", hint, |ui| {
+                #[cfg(windows)]
+                {
+                    use super::update::UpdateProgress;
+
+                    ui.column().items_end().gap(6).children(|ui| {
+                        if let Some(status) = update {
+                            ui.text(&status.text)
+                                .text_size(12)
+                                .text_color(if status.failed {
+                                    rgb(t.danger)
+                                } else {
+                                    rgb(t.text_muted)
+                                })
+                                .text_align(cpui::Align::End);
+                            if let Some(progress) = status.progress {
+                                let fraction = match progress {
+                                    UpdateProgress::Indeterminate => None,
+                                    UpdateProgress::Determinate(value) => Some(value),
+                                };
+                                ui.progress(fraction).w(220);
+                            }
+                        }
+                        if !busy {
+                            check = ui
+                                .button(if staged { "重启并更新" } else { "立即检查" })
+                                .outline()
+                                .small()
+                                .clicked();
+                        }
+                    });
+                }
+                #[cfg(not(windows))]
+                {
+                    check = ui.button("立即检查").outline().small().clicked();
+                }
             });
         });
         check

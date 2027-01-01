@@ -152,9 +152,8 @@ pub static DARK: Theme = Theme {
     code_border: Rgb::hex(0x3A3A3C), // Apple separator (dark)
     // 行内代码底色。= tertiarySystemBackground，是"页面上最深的一层"。
     inline_code_bg: Rgb::hex(0x2C2C2E), // Apple tertiarySystemBackground (dark)
-    // 行内代码文字：暖琥珀色。深色模式里暖色比冷色更"跳"，所以
-    // 行内代码一眼就能从正文里认出来。对 inline_code_bg 7.64:1。
-    inline_code_fg: Rgb::hex(0xE8B86D),
+    // 行内代码文字与代码块正文保持一致，靠等宽字体和底色区分。
+    inline_code_fg: Rgb::hex(0xD8D8DC),
     // 行内标记符号（`**`、`#`、`[]()` 这些）。等宽灰色，语义是
     // "这是标记文字" —— 要弱，但它按正文字号显示，
     // 所以仍按 3:1 兜底：对 bg 3.82:1。
@@ -343,7 +342,7 @@ pub static LIGHT: Theme = Theme {
     code_fg: Rgb::hex(0x33363B),
     code_border: Rgb::hex(0xE4E4DF),
     inline_code_bg: Rgb::hex(0xEEEEEA),
-    inline_code_fg: Rgb::hex(0xA03C22),
+    inline_code_fg: Rgb::hex(0x33363B),
     marker: Rgb::hex(0xA9AEB6),
     link: Rgb::hex(0x1F2226), // 黑白灰：= text；可点性靠下划线与悬停
     link_hover: Rgb::hex(0x000000), // 悬停提到最黑

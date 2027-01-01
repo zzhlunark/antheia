@@ -9,6 +9,7 @@ impl Item {
             Item::Text { baseline, size, .. } => (baseline - size * 1.2, baseline + size * 0.5),
             Item::Fill { rect, .. }
             | Item::Corners { rect, .. }
+            | Item::Background { rect, .. }
             | Item::Image { rect, .. }
             | Item::Link { rect, .. }
             | Item::Spot { rect, .. }
@@ -29,6 +30,7 @@ impl Item {
             }
             Item::Fill { rect, .. }
             | Item::Corners { rect, .. }
+            | Item::Background { rect, .. }
             | Item::Image { rect, .. }
             | Item::Link { rect, .. }
             | Item::Spot { rect, .. }
@@ -161,6 +163,12 @@ pub enum Item {
         /// 颜色。
         color: Color,
         /// 四个角的半径。
+        radii: [f32; 4],
+    },
+    /// 正文背后的底色。编辑视图把查找、选区等反馈画在这类底色与文字之间。
+    Background {
+        rect: Rect,
+        color: Color,
         radii: [f32; 4],
     },
     /// 一张图片。

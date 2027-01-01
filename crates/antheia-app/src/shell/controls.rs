@@ -18,7 +18,11 @@ pub(crate) fn icon_button(
     let color = if on { rgb(t.text) } else { rgb(t.text_muted) };
     let (h, sel) = (hover(t), rgb(t.segment_bg));
     let glyph = (size * 0.56).round().clamp(12.0, 18.0);
-    let radius = if size >= 28.0 { super::frame::ROW_R } else { super::frame::SMALL_R };
+    let radius = if size >= 28.0 {
+        super::frame::ROW_R
+    } else {
+        super::frame::SMALL_R
+    };
     let (_, r) = ui
         .row()
         .size(size, size)
@@ -68,7 +72,7 @@ pub(crate) fn switch(ui: &mut Ui<'_>, t: &Theme, key: &str, on: bool) -> bool {
                 .shadow_sm()
                 .offset(2.0 + 14.0 * k, 2.0)
                 .children(|_| {});
-    });
+        });
     r.clicked()
 }
 
@@ -82,7 +86,11 @@ pub(crate) struct Seg<'a> {
 
 impl Default for Seg<'_> {
     fn default() -> Self {
-        Self { seg_w: None, h: 28.0, icons: None }
+        Self {
+            seg_w: None,
+            h: 28.0,
+            icons: None,
+        }
     }
 }
 
@@ -114,16 +122,38 @@ pub(crate) fn segmented_with<T: Copy + PartialEq>(
         .iter()
         .map(|(_, l)| {
             seg.seg_w.unwrap_or_else(|| {
-                l.chars().map(|c| if c.is_ascii() { 7.0 } else { 12.5 }).sum::<f32>() + 20.0
+                l.chars()
+                    .map(|c| if c.is_ascii() { 7.0 } else { 12.5 })
+                    .sum::<f32>()
+                    + 20.0
             })
         })
         .collect();
     let at = options.iter().position(|(v, _)| *v == current).unwrap_or(0);
     let key: String = options.iter().map(|(_, l)| *l).collect();
     let target: f32 = widths[..at].iter().sum();
-    let slide = super::look::motion(antheia_theme::motion::BASE);
-    let x = ui.animate_with(("seg", key.as_str()), target / 400.0, slide) * 400.0;
-    let pill_w = ui.animate_with(("seg-w", key.as_str()), widths[at] / 200.0, slide) * 200.0;
+    // 分段之间走固定时长。按距离缩短时长会让相邻两档在一两帧内跳过。
+    use antheia_theme::motion::{BASE, Tween, ease_out_cubic};
+    let now = ui.input().time.unwrap_or_else(std::time::Instant::now);
+    let animate = ui.theme().motion_enabled(cpui::MotionEffect::Feedback);
+    let width = widths[at];
+    let (x, pill_w, running) = ui.local_mut(
+        ("seg", key.as_str()),
+        || (Tween::new(target), Tween::new(width)),
+        |(x, w)| {
+            if animate {
+                x.set(target, BASE, ease_out_cubic, now);
+                w.set(width, BASE, ease_out_cubic, now);
+            } else {
+                x.snap(target);
+                w.snap(width);
+            }
+            (x.value(now), w.value(now), x.running(now) || w.running(now))
+        },
+    );
+    if running {
+        ui.request_repaint();
+    }
     let total: f32 = widths.iter().sum::<f32>();
     let inner_h = seg.h - 2.0 * PAD;
     let r_in = inner_radius(ROW_R, PAD);
@@ -133,8 +163,15 @@ pub(crate) fn segmented_with<T: Copy + PartialEq>(
         .p(PAD)
         .rounded(ROW_R)
         .bg(rgb(t.segment_bg))
+        .overflow_hidden()
         .children(|ui| {
-            ui.row().w(pill_w).h(inner_h).rounded(r_in).bg(on_bg).offset(x, 0).children(|_| {});
+            ui.row()
+                .w(pill_w)
+                .h(inner_h)
+                .rounded(r_in)
+                .bg(on_bg)
+                .offset(x, 0)
+                .children(|_| {});
             ui.row().children(|ui| {
                 for (i, &(value, label)) in options.iter().enumerate() {
                     let on = value == current;
@@ -148,7 +185,11 @@ pub(crate) fn segmented_with<T: Copy + PartialEq>(
                         .children_with_response(|ui| match seg.icons.and_then(|ic| ic.get(i)) {
                             Some(ic) => ui.glyph(icon(ic), 14.0, if on { text } else { muted }),
                             None => {
-                                let l = ui.text(label).text_size(12.5).text_color(if on { text } else { muted });
+                                let l = ui.text(label).text_size(12.5).text_color(if on {
+                                    text
+                                } else {
+                                    muted
+                                });
                                 if on {
                                     l.font_semibold();
                                 }
@@ -222,4 +263,95 @@ pub(crate) fn toggle(
         antheia_theme::motion::exit(enter)
     };
     ui.animate_with(key, if on { 1.0 } else { 0.0 }, super::look::motion(d))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use cpui::{App, Context, FrameOutput, Offscreen, Ui};
+
+    use super::{Seg, segmented_with};
+    use antheia_theme::motion::BASE;
+
+    struct Segments(usize);
+
+    impl App for Segments {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let mut theme = antheia_theme::LIGHT.clone();
+            theme.segment_on = antheia_theme::Rgb::hex(0x5544ff);
+            segmented_with(
+                ui,
+                &theme,
+                &[(0, "A"), (1, "B"), (2, "C")],
+                self.0,
+                Seg {
+                    seg_w: Some(40.0),
+                    ..Seg::default()
+                },
+            );
+        }
+    }
+
+    fn next(
+        ctx: &mut Context,
+        target: &mut Offscreen,
+        app: &mut Segments,
+        now: Instant,
+    ) -> (usize, FrameOutput) {
+        ctx.input.time = Some(now);
+        let output = ctx.frame(target, app);
+        let snapshot = target.snapshot();
+        let x = snapshot
+            .pixels
+            .iter()
+            .position(|&pixel| pixel & 0xffffff == 0x5544ff)
+            .expect("找到选中块")
+            % snapshot.width as usize;
+        (x, output)
+    }
+
+    #[test]
+    fn segmented_pill_retargets_from_its_current_position_and_stops() {
+        let mut ctx = Context::new(cpui::Theme::light());
+        let mut target = Offscreen::new(160.0, 40.0, 1.0).expect("离屏分段控件");
+        let mut app = Segments(0);
+        let start = Instant::now();
+        let (left, _) = next(&mut ctx, &mut target, &mut app, start);
+        app.0 = 1;
+        let t = start + Duration::from_millis(16);
+        let (x, output) = next(&mut ctx, &mut target, &mut app, t);
+        assert_eq!(x, left);
+        assert!(output.repaint);
+        let t = t + BASE / 4;
+        let (moving, _) = next(&mut ctx, &mut target, &mut app, t);
+        assert!((left + 1..left + 40).contains(&moving));
+        app.0 = 2;
+        let (retargeted, _) = next(&mut ctx, &mut target, &mut app, t);
+        assert_eq!(moving, retargeted);
+        let (right, output) = next(&mut ctx, &mut target, &mut app, t + BASE);
+        assert_eq!(right, left + 80);
+        assert!(!output.repaint);
+    }
+
+    #[test]
+    fn segmented_pill_snaps_when_motion_is_disabled() {
+        let mut ctx = Context::new(cpui::Theme {
+            motion: 0.0,
+            ..cpui::Theme::light()
+        });
+        let mut target = Offscreen::new(160.0, 40.0, 1.0).expect("离屏分段控件");
+        let mut app = Segments(0);
+        let t = Instant::now();
+        let (left, _) = next(&mut ctx, &mut target, &mut app, t);
+        app.0 = 2;
+        let (right, output) = next(
+            &mut ctx,
+            &mut target,
+            &mut app,
+            t + Duration::from_millis(16),
+        );
+        assert_eq!(right, left + 80);
+        assert!(!output.repaint);
+    }
 }

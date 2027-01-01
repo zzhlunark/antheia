@@ -53,11 +53,23 @@ struct Lists {
 
 impl Lists {
     /// 需要时重查；返回是否查过磁盘。`exists` 判断最近文件是否还在。
-    fn sync<'a>(&mut self, recent: impl Iterator<Item = &'a str> + Clone, exists: impl Fn(&Path) -> bool) -> bool {
-        let old = !self.loaded || self.stale || !recent.clone().eq(self.recent_src.iter().map(String::as_str));
+    fn sync<'a>(
+        &mut self,
+        recent: impl Iterator<Item = &'a str> + Clone,
+        exists: impl Fn(&Path) -> bool,
+    ) -> bool {
+        let old = !self.loaded
+            || self.stale
+            || !recent
+                .clone()
+                .eq(self.recent_src.iter().map(String::as_str));
         if old {
             self.recent_src = recent.clone().map(str::to_owned).collect();
-            self.recent = recent.map(PathBuf::from).filter(|p| exists(p)).take(RECENT_LIMIT).collect();
+            self.recent = recent
+                .map(PathBuf::from)
+                .filter(|p| exists(p))
+                .take(RECENT_LIMIT)
+                .collect();
         }
         self.loaded = true;
         self.stale = false;
@@ -78,13 +90,20 @@ impl SideFiles {
         if roots_changed || self.taken.is_none_or(|t| t.elapsed() > SNAPSHOT_TTL) {
             let fresh = antheia_io::index::snapshot();
             // 索引还在建：过一小会儿就重取，刚关联的文件夹不必等满 4 秒才列出文件。
-            self.taken = Some(if antheia_io::index::pending() { Instant::now() - SNAPSHOT_TTL + POLL } else { Instant::now() });
+            self.taken = Some(if antheia_io::index::pending() {
+                Instant::now() - SNAPSHOT_TTL + POLL
+            } else {
+                Instant::now()
+            });
             // 重取快照后筛选结果重算（便宜）；树只在快照或文件夹变了时重排。
             self.ranked_query = None;
             if fresh != self.snapshot || roots_changed {
                 self.snapshot = fresh;
                 self.tree_roots = self.roots.clone();
-                self.nodes = super::folders::tree(&self.roots, &self.snapshot[..self.snapshot.len().min(LIST_LIMIT)]);
+                self.nodes = super::folders::tree(
+                    &self.roots,
+                    &self.snapshot[..self.snapshot.len().min(LIST_LIMIT)],
+                );
             }
         }
         &self.snapshot
@@ -93,7 +112,12 @@ impl SideFiles {
     fn rank(&mut self, query: &str, recent: &[PathBuf]) -> &[PathBuf] {
         self.paths();
         if self.ranked_query.as_deref() != Some(query) || self.ranked_recent != recent {
-            let mut paths: Vec<&str> = self.snapshot.iter().chain(recent).filter_map(|path| path.to_str()).collect();
+            let mut paths: Vec<&str> = self
+                .snapshot
+                .iter()
+                .chain(recent)
+                .filter_map(|path| path.to_str())
+                .collect();
             paths.sort_unstable();
             paths.dedup();
             self.ranked = antheia_io::index::rank(paths.into_iter(), query, 80);
@@ -111,7 +135,8 @@ impl SideFiles {
             self.taken = None;
         }
         self.focused = focused;
-        self.lists.sync(recent.iter().map(|r| r.path.as_str()), Path::exists);
+        self.lists
+            .sync(recent.iter().map(|r| r.path.as_str()), Path::exists);
     }
 }
 
@@ -153,7 +178,11 @@ impl Workbench {
             }
             sf.rank(&q, &recent);
         }
-        let hits = if q.is_empty() { Vec::new() } else { std::mem::take(&mut sf.ranked) };
+        let hits = if q.is_empty() {
+            Vec::new()
+        } else {
+            std::mem::take(&mut sf.ranked)
+        };
         ui.scroll().w_fill().h_fill().children(|ui| {
             if q.is_empty() {
                 if recent.is_empty() {
@@ -215,9 +244,14 @@ impl Workbench {
     ) -> Option<cpui::Response> {
         if let Some(r) = self.renaming.as_mut().filter(|r| r.path == p) {
             ui.key(("rename", group, p.to_string_lossy().as_ref()), |ui| {
-                ui.row().w_fill().h(ROW_H).pl(indent).items_center().children(|ui| {
-                    ui.text_input(&mut r.name).autofocus();
-                });
+                ui.row()
+                    .w_fill()
+                    .h(ROW_H)
+                    .pl(indent)
+                    .items_center()
+                    .children(|ui| {
+                        ui.text_input(&mut r.name).autofocus();
+                    });
             });
             return None;
         }
@@ -247,9 +281,21 @@ pub(super) fn file_row(
     act: &mut Option<Act>,
 ) -> cpui::Response {
     let on = current == Some(p);
-    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let dir = p.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let (hv, tint) = (hover(t), rgb(t.brand_tint));
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let dir = p
+        .parent()
+        .and_then(|d| d.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let hv = hover(t);
+    let tint = if matches!(group, "recent" | "hit") {
+        rgb(t.surface_alt)
+    } else {
+        rgb(t.brand_tint)
+    };
     ui.key(("file", group, p.to_string_lossy().as_ref()), |ui| {
         let (_, r) = ui
             .row()
@@ -263,16 +309,27 @@ pub(super) fn file_row(
             .when(on, |c| c.bg(tint))
             .hover(move |s| if on { s } else { s.bg(hv) })
             .children_with_response(|ui| {
-                ui.glyph(icon("file"), 16.0, if on { rgb(t.text) } else { rgb(t.text_faint) });
+                ui.glyph(
+                    icon("file"),
+                    16.0,
+                    if on { rgb(t.text) } else { rgb(t.text_faint) },
+                );
                 ui.row().w_fill().min_w(0).children(|ui| {
-                    let label = ui.text(&name).text_size(13).text_color(rgb(t.text)).truncate();
+                    let label = ui
+                        .text(&name)
+                        .text_size(13)
+                        .text_color(rgb(t.text))
+                        .truncate();
                     if on {
                         label.font_medium();
                     }
                 });
                 if show_dir && !dir.is_empty() {
                     ui.row().max_w(90).children(|ui| {
-                        ui.text(&dir).text_size(11.5).text_color(rgb(t.text_faint)).truncate();
+                        ui.text(&dir)
+                            .text_size(11.5)
+                            .text_color(rgb(t.text_faint))
+                            .truncate();
                     });
                 }
             });
@@ -281,7 +338,10 @@ pub(super) fn file_row(
             *act = Some(Act::Open(p.to_path_buf()));
         }
         if r.secondary_clicked() {
-            *act = Some(Act::Menu(p.to_path_buf(), ui.pointer().unwrap_or((0.0, 0.0))));
+            *act = Some(Act::Menu(
+                p.to_path_buf(),
+                ui.pointer().unwrap_or((0.0, 0.0)),
+            ));
         }
         // 按住拖动：拖到「文件夹」页的文件夹上就移过去。
         ui.drag_source(&r, || DragFile(p.to_path_buf()));
@@ -296,12 +356,23 @@ mod tests {
     #[test]
     fn cached_rank_matches_sorted_deduplicated_pool() {
         let mut files = SideFiles {
-            snapshot: (0..100).rev().map(|i| PathBuf::from(format!("C:/notes/笔记-{i:03}.md"))).collect(),
+            snapshot: (0..100)
+                .rev()
+                .map(|i| PathBuf::from(format!("C:/notes/笔记-{i:03}.md")))
+                .collect(),
             taken: Some(Instant::now()),
             ..Default::default()
         };
-        let recent = vec![files.snapshot[3].clone(), PathBuf::from("C:/recent/笔记.md")];
-        let mut pool: Vec<&str> = files.snapshot.iter().chain(&recent).filter_map(|p| p.to_str()).collect();
+        let recent = vec![
+            files.snapshot[3].clone(),
+            PathBuf::from("C:/recent/笔记.md"),
+        ];
+        let mut pool: Vec<&str> = files
+            .snapshot
+            .iter()
+            .chain(&recent)
+            .filter_map(|p| p.to_str())
+            .collect();
         pool.sort_unstable();
         pool.dedup();
         let expected = antheia_io::index::rank(pool.into_iter(), "bj", 80);
@@ -309,14 +380,23 @@ mod tests {
         let hits = files.rank("bj", &recent);
         assert_eq!(hits, expected);
         assert_eq!(hits.len(), 80);
-        assert_eq!(hits.iter().collect::<std::collections::BTreeSet<_>>().len(), hits.len());
+        assert_eq!(
+            hits.iter().collect::<std::collections::BTreeSet<_>>().len(),
+            hits.len()
+        );
         assert_eq!(files.rank("bj", &recent), expected);
     }
 
     #[test]
     fn rank_cache_tracks_query_and_recent_changes() {
-        let mut files = SideFiles { taken: Some(Instant::now()), ..Default::default() };
-        let mut recent = vec![PathBuf::from("C:/recent/beta.md"), PathBuf::from("C:/recent/alpha.md")];
+        let mut files = SideFiles {
+            taken: Some(Instant::now()),
+            ..Default::default()
+        };
+        let mut recent = vec![
+            PathBuf::from("C:/recent/beta.md"),
+            PathBuf::from("C:/recent/alpha.md"),
+        ];
         assert_eq!(files.rank("alpha", &recent), &recent[1..]);
         assert_eq!(files.rank("beta", &recent), &recent[..1]);
 
@@ -363,7 +443,11 @@ mod tests {
         files.paths();
         assert!(files.ranked_query.is_none());
 
-        let expected = antheia_io::index::rank(files.snapshot.iter().filter_map(|p| p.to_str()), "snapshot-refresh", 80);
+        let expected = antheia_io::index::rank(
+            files.snapshot.iter().filter_map(|p| p.to_str()),
+            "snapshot-refresh",
+            80,
+        );
         assert_eq!(files.rank("snapshot-refresh", &[]), expected);
         assert_eq!(files.ranked_query.as_deref(), Some("snapshot-refresh"));
     }

@@ -248,7 +248,7 @@ impl Builder<'_> {
         cjk::strong(&mut inline, self.source);
         emoji::shortcodes(&mut inline);
         autolink::autolink(&mut inline);
-        mark::apply(&mut inline, self.source);
+        mark::apply(&mut inline, self.source, self.highlights.as_deref_mut());
         if leaf != Leaf::Cell && inline.align == Align::None {
             inline.align = self.aligns.last().copied().unwrap_or_default();
         }

@@ -135,7 +135,7 @@ fn paint(s: &mut String, top: f32, it: &Item) {
                 rgba(*color)
             );
         }
-        Item::Corners { rect, color, radii } => {
+        Item::Corners { rect, color, radii } | Item::Background { rect, color, radii } => {
             let r = radii.iter().copied().fold(0.0f32, f32::max);
             let _ = write!(
                 s,

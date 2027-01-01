@@ -174,6 +174,15 @@ impl Item {
                 color: *color,
                 radii: *radii,
             },
+            Item::Background {
+                rect: r,
+                color,
+                radii,
+            } => Item::Background {
+                rect: rect(r),
+                color: *color,
+                radii: *radii,
+            },
             Item::Image { rect: r, path, at } => Item::Image {
                 rect: rect(r),
                 path: path.clone(),

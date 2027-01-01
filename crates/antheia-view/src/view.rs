@@ -7,7 +7,7 @@ use cpui::{CursorIcon, Frame, Rect, Response, Sizing, Ui};
 
 use crate::editor::{DocEditor, MAX_COLUMN, PAD_BOTTOM_RATIO, PAD_TOP, PAD_X};
 use crate::measure::CpuiMeasure;
-use crate::paint::{color, paint_block};
+use crate::paint::{backgrounds, color, paint_block};
 use crate::scrollbar::Bar;
 
 /// 光标呼吸时的重画间隔。
@@ -62,8 +62,8 @@ impl DocEditor {
                     cpui::KeyCode::Char(_) | cpui::KeyCode::Named(cpui::Key::Space)
                 ) && !(s.mods.ctrl || s.mods.cmd || s.mods.alt);
                 // 阅读时空格翻页，不当文字。
-                let page_space = self.engine.readonly
-                    && s.key == cpui::KeyCode::Named(cpui::Key::Space);
+                let page_space =
+                    self.engine.readonly && s.key == cpui::KeyCode::Named(cpui::Key::Space);
                 if composing || (plain_char && !page_space) {
                     continue;
                 }
@@ -300,7 +300,7 @@ impl DocEditor {
         ui.set_cursor(icon);
     }
 
-    /// 画编辑区：底色 → 选区 → 可见块 → 光标 → 滚动条。`rect` 是 `App::paint` 给的区域。
+    /// 画编辑区：底色 → 查找与选区 → 文字 → 光标 → 滚动条。
     pub fn paint(&mut self, frame: &mut Frame<'_>, rect: Rect) {
         frame.rect(rect, color(self.theme.surface));
         let clip = rect;
@@ -310,63 +310,110 @@ impl DocEditor {
         let (ox, oy) = self.origin;
         let (vy0, vy1) = (self.scroll_y - PAD_TOP, self.scroll_y - PAD_TOP + rect.h);
         let sel = self.engine.buffer().selection();
-        for (x, y, w, h) in laid.selection_rects(sel.start(), sel.end()) {
-            frame.rect_clipped(
-                Rect::new(ox + x, oy + y, w, h),
-                3.0,
-                color(self.palette.selection),
-                clip,
-            );
+        let marked = self.ime.marked();
+        let first = laid.block_at(vy0);
+        let last = laid.tops.partition_point(|&top| top <= vy1);
+        let mut hits = &self.highlights[..];
+        if !hits.is_empty() {
+            let source = laid.source_window(vy0, vy1);
+            let start = hits.partition_point(|hit| hit.end <= source.start);
+            hits = &hits[start..];
+            let end = hits.partition_point(|hit| hit.start < source.end);
+            hits = &hits[..end];
         }
-        if let Some((i, rows)) = self.engine.doomed_rows()
-            && let (Some((_, block)), Some(top)) = (laid.blocks.get(i), laid.tops.get(i))
-        {
-            crate::paint::doomed_rows(
-                frame,
-                block,
-                rows,
-                (ox, oy + top),
-                color(self.palette.doomed),
-                clip,
-            );
+        let layered = !sel.is_empty() || marked.is_some() || !hits.is_empty();
+        let mut items = Vec::new();
+        if layered {
+            for i in first..last {
+                let top = laid.tops[i];
+                let block = &laid.blocks[i].1;
+                block.visible(vy0 - top, vy1 - top, &mut items);
+                backgrounds(frame, block, &items, (ox, oy + top), clip);
+            }
         }
-        let window_src = laid.source_window(vy0, vy1);
-        for r in self
-            .highlights
-            .iter()
-            .filter(|r| r.end >= window_src.start && r.start <= window_src.end)
-        {
-            for (x, y, w, h) in laid.selection_rects(r.start, r.end) {
+        let item_clip = |block: usize, item: usize| {
+            let laid_block = &laid.blocks[block].1;
+            let top = laid.tops[block];
+            laid_block.scroller_of(item).map_or(clip, |index| {
+                clip.intersect(crate::paint::rect(
+                    (ox, oy + top),
+                    laid_block.scrolls[index].rect,
+                ))
+            })
+        };
+        for r in hits {
+            for (block, item, (x, y, w, h)) in
+                laid.selection_items(r.start, r.end, first..last, vy0, vy1)
+            {
                 frame.rect_clipped(
                     Rect::new(ox + x, oy + y, w, h),
                     2.0,
                     color(self.palette.find),
-                    clip,
+                    item_clip(block, item),
                 );
             }
         }
+        // 图片、分隔线、公式这类没有可选文字的块，整块选中时仍显示原有选区底色。
+        if !sel.is_empty() {
+            for i in first..last {
+                let range = &laid.ranges[i];
+                if sel.start() > range.start || range.end > sel.end() {
+                    continue;
+                }
+                let block = &laid.blocks[i].1;
+                let has_selectable_text = block.items.iter().any(|item| {
+                    matches!(
+                        item,
+                        antheia_engine::typeset::Item::Text { span: Some(_), .. }
+                    )
+                });
+                if !has_selectable_text && block.height > 0.0 {
+                    frame.rect_clipped(
+                        Rect::new(ox, oy + laid.tops[i], laid.key.width, block.height),
+                        3.0,
+                        color(self.palette.selection),
+                        clip,
+                    );
+                }
+            }
+        }
+        for (block, item, (x, y, w, h)) in
+            laid.selection_items(sel.start(), sel.end(), first..last, vy0, vy1)
+        {
+            frame.rect_clipped(
+                Rect::new(ox + x, oy + y, w, h),
+                3.0,
+                color(self.palette.selection),
+                item_clip(block, item),
+            );
+        }
         // 组字中的文字：底部 1.5px 下划线，提示尚未上屏。
-        if let Some(m) = self.ime.marked() {
-            for (x, y, w, h) in laid.selection_rects(m.start, m.end) {
+        if let Some(m) = marked {
+            for (block, item, (x, y, w, h)) in
+                laid.selection_items(m.start, m.end, first..last, vy0, vy1)
+            {
                 frame.rect_clipped(
                     Rect::new(ox + x, oy + y + h - 2.0, w, 1.5),
                     0.0,
                     color(self.palette.preedit),
-                    clip,
+                    item_clip(block, item),
                 );
             }
         }
-        let first = laid.block_at(vy0);
-        let mut items = Vec::new();
         let muted = self.theme.muted;
         let failed = |p: &std::path::Path| self.engine.image_failed(p);
-        for i in first..laid.blocks.len() {
+        for i in first..last {
             let top = laid.tops[i];
-            if top > vy1 {
-                break;
-            }
             let block = &laid.blocks[i].1;
             block.visible(vy0 - top, vy1 - top, &mut items);
+            if layered {
+                items.retain(|&i| {
+                    !matches!(
+                        block.items[i as usize],
+                        antheia_engine::typeset::Item::Background { .. }
+                    )
+                });
+            }
             let at = (ox, oy + top);
             if block.scrolls.is_empty() {
                 paint_block(
@@ -431,6 +478,18 @@ impl DocEditor {
                     );
                 }
             }
+        }
+        if let Some((i, rows)) = self.engine.doomed_rows()
+            && let (Some((_, block)), Some(top)) = (laid.blocks.get(i), laid.tops.get(i))
+        {
+            crate::paint::doomed_rows(
+                frame,
+                block,
+                rows,
+                (ox, oy + top),
+                color(self.palette.doomed),
+                clip,
+            );
         }
         self.paint_crop(frame, clip);
         // 光标：2px、强调色、圆头；缓动追上目标，停下后呼吸；有选区或在组字时不画，只读（阅读）不画。

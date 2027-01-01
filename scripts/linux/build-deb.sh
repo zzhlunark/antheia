@@ -45,19 +45,19 @@ PY
 cargo build --locked --release -p antheia-app --target "$target" \
   2>&1 | tee "$log_dir/build-deb-$target.log"
 
-name="Antheia-MD-$version-linux-$architecture"
+name="Antheia-$version-linux-$architecture"
 root="$stage/$name"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/applications" \
-  "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/doc/antheia-md"
-install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia-md" "$root/usr/bin/antheia-md"
-install -m 644 scripts/linux/antheia-md.desktop "$root/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
-install -m 644 crates/antheia-app/assets/logo.png "$root/usr/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png"
-install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$root/usr/share/doc/antheia-md/"
-cat > "$root/usr/share/doc/antheia-md/README" <<'EOF'
+  "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/doc/antheia"
+install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia" "$root/usr/bin/antheia"
+install -m 644 scripts/linux/antheia.desktop "$root/usr/share/applications/io.github.zzhlunark.antheia.desktop"
+install -m 644 crates/antheia-app/assets/logo.png "$root/usr/share/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia.png"
+install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$root/usr/share/doc/antheia/"
+cat > "$root/usr/share/doc/antheia/README" <<'EOF'
 Antheia is a native Markdown editor.
 EOF
 cat > "$root/DEBIAN/control" <<EOF
-Package: antheia-md
+Package: antheia
 Version: $version
 Section: editors
 Priority: optional
@@ -68,12 +68,12 @@ Recommends: fonts-noto-cjk, xdg-desktop-portal, xwayland
 Description: Native Markdown editor
  Antheia is a CPU-rendered Markdown editor with source-aware editing.
 EOF
-desktop-file-validate "$root/usr/share/applications/io.github.zzhlunark.antheia-md.desktop"
+desktop-file-validate "$root/usr/share/applications/io.github.zzhlunark.antheia.desktop"
 output="$output_dir/$name.deb"
 dpkg-deb --build --root-owner-group "$root" "$output" 2>&1 | tee "$log_dir/dpkg-deb.log"
 dpkg-deb --info "$output" | tee "$log_dir/deb-info.log"
 dpkg-deb --contents "$output" | tee "$log_dir/deb-files.log"
 for document in LICENSE NOTICE THIRD-PARTY-NOTICES.html; do
-  grep -Fq "/usr/share/doc/antheia-md/$document" "$log_dir/deb-files.log"
+  grep -Fq "/usr/share/doc/antheia/$document" "$log_dir/deb-files.log"
 done
 echo "$output"

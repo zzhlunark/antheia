@@ -1,4 +1,4 @@
-//! 无头截图：`antheia-md --shot 输出.png [文件…]` 把整个窗口离屏画一帧存成 PNG，检查界面。
+//! 无头截图：`antheia --shot 输出.png [文件…]` 把整个窗口离屏画一帧存成 PNG，检查界面。
 //! `--dark`、`--mode=edit|source|split|read`、`--active=N`、`--dirty=N`、`--scroll=比例`、`--size=宽x高`、`--scale=倍数`、`--settings`、`--palette`、`--menu`、`--card`、`--sheet` 打开对应的浮层再截；`--hover=x,y` 让指针停在某处。
 
 use std::path::PathBuf;
@@ -31,19 +31,29 @@ pub fn shot(args: &[String]) -> Result<(), String> {
     wb.sidebar = Some(super::Side::Outline);
     wb.configure_all();
     // --dirty=N：第 N 个标签有未保存的改动。
-    if let Some(i) = args.iter().find_map(|a| a.strip_prefix("--dirty=")).and_then(|n| n.parse::<usize>().ok())
+    if let Some(i) = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--dirty="))
+        .and_then(|n| n.parse::<usize>().ok())
         && i < wb.tabs.len()
     {
         wb.tabs[i].editor.engine.insert_text(" ");
     }
-    let mode = args.iter().find_map(|a| a.strip_prefix("--mode=")).map_or(super::view_mode::ViewMode::Edit, super::view_mode::ViewMode::from_key);
+    let mode = args.iter().find_map(|a| a.strip_prefix("--mode=")).map_or(
+        super::view_mode::ViewMode::Edit,
+        super::view_mode::ViewMode::from_key,
+    );
     for i in 0..wb.tabs.len() {
         wb.tabs[i].mode = mode;
         wb.apply_mode_to(i);
     }
     wb.mode = mode;
     // --active=N：第 N 个标签（从 0 起）是活动标签。
-    if let Some(i) = args.iter().find_map(|a| a.strip_prefix("--active=")).and_then(|n| n.parse().ok()) {
+    if let Some(i) = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--active="))
+        .and_then(|n| n.parse().ok())
+    {
         wb.activate_tab(i);
     }
     let scale = args
@@ -152,17 +162,25 @@ pub fn shot(args: &[String]) -> Result<(), String> {
         wb.open_sheet();
         for _ in 0..1000 {
             ctx.frame(&mut target, &mut wb);
-            if wb.sheet.as_ref().is_none_or(|d| d.preview.is_some() || d.error.is_some()) {
+            if wb
+                .sheet
+                .as_ref()
+                .is_none_or(|d| !d.tiles.is_empty() || d.error.is_some())
+            {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         if let Some(d) = &wb.sheet {
-            eprintln!("导出图片：预览 {:?}，共 {} 张，错误 {:?}", d.preview.as_ref().map(|b| b.size()), d.count, d.error);
+            eprintln!("导出图片：已渲染 {} 个预览块，共 {} 张，错误 {:?}", d.tiles.len(), d.count, d.error);
         }
     }
     // --scroll=比例：正文滚到这个位置（看阅读进度线）。
-    if let Some(r) = args.iter().find_map(|a| a.strip_prefix("--scroll=")).and_then(|n| n.parse::<f32>().ok()) {
+    if let Some(r) = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--scroll="))
+        .and_then(|n| n.parse::<f32>().ok())
+    {
         wb.editor_mut().set_scroll_ratio(r);
         ctx.frame(&mut target, &mut wb);
     }

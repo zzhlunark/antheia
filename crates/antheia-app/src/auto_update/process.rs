@@ -45,6 +45,16 @@ pub(super) fn replace_portable(payload: &Path, destination: &Path) -> Result<(),
     Ok(())
 }
 
+pub(super) fn launch_app(destination: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+
+    std::process::Command::new(destination)
+        .creation_flags(0x08000000)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("启动新版 Antheia 失败：{error}"))
+}
+
 pub(super) fn run_installer(payload: &Path, destination: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
@@ -227,7 +237,7 @@ pub(super) fn update_lock(destination: &Path) -> Result<Option<UpdateLock>, Stri
         .unwrap_or_else(|_| destination.to_path_buf());
     let key =
         crate::auto_update::sha256(canonical.to_string_lossy().to_ascii_lowercase().as_bytes());
-    let name: Vec<u16> = format!("Local\\Antheia-MD-update-{}", &key[..16])
+    let name: Vec<u16> = format!("Local\\Antheia-update-{}", &key[..16])
         .encode_utf16()
         .chain(Some(0))
         .collect();

@@ -336,7 +336,7 @@ fn draw(
                 );
             }
         }
-        Item::Corners { rect, color, radii } => {
+        Item::Corners { rect, color, radii } | Item::Background { rect, color, radii } => {
             let _ = write!(c, "{} rg ", rgb(blend(*color, bg)));
             round_rect(c, rect, top, *radii);
         }

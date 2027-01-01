@@ -117,3 +117,68 @@ fn indent_moves_children_too() {
     e.tab(true);
     assert_eq!(e.buffer().text(), doc);
 }
+
+#[test]
+fn highlight_keeps_a_reversed_selection_and_undoes_in_one_step() {
+    let source = "你==好世界我爱编==程";
+    let start = source.find("世界我爱").unwrap();
+    let end = start + "世界我爱".len();
+    let mut engine = open(source, start);
+    let original = text::Selection::new(end, start);
+    engine.set_selection(original);
+    engine.toggle_mark(Mark::Highlight);
+    let expected = "你==好==世界我爱==编==程";
+    assert_eq!(engine.buffer().text(), expected);
+    let selected = engine.buffer().selection();
+    assert_eq!(engine.buffer().slice(selected.range()), "世界我爱");
+    assert!(selected.anchor > selected.head);
+    assert!(engine.undo().is_some());
+    assert_eq!(engine.buffer().text(), source);
+    assert_eq!(engine.buffer().selection(), original);
+    assert!(engine.redo().is_some());
+    assert_eq!(engine.buffer().text(), expected);
+    assert_eq!(engine.buffer().selection(), selected);
+}
+
+#[test]
+fn highlight_shortcut_combines_mixed_selection_across_paragraphs() {
+    let source = "前==中==后\n\n==另==一段";
+    let mut engine = open(source, 0);
+    engine.set_selection(text::Selection::new(0, source.len()));
+    engine.toggle_mark(Mark::Highlight);
+    assert_eq!(engine.buffer().text(), "==前中后==\n\n==另一段==");
+    engine.toggle_mark(Mark::Highlight);
+    assert_eq!(engine.buffer().text(), "前中后\n\n另一段");
+    engine.undo();
+    engine.undo();
+    assert_eq!(engine.buffer().text(), source);
+}
+
+#[test]
+fn highlight_delimiters_have_individual_caret_positions_and_delete_one_equal() {
+    let source = "甲==乙丙==丁";
+    for marker in source.match_indices("==").map(|(at, _)| at) {
+        for at in marker..=marker + 2 {
+            let engine = open(source, at);
+            let laid = engine.laid().unwrap();
+            let (x, y, height) = engine.caret_point().unwrap();
+            assert_eq!(
+                laid.hit(x + 0.01, y + height / 2.0).unwrap().source,
+                Some(at)
+            );
+        }
+        let mut engine = open(source, marker);
+        engine.move_horizontal(true, Step::Char, false);
+        assert_eq!(engine.buffer().selection().head, marker + 1);
+        engine.move_horizontal(true, Step::Char, false);
+        assert_eq!(engine.buffer().selection().head, marker + 2);
+        engine.backspace();
+        let mut expected = source.to_owned();
+        expected.remove(marker);
+        assert_eq!(engine.buffer().text(), expected);
+        engine.undo();
+        engine.set_selection(text::Selection::caret(marker));
+        engine.delete_forward();
+        assert_eq!(engine.buffer().text(), expected);
+    }
+}

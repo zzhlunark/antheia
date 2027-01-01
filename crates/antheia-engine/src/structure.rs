@@ -71,6 +71,10 @@ fn word_around(text: &str, rel: usize) -> Option<std::ops::Range<usize>> {
 impl Engine {
     /// 切换行内格式（选区跨行时只作用于光标所在行的部分）。
     pub fn toggle_mark(&mut self, mark: Mark) {
+        if mark == Mark::Highlight {
+            self.toggle_highlight();
+            return;
+        }
         let sel = self.buffer().selection();
         let line = self.buffer().line_range(self.buffer().line_of(sel.head));
         let (a, b) = (
@@ -94,6 +98,37 @@ impl Engine {
         };
         self.apply(
             Transaction::single(edit).with_selection(select),
+            EditKind::Other,
+        );
+    }
+
+    /// 高亮按正文的可见文字判断，跨段落的改动在一个撤销步骤中提交。
+    fn toggle_highlight(&mut self) {
+        if self.readonly {
+            return;
+        }
+        let buffer = self.buffer();
+        let selection = buffer.selection();
+        let word = if selection.is_empty() {
+            let line = buffer.line_range(buffer.line_of(selection.head));
+            word_around(&buffer.slice(line.clone()), selection.head - line.start)
+                .map(|word| line.start + word.start..line.start + word.end)
+        } else {
+            None
+        };
+        let Some(toggle) =
+            format::highlight(&buffer.slice(0..buffer.len()), selection.range(), word)
+        else {
+            return;
+        };
+        let (start, end) = (toggle.select.start, toggle.select.end);
+        let selection = if selection.anchor <= selection.head {
+            Selection::new(start, end)
+        } else {
+            Selection::new(end, start)
+        };
+        self.apply(
+            Transaction::single(Edit::replace(toggle.range, toggle.text)).with_selection(selection),
             EditKind::Other,
         );
     }

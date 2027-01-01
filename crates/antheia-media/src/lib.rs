@@ -9,7 +9,7 @@ mod decode;
 mod fetch;
 
 pub use decode::{Decoded, decode_bytes};
-pub use fetch::{download, get_text};
+pub use fetch::{download, download_with_progress, get_text};
 
 use std::path::Path;
 
@@ -31,4 +31,36 @@ pub fn load(key: &Path) -> Result<Decoded, String> {
         std::fs::read(key).map_err(|e| e.to_string())?
     };
     decode_bytes(&bytes)
+}
+
+/// Read only image dimensions, without retaining decoded pixels.
+pub fn dimensions(key: &Path) -> Result<(u32, u32, u32), String> {
+    let text = key.to_string_lossy();
+    let bytes = if text.starts_with("http://") || text.starts_with("https://") {
+        fetch::get(&text)?
+    } else {
+        let length = std::fs::metadata(key)
+            .map_err(|error| error.to_string())?
+            .len();
+        if length > MAX_FILE {
+            return Err("图片文件过大".into());
+        }
+        std::fs::read(key).map_err(|error| error.to_string())?
+    };
+    decode::dimensions(&bytes)
+}
+
+/// Decode an image for a bounded preview tile and resize it before returning its pixels.
+pub fn load_resized(key: &Path, width: u32, height: u32) -> Result<Decoded, String> {
+    let mut decoded = load(key)?;
+    if decoded.rgba.dimensions() != (width, height) {
+        decoded.rgba = image::imageops::resize(
+            &decoded.rgba,
+            width.max(1),
+            height.max(1),
+            image::imageops::FilterType::CatmullRom,
+        );
+        decoded.density = 1;
+    }
+    Ok(decoded)
 }

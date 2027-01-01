@@ -9,7 +9,7 @@ use std::ops::Range;
 
 use pulldown_cmark::{Event, Parser, Tag};
 
-use super::{Block, Inline, Run, SourceMap, Style, options, parse};
+use super::{Block, Inline, Run, SourceMap, Style, builder::parse_with_highlights, options};
 
 /// 返回光标所在的段落或标题按原文 `text` 生成的块。
 ///
@@ -53,14 +53,20 @@ pub fn reveal(text: &str, caret: Option<usize>, insert: Option<&str>) -> Block {
             ..Inline::default()
         });
     }
-    let parsed = parse(plain);
+    let mut highlights = Vec::new();
+    let parsed = parse_with_highlights(plain, Some(&mut highlights));
     let (heading, inline) = match parsed.blocks.as_slice() {
         [Block::Paragraph(inline)] => (None, inline),
         [Block::Heading(level, inline)] => (Some(*level), inline),
         _ => return Block::Paragraph(lines.verbatim()),
     };
     let base = parsed.ranges.first().map_or(0, |r| r.start) + inline.source;
-    let elements = elements(plain);
+    let mut elements = elements(plain);
+    elements.extend(
+        highlights
+            .into_iter()
+            .map(|[open, close]| open.start..close.end),
+    );
     let mut out = Out {
         insert: caret.zip(insert).map(|(at, text)| (at, text.to_owned())),
         ..Out::default()
@@ -115,10 +121,9 @@ pub fn reveal(text: &str, caret: Option<usize>, insert: Option<&str>) -> Block {
 
 /// 带标记的行内元素在 `plain` 中的字节范围。
 ///
-/// 包括强调、粗体、删除线、高亮、链接、图片、行内代码、公式、HTML 标签和脚注引用。
+/// 包括强调、粗体、删除线、链接、图片、行内代码、公式、HTML 标签和脚注引用。
 fn elements(plain: &str) -> Vec<Range<usize>> {
     let mut elements = Vec::new();
-    // 行内代码和公式里的 `==` 是文字，不高亮。
     let mut code = Vec::new();
     let masked = super::delims::mask(plain);
     for (event, range) in Parser::new_ext(&masked, options()).into_offset_iter() {
@@ -152,20 +157,13 @@ fn elements(plain: &str) -> Vec<Range<usize>> {
                 .any(|e: &Range<usize>| e.start == at || e.end == at + 2)
     });
     elements.extend(strong);
-    elements.extend(
-        super::mark::pairs(plain, |at| {
-            code.iter().any(|range| range.contains(&at)) || super::mark::escaped(plain, at)
-        })
-        .into_iter()
-        .map(|[open, close]| open.start..close.end),
-    );
     elements
 }
 
 /// 段落原文 `text` 里各行内元素的标记（`**`、`` ` ``、`[`、`](网址)`、HTML 标签……）的字节范围，
 /// 按先后排好、相邻的并成一段。
 ///
-/// 编辑时光标把每段标记当作一个整体跨过，不会停在 `*` 和 `*` 之间；图片按整体处理，不在此列。
+/// 编辑时光标把这些标记当作一个整体跨过。高亮的 `==` 可逐字符编辑，图片也另行处理。
 pub fn markers(text: &str) -> Vec<Range<usize>> {
     let lines = Lines::strip(text);
     let plain = lines.plain.as_str();
@@ -194,7 +192,7 @@ pub fn markers(text: &str) -> Vec<Range<usize>> {
                     None => pair(1, 1),
                 }
             }
-            b'*' | b'_' | b'~' | b'=' | b'`' | b'$' => {
+            b'*' | b'_' | b'~' | b'`' | b'$' => {
                 let open = body.bytes().take_while(|&b| b == first).count();
                 let close = body.bytes().rev().take_while(|&b| b == first).count();
                 let n = open.min(close);
@@ -220,6 +218,20 @@ pub fn markers(text: &str) -> Vec<Range<usize>> {
         .collect()
 }
 
+/// 行内原文中有效的高亮边界，每对包含起始和结束 `==`。
+pub fn highlight_edges(text: &str) -> Vec<[Range<usize>; 2]> {
+    if !text.contains("==") {
+        return Vec::new();
+    }
+    let lines = Lines::strip(text);
+    let mut highlights = Vec::new();
+    parse_with_highlights(&lines.plain, Some(&mut highlights));
+    highlights
+        .into_iter()
+        .map(|pair| pair.map(|r| lines.to_text(r.start)..lines.to_text(r.end)))
+        .collect()
+}
+
 /// 段落原文里强调类元素（粗体、斜体、删除线、高亮）的四个边：起标记的头尾、收标记的头尾。
 pub fn emphasis_edges(text: &str) -> Vec<[usize; 4]> {
     let lines = Lines::strip(text);
@@ -230,7 +242,7 @@ pub fn emphasis_edges(text: &str) -> Vec<[usize; 4]> {
         let Some(&first) = body.as_bytes().first() else {
             continue;
         };
-        if !matches!(first, b'*' | b'_' | b'~' | b'=') {
+        if !matches!(first, b'*' | b'_' | b'~') {
             continue;
         }
         let n = body
@@ -243,6 +255,11 @@ pub fn emphasis_edges(text: &str) -> Vec<[usize; 4]> {
             out.push(edge.map(|p| lines.to_text(p)));
         }
     }
+    out.extend(
+        highlight_edges(text)
+            .into_iter()
+            .map(|[a, b]| [a.start, a.end, b.start, b.end]),
+    );
     out
 }
 

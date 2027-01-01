@@ -2143,12 +2143,12 @@ impl Style {
             && [s.blur, offset.0, offset.1, spread]
                 .into_iter()
                 .all(f32::is_finite))
-            .then_some(BoxShadow {
-                blur: s.blur,
-                offset,
-                spread,
-                color: s.color,
-            })
+        .then_some(BoxShadow {
+            blur: s.blur,
+            offset,
+            spread,
+            color: s.color,
+        })
     }
 }
 
@@ -2322,9 +2322,30 @@ impl Style {
 fn blend_color(from: Option<Color>, to: Option<Color>, t: f32) -> Option<Color> {
     match (from, to) {
         (None, None) => None,
-        (Some(a), Some(b)) => Some(a.mix(b, t)),
+        (Some(a), Some(b)) => Some(mix_premultiplied(a, b, t)),
         (None, Some(b)) => Some(b.alpha(b.a * t)),
         (Some(a), None) => Some(a.alpha(a.a * (1.0 - t))),
+    }
+}
+
+fn mix_premultiplied(from: Color, to: Color, t: f32) -> Color {
+    let t = t.clamp(0.0, 1.0);
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    let alpha = from.a + (to.a - from.a) * t;
+    if alpha <= f32::EPSILON {
+        return to.alpha(0.0);
+    }
+    let channel = |a: f32, b: f32| (a * from.a * (1.0 - t) + b * to.a * t) / alpha;
+    Color {
+        r: channel(from.r, to.r),
+        g: channel(from.g, to.g),
+        b: channel(from.b, to.b),
+        a: alpha,
     }
 }
 
@@ -2391,4 +2412,20 @@ fn blend_shadow(from: Option<BoxShadow>, to: Option<BoxShadow>, t: f32) -> Optio
         spread: lerp(a.spread, b.spread),
         color: a.color.mix(b.color, t),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translucent_hover_does_not_flash_dark_during_transition() {
+        let white = Color::hex(0xffffff);
+        let hover = Color::hex(0x000000).alpha(0.05);
+        let mid = blend_color(Some(white), Some(hover), 0.5).expect("both colors exist");
+        assert!(mid.r > 0.9);
+        assert!(mid.g > 0.9);
+        assert!(mid.b > 0.9);
+        assert!((mid.a - 0.525).abs() < 0.001);
+    }
 }

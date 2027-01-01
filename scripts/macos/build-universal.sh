@@ -49,16 +49,16 @@ for target in x86_64-apple-darwin aarch64-apple-darwin; do
     2>&1 | tee "$log_dir/build-$target.log"
 done
 
-app="$stage/Antheia-MD.app"
+app="$stage/Antheia.app"
 contents="$app/Contents"
 resources="$contents/Resources"
 mkdir -p "$contents/MacOS" "$resources"
 xcrun lipo -create \
-  "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/antheia-md" \
-  "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/antheia-md" \
-  -output "$contents/MacOS/antheia-md"
-chmod 755 "$contents/MacOS/antheia-md"
-xcrun lipo "$contents/MacOS/antheia-md" -verify_arch x86_64 arm64
+  "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/antheia" \
+  "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/antheia" \
+  -output "$contents/MacOS/antheia"
+chmod 755 "$contents/MacOS/antheia"
+xcrun lipo "$contents/MacOS/antheia" -verify_arch x86_64 arm64
 
 iconset="$stage/Antheia.iconset"
 mkdir -p "$iconset"
@@ -82,9 +82,9 @@ extensions = ["md", "markdown", "mdown", "mkd", "mdx"]
 metadata = {
     "CFBundleDevelopmentRegion": "zh_CN",
     "CFBundleDisplayName": "Antheia",
-    "CFBundleExecutable": "antheia-md",
+    "CFBundleExecutable": "antheia",
     "CFBundleIconFile": "Antheia.icns",
-    "CFBundleIdentifier": "io.github.zzhlunark.antheia-md",
+    "CFBundleIdentifier": "io.github.zzhlunark.antheia",
     "CFBundleInfoDictionaryVersion": "6.0",
     "CFBundleName": "Antheia",
     "CFBundlePackageType": "APPL",
@@ -121,13 +121,13 @@ codesign --verify --deep --strict --verbose=2 "$app"
 {
   sw_vers
   rustc -vV
-  xcrun lipo -info "$contents/MacOS/antheia-md"
-  xcrun vtool -show-build "$contents/MacOS/antheia-md"
-  otool -L "$contents/MacOS/antheia-md"
+  xcrun lipo -info "$contents/MacOS/antheia"
+  xcrun vtool -show-build "$contents/MacOS/antheia"
+  otool -L "$contents/MacOS/antheia"
   codesign -dv "$app" 2>&1
 } > "$log_dir/package-info.txt"
 
-name="Antheia-MD-$version-macos-universal"
+name="Antheia-$version-macos-universal"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$name.zip"
 image_source="$stage/image"
 mkdir -p "$image_source"
@@ -140,8 +140,8 @@ hdiutil verify "$stage/$name.dmg"
 mkdir -p "$mount_dir"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount_dir" "$stage/$name.dmg"
 mounted=true
-xcrun lipo "$mount_dir/Antheia-MD.app/Contents/MacOS/antheia-md" -verify_arch x86_64 arm64
-codesign --verify --deep --strict "$mount_dir/Antheia-MD.app"
+xcrun lipo "$mount_dir/Antheia.app/Contents/MacOS/antheia" -verify_arch x86_64 arm64
+codesign --verify --deep --strict "$mount_dir/Antheia.app"
 test "$(readlink "$mount_dir/Applications")" = /Applications
 hdiutil detach "$mount_dir" -quiet
 mounted=false

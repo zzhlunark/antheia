@@ -66,6 +66,52 @@ fn highlight_marks_toggle() {
 }
 
 #[test]
+fn partially_selected_highlight_is_split_precisely() {
+    let line = "你==好世界我爱编==程";
+    let start = line.find("世界我爱").unwrap();
+    let toggled = highlight(line, start..start + "世界我爱".len(), None).unwrap();
+    let mut result = line.to_owned();
+    result.replace_range(toggled.range, &toggled.text);
+    assert_eq!(result, "你==好==世界我爱==编==程");
+}
+
+#[test]
+fn highlight_selection_with_unmarked_text_merges_contiguous_runs() {
+    let line = "你==好世界我爱编==程";
+    let start = line.find("世界我爱编").unwrap();
+    let t = highlight(line, start..line.len(), None).unwrap();
+    let mut result = line.to_owned();
+    result.replace_range(t.range, &t.text);
+    assert_eq!(result, "你==好世界我爱编程==");
+}
+
+#[test]
+fn highlight_detection_skips_code_escaped_and_literal_equals() {
+    for line in [
+        "`==码==`",
+        "\\==转义",
+        "https://e.com/?q==x==y",
+        "== 开头空白==",
+    ] {
+        assert!(highlight(line, 0..line.len(), None).is_none(), "{line:?}");
+    }
+}
+
+#[test]
+fn highlight_preserves_other_inline_styles_and_separates_paragraphs() {
+    for (source, expected) in [
+        ("[前==中==后]", "==[前中后]=="),
+        ("[甲**乙**丙]", "==[甲**乙**丙]=="),
+        ("**[你好]**", "**==[你好]==**"),
+        ("==[甲 `乙` 丙]==", "[甲 `乙` 丙]"),
+        ("[甲 `乙` 丙]", "==[甲 `乙` 丙]=="),
+        ("[甲\n乙\n\n丙]", "==[甲\n乙==\n\n==丙]=="),
+    ] {
+        assert_eq!(run(source, "=="), expected, "{source}");
+    }
+}
+
+#[test]
 fn active_marks_are_the_ones_toggle_would_remove() {
     let line = "a **b** *c* ***d*** e";
     let at = |s: &str| line.find(s).unwrap()..line.find(s).unwrap() + s.len();

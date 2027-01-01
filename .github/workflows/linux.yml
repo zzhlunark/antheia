@@ -62,7 +62,7 @@ jobs:
           bash scripts/linux/smoke-package-manager.sh "$package"
       - uses: actions/upload-artifact@v4
         with:
-          name: Antheia-MD-linux-x86_64
+          name: Antheia-linux-x86_64
           path: |
             ${{ runner.temp }}/linux-output/*.tar.gz
             ${{ runner.temp }}/linux-output/*.AppImage

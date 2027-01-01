@@ -36,19 +36,19 @@ PY
 cargo build --locked --release -p antheia-app --target "$target" \
   2>&1 | tee "$log_dir/build-rpm-$target.log"
 
-name="Antheia-MD-$version-linux-x86_64"
+name="Antheia-$version-linux-x86_64"
 top="$stage/rpmbuild"
 mkdir -p "$top/BUILD" "$top/BUILDROOT" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS"
-install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia-md" "$top/SOURCES/antheia-md"
-install -m 644 scripts/linux/antheia-md.desktop "$top/SOURCES/io.github.zzhlunark.antheia-md.desktop"
-install -m 644 crates/antheia-app/assets/logo.png "$top/SOURCES/io.github.zzhlunark.antheia-md.png"
+install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia" "$top/SOURCES/antheia"
+install -m 644 scripts/linux/antheia.desktop "$top/SOURCES/io.github.zzhlunark.antheia.desktop"
+install -m 644 crates/antheia-app/assets/logo.png "$top/SOURCES/io.github.zzhlunark.antheia.png"
 install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$top/SOURCES/"
 cat > "$top/SOURCES/README" <<'EOF'
 Antheia is a native Markdown editor.
 EOF
-cat > "$top/SPECS/antheia-md.spec" <<EOF
+cat > "$top/SPECS/antheia.spec" <<EOF
 %global _licensedir %{_datadir}/licenses
-Name:           antheia-md
+Name:           antheia
 Version:        $version
 Release:        1%{?dist}
 Summary:        Native Markdown editor
@@ -73,25 +73,25 @@ Antheia is a CPU-rendered Markdown editor with source-aware editing.
 %build
 
 %install
-install -D -m 755 %{_sourcedir}/antheia-md %{buildroot}%{_bindir}/antheia-md
-install -D -m 644 %{_sourcedir}/io.github.zzhlunark.antheia-md.desktop %{buildroot}%{_datadir}/applications/io.github.zzhlunark.antheia-md.desktop
-install -D -m 644 %{_sourcedir}/io.github.zzhlunark.antheia-md.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png
-install -D -m 644 %{_sourcedir}/README %{buildroot}%{_docdir}/antheia-md/README
-install -D -m 644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/antheia-md/LICENSE
-install -D -m 644 %{_sourcedir}/NOTICE %{buildroot}%{_docdir}/antheia-md/NOTICE
-install -D -m 644 %{_sourcedir}/THIRD-PARTY-NOTICES.html %{buildroot}%{_docdir}/antheia-md/THIRD-PARTY-NOTICES.html
+install -D -m 755 %{_sourcedir}/antheia %{buildroot}%{_bindir}/antheia
+install -D -m 644 %{_sourcedir}/io.github.zzhlunark.antheia.desktop %{buildroot}%{_datadir}/applications/io.github.zzhlunark.antheia.desktop
+install -D -m 644 %{_sourcedir}/io.github.zzhlunark.antheia.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia.png
+install -D -m 644 %{_sourcedir}/README %{buildroot}%{_docdir}/antheia/README
+install -D -m 644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/antheia/LICENSE
+install -D -m 644 %{_sourcedir}/NOTICE %{buildroot}%{_docdir}/antheia/NOTICE
+install -D -m 644 %{_sourcedir}/THIRD-PARTY-NOTICES.html %{buildroot}%{_docdir}/antheia/THIRD-PARTY-NOTICES.html
 
 %files
-%{_bindir}/antheia-md
-%{_datadir}/applications/io.github.zzhlunark.antheia-md.desktop
-%{_datadir}/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia-md.png
-%{_docdir}/antheia-md/README
-%license %{_licensedir}/antheia-md/LICENSE
-%doc %{_docdir}/antheia-md/NOTICE
-%doc %{_docdir}/antheia-md/THIRD-PARTY-NOTICES.html
+%{_bindir}/antheia
+%{_datadir}/applications/io.github.zzhlunark.antheia.desktop
+%{_datadir}/icons/hicolor/256x256/apps/io.github.zzhlunark.antheia.png
+%{_docdir}/antheia/README
+%license %{_licensedir}/antheia/LICENSE
+%doc %{_docdir}/antheia/NOTICE
+%doc %{_docdir}/antheia/THIRD-PARTY-NOTICES.html
 EOF
-desktop-file-validate "$top/SOURCES/io.github.zzhlunark.antheia-md.desktop"
-rpmbuild --define "_topdir $top" --define "_rpmdir $top/RPMS" -bb "$top/SPECS/antheia-md.spec" \
+desktop-file-validate "$top/SOURCES/io.github.zzhlunark.antheia.desktop"
+rpmbuild --define "_topdir $top" --define "_rpmdir $top/RPMS" -bb "$top/SPECS/antheia.spec" \
   2>&1 | tee "$log_dir/rpmbuild.log"
 output="$output_dir/$name.rpm"
 rpm_file=$(find "$top/RPMS" -type f -name '*.rpm' -print -quit)
@@ -99,7 +99,7 @@ test -n "$rpm_file"
 cp "$rpm_file" "$output"
 rpm -qip "$output" | tee "$log_dir/rpm-info.log"
 rpm -qlp "$output" | tee "$log_dir/rpm-files.log"
-grep -Fq "/usr/share/licenses/antheia-md/LICENSE" "$log_dir/rpm-files.log"
-grep -Fq "/usr/share/doc/antheia-md/NOTICE" "$log_dir/rpm-files.log"
-grep -Fq "/usr/share/doc/antheia-md/THIRD-PARTY-NOTICES.html" "$log_dir/rpm-files.log"
+grep -Fq "/usr/share/licenses/antheia/LICENSE" "$log_dir/rpm-files.log"
+grep -Fq "/usr/share/doc/antheia/NOTICE" "$log_dir/rpm-files.log"
+grep -Fq "/usr/share/doc/antheia/THIRD-PARTY-NOTICES.html" "$log_dir/rpm-files.log"
 echo "$output"

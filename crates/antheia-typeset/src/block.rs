@@ -109,7 +109,7 @@ impl Cx<'_, '_> {
             height += base * 0.5;
             out.items.insert(
                 tint_at,
-                Item::Corners {
+                Item::Background {
                     rect: Rect::new(x, y, width, height),
                     color: bar_color.alpha(if self.dark { 0.10 } else { 0.06 }),
                     radii: [0.0, 6.0, 6.0, 0.0],

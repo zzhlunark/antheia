@@ -246,7 +246,7 @@ mod tests {
             "非活动标签不保留分栏预览内存"
         );
 
-        workbench.move_tab(0, 1);
+        workbench.reorder_tab(first, 1);
         assert_eq!(workbench.tabs[workbench.active].id, first);
         assert_eq!(workbench.mode, ViewMode::Source);
         workbench.activate_tab(0);

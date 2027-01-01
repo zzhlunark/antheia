@@ -49,7 +49,7 @@ jobs:
           profile="$RUNNER_TEMP/antheia-macos-smoke-profile"
           mkdir -p "$profile" "$ANTHEIA_OUTPUT/logs/screenshots"
           ditto -x -k "$ANTHEIA_OUTPUT"/*.zip "$RUNNER_TEMP/antheia-macos-smoke"
-          binary="$RUNNER_TEMP/antheia-macos-smoke/Antheia-MD.app/Contents/MacOS/antheia-md"
+          binary="$RUNNER_TEMP/antheia-macos-smoke/Antheia.app/Contents/MacOS/antheia"
           fixture="$GITHUB_WORKSPACE/tests/fixtures/editor-smoke.md"
           shasum -a 256 "$fixture" > "$ANTHEIA_OUTPUT/logs/source-before.sha256"
           HOME="$profile" APPDATA="$profile" "$binary" --shot "$ANTHEIA_OUTPUT/logs/screenshots/editor.png" "$fixture" 2>&1 | tee "$ANTHEIA_OUTPUT/logs/smoke-editor.log"
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Antheia-MD-macos-universal
+          name: Antheia-macos-universal
           path: |
             ${{ runner.temp }}/antheia-macos-output/*.dmg
             ${{ runner.temp }}/antheia-macos-output/*.zip

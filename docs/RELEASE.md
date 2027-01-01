@@ -23,8 +23,8 @@
 
    ```powershell
    cargo build -p antheia-app --release
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia-md.exe
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia-md.exe -Blocks
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia.exe
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia.exe -Blocks
    ```
 
 6. 打开 UTF-8、UTF-16、GB18030 编码以及 LF、CRLF 换行的文档，编辑后保存，确认编码和换行保持原样。
@@ -35,8 +35,8 @@
    bash scripts/linux/build-appimage.sh <输出目录>
    bash scripts/linux/build-deb.sh <输出目录>
    bash scripts/linux/build-rpm.sh <输出目录>
-   bash scripts/linux/smoke-package.sh <输出目录>/Antheia-MD-<版本>-linux-x86_64.tar.gz
-   bash scripts/linux/smoke-appimage.sh <输出目录>/Antheia-MD-<版本>-linux-x86_64.AppImage
+   bash scripts/linux/smoke-package.sh <输出目录>/Antheia-<版本>-linux-x86_64.tar.gz
+   bash scripts/linux/smoke-appimage.sh <输出目录>/Antheia-<版本>-linux-x86_64.AppImage
    ```
 
    Linux ARM64（aarch64）使用同一份 tar.gz 和 deb 构建脚本，在原生 ARM64 环境运行。CI 使用 `ubuntu-22.04-arm`，检查 glibc 2.35 基线并运行包的启动检查。
@@ -44,15 +44,15 @@
    ```bash
    ANTHEIA_MAX_GLIBC=GLIBC_2.35 bash scripts/linux/build-package.sh <输出目录>
    bash scripts/linux/build-deb.sh <输出目录>
-   bash scripts/linux/smoke-package.sh <输出目录>/Antheia-MD-<版本>-linux-aarch64.tar.gz
-   bash scripts/linux/smoke-package-manager.sh <输出目录>/Antheia-MD-<版本>-linux-aarch64.deb
+   bash scripts/linux/smoke-package.sh <输出目录>/Antheia-<版本>-linux-aarch64.tar.gz
+   bash scripts/linux/smoke-package-manager.sh <输出目录>/Antheia-<版本>-linux-aarch64.deb
    ```
 
 8. 主界面没有大改时，用 `bash scripts/readme-shot.sh` 重新生成 README 截图，和原来的对比，确认界面没有意外的变化。
 
 ## 打包
 
-依赖有变化时先运行 `bash scripts/gen-notices.sh` 更新 `THIRD-PARTY-NOTICES.html`（CI 会核对）。用 Inno Setup 编译 `scripts/installer/antheia.iss`，安装包会把它与 `NOTICE`、`LICENSE` 放在 exe 旁边。把单文件版 `antheia-md.exe` 和安装包上传到对应版本的 GitHub Release，GitHub 会为每个资产提供 SHA-256 摘要，说明里贴上 CHANGELOG 中这一版的内容。
+依赖有变化时先运行 `bash scripts/gen-notices.sh` 更新 `THIRD-PARTY-NOTICES.html`（CI 会核对）。用 Inno Setup 编译 `scripts/installer/antheia.iss`，安装包会把它与 `NOTICE`、`LICENSE` 放在 exe 旁边。把单文件版 `antheia.exe` 和安装包上传到对应版本的 GitHub Release，GitHub 会为每个资产提供 SHA-256 摘要，说明里贴上 CHANGELOG 中这一版的内容。
 
 Windows 应用图标的源图是 `crates/antheia-app/assets/logo.png`。修改后，在仓库根目录运行 `py -3 scripts/installer/gen-app-icon.py`，更新安装包使用的 `scripts/installer/assets/antheia-app.ico` 和可执行文件资源使用的 `crates/antheia-app/windows/antheia-icon.ico`。接着在 `crates/antheia-app/windows/` 下运行 `llvm-rc antheia.rc`，重新生成 `antheia.res`。回到仓库根目录运行 `cargo build -p antheia-app --release`，最后用 Inno Setup 重新编译 `scripts/installer/antheia.iss`。
 
@@ -67,12 +67,14 @@ macOS 包使用 ad-hoc 签名，尚未公证。发布说明应写明实际运行
 
 Linux 发布 x86_64 glibc 的 tar.gz、AppImage、Debian/Ubuntu `.deb` 和 glibc 2.39 及更新的 RPM 系统使用的 `.rpm`。这些资产共用同一个二进制，仍需要宿主系统的图形库和字体配置。tar.gz、AppImage 和 `.deb` 需要 glibc 2.35 或更高版本，RPM 需要 glibc 2.39 或更高版本。AppImage 可以用 `--appimage-extract-and-run` 绕过 FUSE。tar.gz 可直接运行，或执行 `install.sh` 添加当前用户的菜单入口和 Markdown 打开选项，不要求管理员权限。GitHub Release 不再单独上传 LICENSE、NOTICE 和 THIRD-PARTY-NOTICES.html，发行包内仍保留这些文件，程序内嵌的材料也可从「关于」页打开。
 
-ARM64 发行附件使用 `Antheia-MD-<版本>-linux-aarch64.tar.gz` 和 `Antheia-MD-<版本>-linux-aarch64.deb`，Debian 包内的架构字段为 `arm64`，同样需要 glibc 2.35 或更高版本。发布时从 `Linux ARM64` 工作流下载这两个应用包。
+ARM64 发行附件使用 `Antheia-<版本>-linux-aarch64.tar.gz` 和 `Antheia-<版本>-linux-aarch64.deb`，Debian 包内的架构字段为 `arm64`，同样需要 glibc 2.35 或更高版本。发布时从 `Linux ARM64` 工作流下载这两个应用包。
 
 ## 用户怎样升级
 
-Windows 自动静默更新默认开启，启动后在后台下载正式版，使用 GitHub 资产自带的 SHA-256 摘要校验。准备好后显示重启提示，应用退出后静默安装，下次启动提示更新成功。设置中可以分别关闭启动检查和自动更新。设置的「关于」页和命令面板都能手动检查，自动更新关闭时会打开下载页。
+Windows 自动更新默认开启，启动后在后台下载正式版，使用 GitHub 资产自带的 SHA-256 摘要校验。准备好后显示重启提示，应用退出后静默安装并自动启动新版。设置中可以分别关闭启动检查和自动更新；关闭自动更新不会影响用户手动检查。设置页点击“检查更新”后会直接下载并显示进度，安装版会在保存确认后退出、静默安装并重启，免安装版会替换当前 `antheia.exe` 后自动启动。
 
-安装包按用户安装，不改系统的默认程序设置，也不删除 `%APPDATA%\Antheia-MD` 下的设置和恢复数据。单文件版的用户关闭程序后，用新的 `antheia-md.exe` 替换旧的即可。
+安装包按用户安装，不改系统的默认程序设置，也不删除 `%APPDATA%\Antheia` 下的设置和恢复数据。首次启动会把旧 `%APPDATA%\Antheia-MD` 或 `%APPDATA%\antheia-md` 迁移到新目录。单文件版会在自动更新完成后替换当前 `antheia.exe` 并自动启动。
 
-从 0.2.1 及更早正式版升级到 0.3.0，需要手动下载安装一次。macOS 当前通过下载新包手动升级，设置和恢复数据保存在 `~/Library/Application Support/Antheia-MD`。
+从 0.2.1 及更早正式版升级到 0.3.0，需要手动下载安装一次。macOS 当前通过下载新包手动升级，设置和恢复数据保存在 `~/Library/Application Support/Antheia`。
+
+0.4.0 起发行资产和可执行文件统一使用 Antheia 名称。使用 0.3.1 及更早版本的客户端需要手动安装 0.4.0 一次，之后的自动更新会使用新名称资产。

@@ -23,8 +23,8 @@ This document covers how to publish a new version and how users upgrade.
 
    ```powershell
    cargo build -p antheia-app --release
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia-md.exe
-   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia-md.exe -Blocks
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia.exe
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/native-smoke.ps1 -Executable target/release/antheia.exe -Blocks
    ```
 
 6. Open documents in UTF-8, UTF-16 and GB18030, with LF and CRLF line endings; edit and save them, and confirm the encoding and line endings are unchanged.
@@ -32,7 +32,7 @@ This document covers how to publish a new version and how users upgrade.
 
 ## Packaging
 
-When dependencies change, run `bash scripts/gen-notices.sh` first to update `THIRD-PARTY-NOTICES.html` (CI checks it). Compile `scripts/installer/antheia.iss` with Inno Setup. The installer puts it, `NOTICE` and `LICENSE` next to the exe. Upload the single-file `antheia-md.exe` and the installer to the GitHub Release for that version. GitHub exposes a SHA-256 digest for each asset. Paste this version's CHANGELOG entry into the description.
+When dependencies change, run `bash scripts/gen-notices.sh` first to update `THIRD-PARTY-NOTICES.html` (CI checks it). Compile `scripts/installer/antheia.iss` with Inno Setup. The installer puts it, `NOTICE` and `LICENSE` next to the exe. Upload the single-file `antheia.exe` and the installer to the GitHub Release for that version. GitHub exposes a SHA-256 digest for each asset. Paste this version's CHANGELOG entry into the description.
 
 The Windows application icon comes from `crates/antheia-app/assets/logo.png`. After changing it, run `py -3 scripts/installer/gen-app-icon.py` from the repository root to update `scripts/installer/assets/antheia-app.ico` for the installer and `crates/antheia-app/windows/antheia-icon.ico` for the executable resources. Then run `llvm-rc antheia.rc` in `crates/antheia-app/windows/` to regenerate `antheia.res`. Return to the repository root and run `cargo build -p antheia-app --release`, then recompile `scripts/installer/antheia.iss` with Inno Setup.
 
@@ -43,8 +43,8 @@ bash scripts/linux/build-package.sh <output-directory>
 bash scripts/linux/build-appimage.sh <output-directory>
 bash scripts/linux/build-deb.sh <output-directory>
 bash scripts/linux/build-rpm.sh <output-directory>
-bash scripts/linux/smoke-package.sh <output-directory>/Antheia-MD-<version>-linux-x86_64.tar.gz
-bash scripts/linux/smoke-appimage.sh <output-directory>/Antheia-MD-<version>-linux-x86_64.AppImage
+bash scripts/linux/smoke-package.sh <output-directory>/Antheia-<version>-linux-x86_64.tar.gz
+bash scripts/linux/smoke-appimage.sh <output-directory>/Antheia-<version>-linux-x86_64.AppImage
 ```
 
 Linux ARM64 (aarch64) uses the same tar.gz and deb build scripts on a native ARM64 host. CI uses `ubuntu-22.04-arm`, checks the glibc 2.35 baseline and launches the packaged app.
@@ -52,8 +52,8 @@ Linux ARM64 (aarch64) uses the same tar.gz and deb build scripts on a native ARM
 ```bash
 ANTHEIA_MAX_GLIBC=GLIBC_2.35 bash scripts/linux/build-package.sh <output-directory>
 bash scripts/linux/build-deb.sh <output-directory>
-bash scripts/linux/smoke-package.sh <output-directory>/Antheia-MD-<version>-linux-aarch64.tar.gz
-bash scripts/linux/smoke-package-manager.sh <output-directory>/Antheia-MD-<version>-linux-aarch64.deb
+bash scripts/linux/smoke-package.sh <output-directory>/Antheia-<version>-linux-aarch64.tar.gz
+bash scripts/linux/smoke-package-manager.sh <output-directory>/Antheia-<version>-linux-aarch64.deb
 ```
 
 On macOS, install Xcode Command Line Tools and run the following commands to build the app bundle, DMG and ZIP for Intel and Apple Silicon. The output directory's `logs` folder contains build and architecture check results.
@@ -67,12 +67,14 @@ The macOS bundle uses an ad-hoc signature and is unnotarized. Release notes shou
 
 Linux releases include an x86_64 glibc tar.gz, an AppImage, a Debian/Ubuntu `.deb`, and an `.rpm` for RPM systems with glibc 2.39 or newer. The tar.gz, AppImage and `.deb` require glibc 2.35 or newer. The `.rpm` requires glibc 2.39 or newer. AppImage supports `--appimage-extract-and-run` when FUSE is unavailable. Clipboard access works through X11, or XWayland in a Wayland session. The tar.gz runs from its extracted folder or can install a menu entry and Markdown open action for the current user without administrator access. GitHub Releases do not upload LICENSE, NOTICE or THIRD-PARTY-NOTICES.html as separate assets. The package contents retain these files, and the embedded materials remain available from the About page.
 
-ARM64 release assets are named `Antheia-MD-<version>-linux-aarch64.tar.gz` and `Antheia-MD-<version>-linux-aarch64.deb`. The Debian package architecture is `arm64`, and both require glibc 2.35 or newer. Download these two application packages from the `Linux ARM64` workflow for a release.
+ARM64 release assets are named `Antheia-<version>-linux-aarch64.tar.gz` and `Antheia-<version>-linux-aarch64.deb`. The Debian package architecture is `arm64`, and both require glibc 2.35 or newer. Download these two application packages from the `Linux ARM64` workflow for a release.
 
 ## How users upgrade
 
-Windows automatic silent updates are enabled by default. After startup, the app downloads a stable release in the background and verifies it against the SHA-256 digest provided by GitHub for the asset. A passive notice asks the user to restart when the update is ready. Installation runs silently after the app exits, and the next launch confirms the installed version. Settings can disable startup checks and automatic updates independently. The About page and command palette can also check manually and open the download page when automatic updates are disabled.
+Windows automatic updates are enabled by default. After startup, the app downloads a stable release in the background and verifies it against the SHA-256 digest provided by GitHub for the asset. A passive notice asks the user to restart when the update is ready. Installation runs silently after the app exits and launches the new version automatically. Settings can disable startup checks and automatic updates independently, while manual checks remain available. Choosing Check for Updates downloads with a visible progress bar. Installed builds confirm unsaved documents, exit, install silently and restart. Portable builds replace the current `antheia.exe` and launch the new version.
 
-The installer installs per user, leaves the system's default-app settings alone, and does not delete settings or recovery data under `%APPDATA%\Antheia-MD`. Users of the single-file version close the program and replace the old `antheia-md.exe` with the new one.
+The installer installs per user, leaves the system's default-app settings alone, and does not delete settings or recovery data under `%APPDATA%\Antheia`. On first launch, data in the old `%APPDATA%\Antheia-MD` or `%APPDATA%\antheia-md` directory is migrated. The single-file build replaces its current `antheia.exe` and starts the new version after an update.
 
-Upgrading from the official 0.2.1 release or earlier to 0.3.0 requires one manual download and installation. Update macOS by downloading a new bundle. Its settings and recovery data live in `~/Library/Application Support/Antheia-MD`.
+Upgrading from the official 0.2.1 release or earlier to 0.3.0 requires one manual download and installation. Update macOS by downloading a new bundle. Its settings and recovery data live in `~/Library/Application Support/Antheia`.
+
+Starting with 0.4.0, release assets and executables use the Antheia name. Clients on 0.3.1 or earlier must install 0.4.0 manually once; later automatic updates use the new asset names.

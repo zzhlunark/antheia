@@ -2,10 +2,10 @@
 Type=Application
 Name=Antheia
 Comment=Markdown editor
-Exec=antheia-md %F
-Icon=io.github.zzhlunark.antheia-md
+Exec=antheia %F
+Icon=io.github.zzhlunark.antheia
 Terminal=false
 Categories=Office;
 MimeType=text/markdown;text/x-markdown;
 StartupNotify=true
-StartupWMClass=io.github.zzhlunark.antheia-md
+StartupWMClass=io.github.zzhlunark.antheia

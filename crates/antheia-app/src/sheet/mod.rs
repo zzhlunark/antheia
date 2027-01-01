@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 use antheia_export::pages::Breaks;
 use serde::{Deserialize, Serialize};
 
-pub use render::{First, Job, Output, encode_png, render};
 #[cfg(test)]
 pub(crate) use render::breaks;
+pub use render::{Job, PreviewRenderer, encode_png, render};
 
 /// 长图单张最高多少像素，再高就切成几张。
 pub const LIMIT_PX: f32 = 16000.0;
@@ -38,7 +38,13 @@ pub struct SheetPrefs {
 
 impl Default for SheetPrefs {
     fn default() -> Self {
-        SheetPrefs { width: 0, theme: 0, scale: 2, mode: 0, paper: 0 }
+        SheetPrefs {
+            width: 0,
+            theme: 0,
+            scale: 2,
+            mode: 0,
+            paper: 0,
+        }
     }
 }
 
@@ -62,9 +68,17 @@ impl SheetPrefs {
     /// 按选择定版面；`body` 是编辑器当前的正文栏宽。
     pub fn geometry(&self, body: f32) -> Geometry {
         let pad_x = if self.width == 0 { 28.0 } else { 40.0 };
-        let width = if self.width == 0 { PHONE_W } else { (body.max(200.0) + pad_x * 2.0).round() };
+        let width = if self.width == 0 {
+            PHONE_W
+        } else {
+            (body.max(200.0) + pad_x * 2.0).round()
+        };
         let page = (self.mode == 1).then(|| {
-            let ratio = if self.paper == 1 { 297.0 / 210.0 } else { 4.0 / 3.0 };
+            let ratio = if self.paper == 1 {
+                297.0 / 210.0
+            } else {
+                4.0 / 3.0
+            };
             ((width * ratio).round(), 32.0)
         });
         Geometry {
@@ -105,7 +119,7 @@ impl Geometry {
 
 /// 每张图放哪一段内容（整篇坐标）。
 pub fn plan(breaks: &Breaks, g: &Geometry) -> Vec<(f32, f32)> {
-    breaks.pages(g.room())
+    breaks.image_pages(g.room())
 }
 
 /// 存多张时的文件名：`名字-01.png`、`名字-02.png`…；只有一张时就用选的名字。
@@ -113,10 +127,14 @@ pub fn file_names(chosen: &Path, n: usize) -> Vec<PathBuf> {
     if n <= 1 {
         return vec![chosen.to_path_buf()];
     }
-    let stem = chosen.file_stem().map_or("image".into(), |s| s.to_string_lossy().into_owned());
+    let stem = chosen
+        .file_stem()
+        .map_or("image".into(), |s| s.to_string_lossy().into_owned());
     let dir = chosen.parent().unwrap_or(Path::new(""));
     let digits = n.to_string().len().max(2);
-    (1..=n).map(|i| dir.join(format!("{stem}-{i:0digits$}.png"))).collect()
+    (1..=n)
+        .map(|i| dir.join(format!("{stem}-{i:0digits$}.png")))
+        .collect()
 }
 
 /// 导出的范围：全文，或选中的那段原文。

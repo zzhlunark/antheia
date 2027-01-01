@@ -14,12 +14,12 @@ mod commands;
 mod confirm;
 mod controls;
 mod fade;
-mod frame;
 mod file_move;
 mod file_ops;
 mod find;
 mod fold;
 mod folders;
+mod frame;
 mod history_view;
 pub(crate) mod keymap;
 mod link_dialog;
@@ -34,6 +34,7 @@ mod save_dir;
 mod selbar;
 mod settings;
 mod settings_about;
+mod settings_highlight;
 mod settings_keys;
 mod settings_rule;
 mod sheet;
@@ -41,15 +42,15 @@ mod sheet_panel;
 #[cfg(test)]
 mod sheet_tests;
 mod shortcuts;
-mod stats_pop;
 pub mod shot;
 mod side_files;
 mod side_tree;
 mod sidebar;
-mod table_grid;
+mod stats_pop;
 mod tabbar;
 #[cfg(test)]
 mod tabbar_tests;
+mod table_grid;
 mod tabs;
 mod tip;
 mod toolbar;
@@ -175,6 +176,7 @@ pub struct Workbench {
     pub(crate) link_dialog: Option<link_dialog::LinkDialog>,
     pub(crate) card: Option<Box<card::CardDialog>>,
     pub(crate) sheet: Option<Box<sheet::SheetDialog>>,
+    sheet_preview: Option<Box<sheet::PreviewWork>>,
     /// 字数浮层的位置（开着时）。
     pub(crate) stats_at: Option<(f32, f32)>,
     /// 工具栏「分享」按钮下方（分享菜单从这里弹出）。
@@ -213,6 +215,12 @@ pub(crate) enum Job {
     CheckUpdate,
     #[cfg(windows)]
     StartupVersionChecked(Result<Option<String>, String>),
+    #[cfg(windows)]
+    UpdateProgress {
+        version: String,
+        received: u64,
+        total: u64,
+    },
     #[cfg(windows)]
     AutoUpdateFinished {
         result: Result<Option<crate::auto_update::StagedUpdate>, String>,
@@ -263,6 +271,7 @@ impl Workbench {
             link_dialog: None,
             card: None,
             sheet: None,
+            sheet_preview: None,
             share_at: None,
             stats_at: None,
             renaming: None,
@@ -397,6 +406,12 @@ impl Workbench {
                 #[cfg(windows)]
                 Job::StartupVersionChecked(result) => self.startup_version_checked(result),
                 #[cfg(windows)]
+                Job::UpdateProgress {
+                    version,
+                    received,
+                    total,
+                } => self.update_progress(version, received, total),
+                #[cfg(windows)]
                 Job::AutoUpdateFinished { result, manual } => {
                     self.auto_update_finished(result, manual)
                 }
@@ -485,8 +500,16 @@ impl cpui::App for Workbench {
         // 1px 窗口描边画在根容器上，内容内缩 1px，不压在描边上（不挡自绘区的整块搬移）。
         let edge = chrome::window_edge(ui, &t);
         // 外框底色上：侧栏 + 嵌入的编辑卡片；标题栏（含标签）作为上面一层，活动标签与卡片顶边相连。
-        let side_k = controls::toggle(ui, "sidebar-open", self.side_visible(), antheia_theme::motion::BASE);
-        let side_w = self.settings.sidebar_w.clamp(sidebar::SIDE_MIN, sidebar::SIDE_MAX);
+        let side_k = controls::toggle(
+            ui,
+            "sidebar-open",
+            self.side_visible(),
+            antheia_theme::motion::BASE,
+        );
+        let side_w = self
+            .settings
+            .sidebar_w
+            .clamp(sidebar::SIDE_MIN, sidebar::SIDE_MAX);
         let card_x = frame::card_x(side_w, side_k);
         let edge_w = if edge.is_some() { 2.0 } else { 0.0 };
         let card_w = ui.window_size().0 - edge_w - card_x - frame::GRID;
@@ -567,7 +590,11 @@ impl cpui::App for Workbench {
 pub fn run() -> Result<(), cpui::Error> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let blank = args.iter().any(|a| a == crate::platform::BLANK_WINDOW);
-    let paths: Vec<PathBuf> = args.into_iter().filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
+    let paths: Vec<PathBuf> = args
+        .into_iter()
+        .filter(|a| !a.starts_with("--"))
+        .map(PathBuf::from)
+        .collect();
     let wb = Workbench::start(paths, !blank);
     let options = crate::window_options(
         wb.settings.window.clone(),

@@ -78,7 +78,9 @@ impl DocEditor {
         });
         let base = crate::paint::color(self.theme.surface);
         let fill = items.iter().find_map(|it| match it {
-            Item::Fill { rect: f, color, .. } if *f == rect => Some(crate::paint::color(*color)),
+            Item::Background { rect: f, color, .. } if *f == rect => {
+                Some(crate::paint::color(*color))
+            }
             _ => None,
         });
         let fill = fill.map_or(base, |f| base.mix(f.alpha(1.0), f.a));
@@ -178,7 +180,7 @@ impl DocEditor {
         self.touched(false);
     }
 
-    /// 设置查找命中的高亮。
+    /// 设置查找命中的高亮，范围按原文先后排列且互不重叠。
     pub fn set_highlights(&mut self, ranges: Vec<Range<usize>>) {
         self.highlights = ranges;
         self.revision += 1;

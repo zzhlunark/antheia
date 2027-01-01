@@ -15,12 +15,12 @@ test -x "$image"
 cd "$stage"
 "$image" --appimage-extract >/dev/null
 test -x squashfs-root/AppRun
-test -x squashfs-root/usr/bin/antheia-md
-test -f squashfs-root/io.github.zzhlunark.antheia-md.desktop
+test -x squashfs-root/usr/bin/antheia
+test -f squashfs-root/io.github.zzhlunark.antheia.desktop
 for document in LICENSE NOTICE THIRD-PARTY-NOTICES.html; do
-  test -f "squashfs-root/usr/share/doc/antheia-md/$document"
+  test -f "squashfs-root/usr/share/doc/antheia/$document"
 done
-desktop-file-validate squashfs-root/io.github.zzhlunark.antheia-md.desktop
+desktop-file-validate squashfs-root/io.github.zzhlunark.antheia.desktop
 mkdir -p "$stage/home"
 cp "$repo_dir/tests/fixtures/blocks-smoke.md" "$stage/document.md"
 HOME="$stage/home" XDG_CONFIG_HOME="$stage/home/.config" \

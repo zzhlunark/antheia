@@ -53,7 +53,7 @@ pub(super) fn pairs(text: &str, inside: impl Fn(usize) -> bool) -> Vec<Pair> {
 ///
 /// `source` 是原文，`inline.map` 的位置相对于它。原文中写作 `\==` 的是转义的文字，不作为标记：
 /// 解析之后文字中同样是 `==`，需要对照原文区分。
-pub(super) fn apply(inline: &mut Inline, source: &str) {
+pub(super) fn apply(inline: &mut Inline, source: &str, markers: Option<&mut Vec<Pair>>) {
     if !inline.text.contains('=') {
         return;
     }
@@ -70,11 +70,18 @@ pub(super) fn apply(inline: &mut Inline, source: &str) {
         style.has(Style::CODE)
             || style.has(Style::MATH)
             || address.is_some_and(|url| url.contains(&inline.text[range.clone()]))
-            || !in_source(inline, source, at)
+            || source_of(inline, source, at).is_none()
     };
     let found = pairs(&inline.text, literal);
     if found.is_empty() {
         return;
+    }
+    if let Some(markers) = markers {
+        markers.extend(found.iter().filter_map(|[open, close]| {
+            let open = source_of(inline, source, open.start)?;
+            let close = source_of(inline, source, close.start)?;
+            (open + 2 < close).then_some([open..open + 2, close..close + 2])
+        }));
     }
 
     // 去掉的标记和保留的文字段。
@@ -165,11 +172,10 @@ pub(super) fn apply(inline: &mut Inline, source: &str) {
 }
 
 /// 文字中 `at` 处的 `==` 在原文中是否同样是相邻的两个 `=`，且未被反斜杠转义。
-fn in_source(inline: &Inline, source: &str, at: usize) -> bool {
-    let Some(start) = inline.map.source(at) else {
-        return false;
-    };
-    source.as_bytes().get(start..start + 2) == Some(b"==") && !escaped(source, start)
+fn source_of(inline: &Inline, source: &str, at: usize) -> Option<usize> {
+    let start = inline.map.source(at)?;
+    (source.as_bytes().get(start..start + 2) == Some(b"==") && !escaped(source, start))
+        .then_some(start)
 }
 
 /// 原文 `source` 中字节偏移 `at` 处的字符是否被反斜杠转义：之前紧邻奇数个反斜杠。

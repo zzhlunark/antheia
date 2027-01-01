@@ -1,12 +1,15 @@
 //! 可编辑的预览中行内格式的切换：为选中的文字添加或移除粗体、斜体、行内代码、删除线、高亮的标记。
 //!
-//! 只读取光标所在的一行，不依赖解析结果。
+//! 高亮按实际显示的段落和单元格切换，其余格式按当前行切换。
 
 use std::ops::Range;
 
+mod highlight;
 mod styled;
 #[cfg(test)]
 mod tests;
+
+pub use highlight::highlight;
 
 /// 切换格式要做的修改：将一行中的 `range` 替换为 `text`，之后选中 `select`。
 ///
@@ -26,6 +29,9 @@ pub fn active(line: &str, selection: Range<usize>, mark: &str) -> bool {
     if selection.is_empty() {
         return false;
     }
+    if mark == "==" {
+        return highlight::active(line, selection);
+    }
     if let Some(on) = styled::active(line, selection.clone(), mark) {
         return on;
     }
@@ -35,8 +41,8 @@ pub fn active(line: &str, selection: Range<usize>, mark: &str) -> bool {
 
 /// 返回在 `line`（不含换行符）中对选区 `selection` 切换标记 `mark` 要做的修改。
 ///
-/// `mark` 是 `**`、`*`、`` ` ``、`~~` 或 `==`。粗体、斜体、删除线按显示判断：选中的字全有这种
-/// 格式就去掉，否则整段加上，相交或相邻的已有格式并进来；只写 Markdown 标记，不生成 HTML 标签。
+/// `mark` 是 `**`、`*`、`` ` ``、`~~` 或 `==`。粗体、斜体、删除线和高亮按显示判断：选中的字全有这种
+/// 格式就去掉，否则整段加上，相交或相邻的已有格式并进来。高亮只修改选中的可见文字。
 /// 光标在一段粗体中间时去掉这一段。其余情形看原文里的标记：光标在一对空标记中间则移除这对标记，
 /// 光标之后紧跟标记则移到标记之后，否则插入一对标记并将光标放在中间。
 ///
@@ -44,10 +50,17 @@ pub fn active(line: &str, selection: Range<usize>, mark: &str) -> bool {
 ///
 /// `mark` 为空，或 `selection` 不在 `line` 的字符边界上时 panic。
 pub fn toggle(line: &str, selection: Range<usize>, mark: &str) -> Toggle {
+    if mark == "==" {
+        return highlight(line, selection.clone(), None).unwrap_or(Toggle {
+            range: selection.start..selection.start,
+            text: String::new(),
+            select: selection,
+        });
+    }
     styled::toggle(line, selection.clone(), mark).unwrap_or_else(|| by_marks(line, selection, mark))
 }
 
-/// 只看原文里的标记字符来切换（行内代码、高亮，以及按显示切换走不通时）。
+/// 只看原文里的标记字符来切换（行内代码，以及其它格式按显示切换走不通时）。
 fn by_marks(line: &str, selection: Range<usize>, mark: &str) -> Toggle {
     let (c, n) = (mark.as_bytes()[0], mark.len());
     let run = |text: &str, back: bool| {

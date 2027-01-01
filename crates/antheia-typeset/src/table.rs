@@ -124,7 +124,7 @@ impl Cx<'_, '_> {
             if head && r == 0 {
                 out.insert(
                     start,
-                    Item::Corners {
+                    Item::Background {
                         rect: Rect::new(x, top, total, row_h),
                         color: self.colors.table_head,
                         radii: [TABLE_RADIUS, TABLE_RADIUS, 0.0, 0.0],

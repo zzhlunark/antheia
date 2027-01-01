@@ -43,18 +43,18 @@ PY
 cargo build --locked --release -p antheia-app --target "$target" \
   2>&1 | tee "$log_dir/build-$target.log"
 
-name="Antheia-MD-$version-linux-$architecture"
+name="Antheia-$version-linux-$architecture"
 package="$stage/$name"
 mkdir -p "$package"
-install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia-md" "$package/antheia-md"
+install -m 755 "$CARGO_TARGET_DIR/$target/release/antheia" "$package/antheia"
 install -m 755 scripts/linux/install.sh "$package/install.sh"
-install -m 644 scripts/linux/antheia-md.desktop "$package/io.github.zzhlunark.antheia-md.desktop"
-install -m 644 crates/antheia-app/assets/logo.png "$package/antheia-md.png"
+install -m 644 scripts/linux/antheia.desktop "$package/io.github.zzhlunark.antheia.desktop"
+install -m 644 crates/antheia-app/assets/logo.png "$package/antheia.png"
 install -m 644 LICENSE NOTICE THIRD-PARTY-NOTICES.html "$package/"
 cat > "$package/README.txt" <<EOF
 Antheia for Linux $architecture
 
-Run ./antheia-md to launch. To add Antheia to your application menu and
+Run ./antheia to launch. To add Antheia to your application menu and
 register Markdown files as an available open action, run ./install.sh.
 The installer uses your user data directory and does not require sudo.
 It does not change the default application for Markdown files.
@@ -65,29 +65,29 @@ Install fontconfig, system fonts and xdg-utils for opening links and files.
 File dialogs use the desktop portal when available, then zenity or kdialog.
 Standard system libraries including glibc are also required.
 EOF
-desktop-file-validate "$package/io.github.zzhlunark.antheia-md.desktop"
+desktop-file-validate "$package/io.github.zzhlunark.antheia.desktop"
 {
   uname -a
   rustc -vV
-  file "$package/antheia-md"
-  sha256sum "$package/antheia-md"
-  ldd -r "$package/antheia-md" 2>&1 | tee "$log_dir/ldd.log"
+  file "$package/antheia"
+  sha256sum "$package/antheia"
+  ldd -r "$package/antheia" 2>&1 | tee "$log_dir/ldd.log"
   if grep -qE 'undefined symbol|symbol lookup error' "$log_dir/ldd.log"; then
     echo "Unresolved dynamic symbol." >&2
     exit 1
   fi
-  if ldd "$package/antheia-md" | grep -q 'not found'; then
+  if ldd "$package/antheia" | grep -q 'not found'; then
     echo "Unresolved shared library dependency." >&2
     exit 1
   fi
-  if ldd "$package/antheia-md" | grep -Eiq 'libgtk|libQt|webkit|electron'; then
+  if ldd "$package/antheia" | grep -Eiq 'libgtk|libQt|webkit|electron'; then
     echo "Unexpected heavyweight GUI runtime dependency." >&2
     exit 1
   fi
-  readelf --dyn-syms --wide "$package/antheia-md"
-  readelf --version-info "$package/antheia-md"
+  readelf --dyn-syms --wide "$package/antheia"
+  readelf --version-info "$package/antheia"
 } > "$log_dir/package-info.txt"
-glibc_max=$(readelf --dyn-syms --wide "$package/antheia-md" \
+glibc_max=$(readelf --dyn-syms --wide "$package/antheia" \
   | awk '$7 == "UND" && $5 != "WEAK" && match($8, /GLIBC_[0-9]+(\.[0-9]+)+/) { print substr($8, RSTART, RLENGTH) }' \
   | sort -Vu \
   | tail -n 1)

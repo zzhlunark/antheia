@@ -53,11 +53,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path $output | Out-Null
           & scripts/installer/build.ps1 -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item -LiteralPath target/release/antheia-md.exe -Destination $output
+          Copy-Item -LiteralPath target/release/antheia.exe -Destination $output
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Antheia-MD-windows-x86_64
+          name: Antheia-windows-x86_64
           path: ${{ runner.temp }}/antheia-windows-output/*.exe
           if-no-files-found: error
           retention-days: 14

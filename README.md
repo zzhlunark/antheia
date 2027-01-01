@@ -57,16 +57,16 @@
 
 在 [Releases](https://github.com/zzhlunark/antheia/releases) 页面下载：
 
-- `Antheia-MD-setup-<版本>.exe` 是 Windows 安装版，可以顺便关联 `.md` 文件。
-- `antheia-md.exe` 是 Windows 免安装版，放在任意目录直接运行。
-- `Antheia-MD-<版本>-macos-universal.dmg` 是 macOS 通用测试版，打开后将应用拖入 Applications。也提供 ZIP 应用包。
-- `Antheia-MD-<版本>-linux-x86_64.tar.gz` 是 Linux x86_64 glibc 原生包。另有 AppImage、Debian/Ubuntu `.deb` 和 glibc 2.39 及更新系统使用的 `.rpm`。
+- `Antheia-setup-<版本>.exe` 是 Windows 安装版，可以顺便关联 `.md` 文件。
+- `antheia.exe` 是 Windows 免安装版，放在任意目录直接运行。
+- `Antheia-<版本>-macos-universal.dmg` 是 macOS 通用测试版，打开后将应用拖入 Applications。也提供 ZIP 应用包。
+- `Antheia-<版本>-linux-x86_64.tar.gz` 是 Linux x86_64 glibc 原生包。另有 AppImage、Debian/Ubuntu `.deb` 和 glibc 2.39 及更新系统使用的 `.rpm`。
 
 Linux ARM64（aarch64）构建提供 tar.gz 和 Debian/Ubuntu `.deb`，文件名使用 `linux-aarch64`，从下一版本开始加入正式发行附件。
 
 macOS 通用包包含 Intel 与 Apple Silicon 架构，已在 Intel macOS 虚拟机中验证基本编辑流程，Apple Silicon 仍待实机验证。包尚未公证，首次打开可能出现系统安全提示。
 
-Windows 默认开启静默更新。macOS 当前通过下载新包手动升级。设置和恢复数据在 Windows 上保存在 `%APPDATA%\Antheia-MD`，macOS 上保存在 `~/Library/Application Support/Antheia-MD`。
+Windows 默认会在后台检查并暂存正式版更新。设置页点击“检查更新”后会直接下载并显示进度，完成后自动安装并重启；免安装版会替换当前程序后自动启动新版。macOS 当前通过下载新包手动升级。设置和恢复数据在 Windows 上保存在 `%APPDATA%\Antheia`，macOS 上保存在 `~/Library/Application Support/Antheia`；首次启动会自动迁移旧 `Antheia-MD` 数据目录。
 
 Linux 包需要系统图形库、Fontconfig、字体和 glibc 2.35 或更新版本。RPM 需要 glibc 2.39 或更新版本。AppImage 在没有 FUSE 时可用 `--appimage-extract-and-run`。X11 会话可直接访问系统剪贴板；Wayland 会话通过 XWayland 使用剪贴板。GitHub Release 不再单独上传 LICENSE、NOTICE 和 THIRD-PARTY-NOTICES.html，发行包内仍保留这些文件，程序也可从「关于」页离线打开声明。
 

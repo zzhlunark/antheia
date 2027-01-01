@@ -3,11 +3,9 @@
 /// 网格单位：外边距、间隙都是它的倍数。
 pub(crate) const GRID: f32 = 8.0;
 /// 标题栏高度；卡片顶边就在这里。
-pub(crate) const TITLE_H: f32 = 44.0;
-/// 标题栏里元素的竖直中线（与标签文字同一行）。
-pub(crate) const TITLE_MID: f32 = 28.0;
-/// 标题栏按钮（侧栏开关、设置、新建标签）的边长。
-pub(crate) const TITLE_BUTTON: f32 = 32.0;
+pub(crate) const TITLE_H: f32 = 40.0;
+/// 标题栏中的应用按钮边长（窗口按钮另有系统热区）。
+pub(crate) const TITLE_BUTTON: f32 = 28.0;
 /// 侧栏内容宽度（不含两侧各一格的外边距）。
 pub(crate) const SIDE_W: f32 = 232.0;
 /// 卡片圆角；菜单、浮层同值。
@@ -27,9 +25,9 @@ pub(crate) fn card_x(side_w: f32, k: f32) -> f32 {
     GRID + (side_w + GRID) * k.clamp(0.0, 1.0)
 }
 
-/// 第一个标签的左边缘：卡片左边缘往里 18，避开卡片圆角；侧栏收起时也不压到侧栏开关上。
+/// 第一个标签的正文左边缘；侧栏开合时与编辑卡片同步移动。
 pub(crate) fn tabs_x(card_x: f32) -> f32 {
-    (card_x + 18.0).max(56.0)
+    52.0 + (card_x - GRID).max(0.0)
 }
 
 /// 同心圆角：外圆角减去内边距，不小于 0。
@@ -63,15 +61,19 @@ impl super::Workbench {
                     });
                 });
                 ui.key("doc", |ui| {
-                    ui.stack().fill().px(CARD_INSET).pb(CARD_INSET).children(|ui| {
-                        keys = self.doc_area(ui);
-                        if self.welcome_visible() {
-                            self.welcome(ui);
-                        }
-                        if self.find.is_some() {
-                            self.find_panel(ui);
-                        }
-                    });
+                    ui.stack()
+                        .fill()
+                        .px(CARD_INSET)
+                        .pb(CARD_INSET)
+                        .children(|ui| {
+                            keys = self.doc_area(ui);
+                            if self.welcome_visible() {
+                                self.welcome(ui);
+                            }
+                            if self.find.is_some() {
+                                self.find_panel(ui);
+                            }
+                        });
                 });
             });
         keys
@@ -83,11 +85,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn card_and_tabs_follow_the_sidebar() {
+    fn card_and_tabs_follow_the_sidebar_together() {
         assert_eq!(card_x(SIDE_W, 1.0), 248.0);
-        assert_eq!(tabs_x(card_x(SIDE_W, 1.0)), 266.0);
         assert_eq!(card_x(SIDE_W, 0.0), GRID);
-        assert_eq!(tabs_x(card_x(SIDE_W, 0.0)), 56.0, "侧栏收起：标签从侧栏开关之后开始");
+        assert_eq!(tabs_x(GRID), 52.0);
+        assert_eq!(tabs_x(248.0), 292.0);
         assert_eq!(inner_radius(ROW_R, 2.0), SMALL_R);
         assert_eq!(inner_radius(4.0, 8.0), 0.0);
     }

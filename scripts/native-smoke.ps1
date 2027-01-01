@@ -1,4 +1,4 @@
-param([string]$Executable = "$PSScriptRoot/../target/debug/antheia-md.exe", [switch]$Blocks)
+param([string]$Executable = "$PSScriptRoot/../target/debug/antheia.exe", [switch]$Blocks)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -53,7 +53,7 @@ $smokeName = if ($Blocks) { 'blocks-smoke' } else { 'native-smoke' }
 $smokeRoot = [System.IO.Path]::GetFullPath("$PSScriptRoot/../target/$smokeName")
 New-Item -ItemType Directory -Path $smokeRoot -Force | Out-Null
 $testAppData = Join-Path $smokeRoot ('profile-' + [Guid]::NewGuid().ToString('N'))
-$settingsDir = Join-Path $testAppData 'Antheia-MD'
+$settingsDir = Join-Path $testAppData 'Antheia'
 New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path $settingsDir 'settings.json'), '{"autosave":false,"check_updates":false,"auto_update":false}')
 $fixture = Join-Path $smokeRoot 'editor.md'

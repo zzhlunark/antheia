@@ -9,7 +9,7 @@ use antheia_text::{Edit, EditKind, Selection, Transaction};
 use crate::Engine;
 
 /// 删空之后要一并去掉的成对标记，长的在前。
-const PAIRS: [&str; 7] = ["**", "__", "~~", "==", "*", "_", "`"];
+const PAIRS: [&str; 6] = ["**", "__", "~~", "*", "_", "`"];
 
 impl Engine {
     /// 光标所在段落里各段标记（相对文档）；源码模式、阅读模式、不在正文里时为空。
