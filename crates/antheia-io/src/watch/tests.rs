@@ -1,5 +1,17 @@
 use super::*;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
+
+/// 这些测试共用进程级监视服务。macOS 的 FSEvents 偶尔会在事件丢失时发出
+/// 不带路径的重扫，并行测试产生的文件事件会让另一个测试也收到合理的重扫。
+/// 真实系统监视器测试串行运行，避免把测试之间的干扰当成同目录文件串线。
+static WATCH_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn serialize_watcher_test() -> MutexGuard<'static, ()> {
+    WATCH_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn test_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("antheia-watch-{name}-{}", std::process::id()));
@@ -68,17 +80,31 @@ fn events_for_other_files_are_ignored() {
 }
 
 #[test]
-fn rescan_precedes_event_kind_and_path_filters() {
+fn rescans_are_scoped_by_path_unless_the_path_is_unknown() {
     use notify::event::Flag;
 
     let target = Path::new("target.md");
-    let event = notify::Event::new(notify::EventKind::Access(notify::event::AccessKind::Read))
+    let other = notify::Event::new(notify::EventKind::Access(notify::event::AccessKind::Read))
         .add_path(PathBuf::from("other.md"))
         .set_flag(Flag::Rescan);
-    assert_eq!(change_from_event(&event, target).unwrap().path, target);
+    assert!(change_from_event(&other, target).is_none());
 
     let pathless = notify::Event::new(notify::EventKind::Any).set_flag(Flag::Rescan);
     assert_eq!(change_from_event(&pathless, target).unwrap().path, target);
+}
+
+#[test]
+fn a_rescan_of_the_parent_directory_still_rechecks_the_target() {
+    use notify::event::Flag;
+
+    let dir = test_dir("rescan-parent");
+    let target = dir.join("target.md");
+    std::fs::write(&target, "content").unwrap();
+    let event = notify::Event::new(notify::EventKind::Any)
+        .add_path(dir.clone())
+        .set_flag(Flag::Rescan);
+    assert_eq!(change_from_event(&event, &target).unwrap().path, target);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -127,6 +153,7 @@ fn a_modify_event_for_the_target_is_reported() {
 /// 端到端：真的改文件，真的收到事件。
 #[test]
 fn a_real_write_is_detected() {
+    let _serial = serialize_watcher_test();
     let dir = std::env::temp_dir().join(format!("antheia-watch-e2e-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("note.md");
@@ -163,6 +190,7 @@ fn wait_for_change(watcher: &FileWatcher) -> ExternalChange {
 
 #[test]
 fn atomic_replace_keeps_directory_watch_alive() {
+    let _serial = serialize_watcher_test();
     let dir = test_dir("replace");
     let file = dir.join("note.md");
     std::fs::write(&file, "before").unwrap();
@@ -180,6 +208,7 @@ fn atomic_replace_keeps_directory_watch_alive() {
 
 #[test]
 fn delete_and_recreate_is_reported() {
+    let _serial = serialize_watcher_test();
     let dir = test_dir("recreate");
     let file = dir.join("note.md");
     std::fs::write(&file, "before").unwrap();
@@ -200,6 +229,7 @@ fn delete_and_recreate_is_reported() {
 
 #[test]
 fn rename_away_and_back_keeps_directory_watch_alive() {
+    let _serial = serialize_watcher_test();
     let dir = test_dir("rename");
     let file = dir.join("note.md");
     let renamed = dir.join("renamed.md");
@@ -219,6 +249,7 @@ fn rename_away_and_back_keeps_directory_watch_alive() {
 
 #[test]
 fn relative_path_events_match_the_registered_path() {
+    let _serial = serialize_watcher_test();
     let dir = test_dir("relative");
     let file = dir.join("note.md");
     std::fs::write(&file, "before").unwrap();
@@ -249,6 +280,7 @@ fn relative_path_events_match_the_registered_path() {
 /// 而 bug 状态下是永不返回。
 #[test]
 fn dropping_a_watcher_returns_promptly() {
+    let _serial = serialize_watcher_test();
     let dir = std::env::temp_dir().join(format!("antheia-watch-drop-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("doc.md");
@@ -268,6 +300,7 @@ fn dropping_a_watcher_returns_promptly() {
 
 #[test]
 fn files_and_directory_share_one_watch_per_directory() {
+    let _serial = serialize_watcher_test();
     let dir = test_dir("shared");
     let (a, b) = (dir.join("a.md"), dir.join("b.md"));
     std::fs::write(&a, "a").unwrap();
@@ -292,6 +325,7 @@ fn files_and_directory_share_one_watch_per_directory() {
 
 #[test]
 fn directory_changes_are_debounced_into_one_wake() {
+    let _serial = serialize_watcher_test();
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 

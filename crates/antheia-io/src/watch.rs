@@ -104,15 +104,21 @@ impl Drop for Subscription {
 
 /// 从一个 notify 事件里提取「目标文件被改了」的信息。
 ///
-/// 普通事件按目标路径与种类过滤，重扫标记表示任何文件都可能变化，跳过这些过滤。
+/// 普通事件按目标路径与种类过滤。
 /// - 路径必须是目标文件本身（监听的是目录，同目录别的文件不算）
 /// - 普通事件只接受修改、创建或删除，忽略普通的访问事件。
+/// - 重扫事件若带路径，只影响该路径覆盖的目标；只有没有路径时才表示所有目标都可能变化。
 /// - 文件名比较用规范化后的路径，避免 `.\a.md` 与 `a.md` 不等
 fn change_from_event(event: &notify::Event, target: &Path) -> Option<ExternalChange> {
     use notify::EventKind;
 
     if event.need_rescan() {
-        return Some(rescan_change(target));
+        let relevant = event.paths.is_empty()
+            || event
+                .paths
+                .iter()
+                .any(|path| same_file(path, target) || path_covers_target(path, target));
+        return relevant.then(|| rescan_change(target));
     }
     let is_write = matches!(
         event.kind,
@@ -127,6 +133,13 @@ fn change_from_event(event: &notify::Event, target: &Path) -> Option<ExternalCha
         return None;
     }
     Some(rescan_change(target))
+}
+
+/// `path` 是目标文件本身或它的父目录时，对该路径的重扫才可能涉及目标。
+fn path_covers_target(path: &Path, target: &Path) -> bool {
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let target = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
+    target.starts_with(path)
 }
 
 /// 监听错误也可能伴随事件丢失，通过已有通道触发一次磁盘重读，由应用比对内容。

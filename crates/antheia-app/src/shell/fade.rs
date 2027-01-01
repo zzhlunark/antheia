@@ -56,17 +56,24 @@ mod tests {
 
     #[test]
     fn closing_fades_out_then_hides() {
+        use std::time::{Duration, Instant};
+
         let mut target = Offscreen::new(200.0, 120.0, 1.0).unwrap();
         let mut ctx = Context::new(Theme::light());
         let mut pop = Pop { open: true, seen: None, clicked: false };
-        for _ in 0..3 {
+        let start = Instant::now();
+        for frame in 0..3 {
+            ctx.input.time = Some(start + Duration::from_millis(frame * 16));
             ctx.frame(&mut target, &mut pop);
         }
-        std::thread::sleep(std::time::Duration::from_millis(200));
+        let mut now = start + Duration::from_millis(200);
+        ctx.input.time = Some(now);
         ctx.frame(&mut target, &mut pop);
         assert_eq!(pop.seen, Some(Some(1.0)), "进场走完");
 
         pop.open = false;
+        now += Duration::from_millis(16);
+        ctx.input.time = Some(now);
         ctx.frame(&mut target, &mut pop);
         let k = pop.seen.flatten().expect("关上的那一帧仍在画");
         assert!(k > 0.0, "残影从当前进度开始淡出：{k}");
@@ -77,7 +84,8 @@ mod tests {
             last = k;
             frames += 1;
             assert!(frames < 30, "淡出迟迟不结束");
-            std::thread::sleep(std::time::Duration::from_millis(16));
+            now += Duration::from_millis(16);
+            ctx.input.time = Some(now);
             ctx.frame(&mut target, &mut pop);
         }
         assert_eq!(pop.seen, Some(None));
